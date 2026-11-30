@@ -1,0 +1,149 @@
+{
+  "baseline": "6d7f4881da81ba495218d4b0b2247fb21b43e80c",
+  "version": "0.4.17",
+  "sourceStatus": "VERIFIED_NOT_YET_PACKAGED",
+  "focused": 81,
+  "full": 1218,
+  "fullExit": 0,
+  "vendorActualAPI": 51,
+  "nativeTabActions": 6,
+  "originalExtensionLifecycle": 22,
+  "restartWrites": 5,
+  "restartChecks": 8,
+  "rollbackFiles": 21,
+  "rollbackBaseline": 62,
+  "realSupplierCalls": 0,
+  "userProfileWrites": 0,
+  "officialCRXSHA256": "19ec0b216135fc9c747ba25ff210610c757e62471ce61e7e215c8d3e9b077416",
+  "moduleFiles": [
+    {
+      "path": "CHANGELOG.md",
+      "beforeSHA256": "8835a7ea710fde3845accbb92bf63c50402f27d1f8aed425b5dc989de62ba83c",
+      "afterSHA256": "cd350558a83c03c55deb6af89bfc3754f8914300d71b4872ab98ebd0fbcd092c"
+    },
+    {
+      "path": "desktop/app/browser-extension-api-preload.cjs",
+      "beforeSHA256": null,
+      "afterSHA256": "acdd2f1b8f86555f7725b38bd5e68e7f18e7d121c3a2579d988782bd67299a98"
+    },
+    {
+      "path": "desktop/app/browser-extension-api.cjs",
+      "beforeSHA256": null,
+      "afterSHA256": "030b5485969b5eab540ac268c841797ff0b1b1ed6400d649b172b9a2f0df300a"
+    },
+    {
+      "path": "desktop/app/browser-extension-network.cjs",
+      "beforeSHA256": null,
+      "afterSHA256": "d309f2d9dca2e3c03720c969a6ab5ab1ad1dc11cfd3ae1f526b37af949444a71"
+    },
+    {
+      "path": "desktop/app/browser-extensions.cjs",
+      "beforeSHA256": "17e35569d5f4b6459883e7d49e766f67d6483bbaee1ac509bf79bbb39743ff7b",
+      "afterSHA256": "c17fecabca2c8fefa47201f2d1703eebbdbcecf2d523c03301078b41a9939eaf"
+    },
+    {
+      "path": "desktop/app/browser-manager.html",
+      "beforeSHA256": "969cd4fc2b737538c7641835e0ca26d20680dec475d8c40ab3f846af8a270f56",
+      "afterSHA256": "d4cd81c76cadf8630e5794ea1570d081aecc439a052f6162f4eae549495cd7a9"
+    },
+    {
+      "path": "desktop/app/browser-manager.js",
+      "beforeSHA256": "555f2ef818ea0c8489c3fa9720a16410ab460db702b85867171b0f0efa5e76bb",
+      "afterSHA256": "f3e46c254077ea107b58a4c1f878c6dfe83f3e976831495845354d10f0851f52"
+    },
+    {
+      "path": "desktop/app/guests.cjs",
+      "beforeSHA256": "89155123a99b2c6a786745126693fcc7945400f9ff22bd850d93476c85d9f376",
+      "afterSHA256": "594081877a3f1b51fc221c60b29e085db9a16625eeae3d515dd54e9e741b621e"
+    },
+    {
+      "path": "desktop/app/main.cjs",
+      "beforeSHA256": "60d6b89b53de6ece87a15ec874ec0b5b46df1849ceb908622fea109318fef3fb",
+      "afterSHA256": "56ff60df27264b8178e8e83366422213089b41400ab287876f8e516223bd67c4"
+    },
+    {
+      "path": "desktop/app/preload.cjs",
+      "beforeSHA256": "a82fdc4afe6e91e3bd35c543ac75487771b43feb27c2e0cfcc4a53fd88cc31b1",
+      "afterSHA256": "a3a1c963f1413e32ff81cee79ce76fcb5889b45b42fb0cd1468ddbc69e832b78"
+    },
+    {
+      "path": "desktop/package-lock.json",
+      "beforeSHA256": "aa8b8665eb29a5d0183d49d5cbc19a1b35860a263eb8d3131cce52eae058fa37",
+      "afterSHA256": "531cc4803f5ea1e38346aaf92a045a6e19c3090bd6089f751ccc5282394f1afc"
+    },
+    {
+      "path": "desktop/package.json",
+      "beforeSHA256": "9400dc64a94aa02f99c3425e3b56eb47e33dbd55916887ee331dfa1cdf2af041",
+      "afterSHA256": "37d90efbde3292cc65d85a9e2b5eb5c2228a1fa63a559607aae4463ec4fc1ce3"
+    },
+    {
+      "path": "desktop/tests/browser-extension-api.test.cjs",
+      "beforeSHA256": null,
+      "afterSHA256": "9ea02fa69707468b0f1ea6cfba69e8fc6ff0d82bb706ae03b95c56c7f5246c0c"
+    },
+    {
+      "path": "desktop/tests/browser-extension-network.test.cjs",
+      "beforeSHA256": null,
+      "afterSHA256": "d018392407c85d9fa050c019e9810394429c5b908903363f602e228c3121e712"
+    },
+    {
+      "path": "docs/implementation/DIANTOUSHi_COMPAT.md",
+      "beforeSHA256": null,
+      "afterSHA256": "dabf373b2dededb93a28f7a57e9fb56126ff57d073c7467dd664de7f39717287"
+    },
+    {
+      "path": "plugins/naumi-enterprise/assets/browser-native-client.js",
+      "beforeSHA256": "6a9fd0cf9c3f7554bfd5eefaaae5f8a093f80dfa3d22cba729900d85d4433dc9",
+      "afterSHA256": "4d149ee491bfdb02c1f66b9a18d0720c60b9309292f70589101fd5b56d4afea2"
+    },
+    {
+      "path": "plugins/naumi-enterprise/product-version.js",
+      "beforeSHA256": "62cb6e47019a4c9a7037c228975fee0ac58f96b7e990d18719fee1c555a1dddf",
+      "afterSHA256": "dcf6de6184bb5c0d40ccd693ba12889201898739afc235e1dc53f20bb36027f4"
+    },
+    {
+      "path": "scripts/verify-diantoushi-api-electron.cjs",
+      "beforeSHA256": null,
+      "afterSHA256": "56dcf6fcaaae62d5faf438f6b9299263e47c72509dd8ac74cea88c76c7f70f20"
+    },
+    {
+      "path": "scripts/verify-diantoushi-live-electron.cjs",
+      "beforeSHA256": null,
+      "afterSHA256": "140799a299636e62596585d46c086728fde2b65b365916b5e866a91d3bb00eae"
+    },
+    {
+      "path": "scripts/verify-diantoushi-native-ui.mjs",
+      "beforeSHA256": null,
+      "afterSHA256": "940d3e5dddd0c3049419cb400779b618fca60e9ae2705b1cc9c826e591a39b3c"
+    },
+    {
+      "path": "scripts/verify-diantoushi-restart.mjs",
+      "beforeSHA256": null,
+      "afterSHA256": "22efff3809ddade3d4cfc71eb2bbbc1ab91e7f88e64bbcb28c2c2c4ad4f6d57e"
+    }
+  ],
+  "localEvidence": "E:\\tmp\\naumi-diantoushi-compat-20261130",
+  "artifacts": {
+    "MODIFIED_FILE.zip": {
+      "bytes": 99593,
+      "sha256": "4691bf0d72db063368e5af50c0e193ad029c78b448e939d1aa47d34af81515d0"
+    },
+    "DIFF_FILE.patch": {
+      "bytes": 137515,
+      "sha256": "099b0cc95930f7e30046125b07bfe8ce40f694a576f67f6e07a0efc668545c02"
+    },
+    "VERIFICATION.txt": {
+      "bytes": 3220,
+      "sha256": "7465fc1f66ea03dd73f12c2c08760a18c9d36fa957485d327f5043c5aa07e877"
+    },
+    "ROLLBACK.sh": {
+      "bytes": 1449,
+      "sha256": "d47ab21c45c485258bea2a355e14660e51605aa5ce3a720b2fa8f05715565af7"
+    }
+  },
+  "limitations": [
+    "no arbitrary Chrome extension API compatibility claim",
+    "official account quota and membership unchanged",
+    "authenticated commercial operations not tested"
+  ]
+}

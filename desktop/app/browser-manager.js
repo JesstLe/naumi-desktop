@@ -24,3 +24,5 @@ function renderPlugins(state){
 }
 $('plugin-package').onclick=()=>run(async()=>{await request({action:'plugin-package'});await refresh();});
 $('plugin-folder').onclick=()=>run(async()=>{await request({action:'plugin-folder'});await refresh();});
+
+$('plugin-downloads').onclick=()=>run(()=>request({action:'plugin-downloads'}));

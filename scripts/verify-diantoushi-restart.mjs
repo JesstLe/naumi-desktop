@@ -1,0 +1,4 @@
+import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import {spawnSync} from 'node:child_process';import assert from 'node:assert/strict';
+const root=process.cwd(),out=process.env.NAUMI_COMPAT_OUT??'E:/tmp/naumi-diantoushi-compat-20261130',home=fs.mkdtempSync(path.join(os.tmpdir(),'naumi-dts-restart-'));fs.mkdirSync(out,{recursive:true});
+for(const phase of ['write','read']){const env={...process.env,NAUMI_COMPAT_HOME:home,NAUMI_COMPAT_OUT:out,NAUMI_COMPAT_PHASE:phase};delete env.ELECTRON_RUN_AS_NODE;const r=spawnSync(path.join(root,'desktop/node_modules/electron/dist/electron.exe'),[path.join(root,'scripts/verify-diantoushi-api-electron.cjs')],{env,windowsHide:true,encoding:'utf8',timeout:90000});fs.writeFileSync(path.join(out,'RESTART_'+phase+'.log'),(r.stdout??'')+(r.stderr??''));console.log(r.stdout??'',r.stderr??'');assert.equal(r.status,0,r.error?.message);}
+console.log('DIANTOUSHi_TWO_PROCESS_RESTART_PASS writes=5 checks=8 paid=0');

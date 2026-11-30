@@ -4,14 +4,14 @@ const {randomUUID}=require('node:crypto');
 const {session}=require('electron');
 const {partitionFor,browserURL,isAppHost,binding}=require('./policy.cjs');
 class Guests {
-  constructor({hostURL,account='local',timeout=30000,extensions=null}){this.hostURL=hostURL;this.account=account;this.timeout=timeout;this.extensions=extensions;this.leases=new Map();this.partitions=new Set();this.sequence=0;}
+  constructor({hostURL,account='local',timeout=30000,extensions=null}){this.hostURL=hostURL;this.account=account;this.timeout=timeout;this.extensions=extensions;this.leases=new Map();this.partitions=new Set();this.sequence=0;this.pluginOperations=new Map();this.downloadHandlers=new WeakMap();}
   acquire(owner,workspace){
     const partition=partitionFor(this.account,workspace);
     if(!this.partitions.has(partition)){this.configureSession(session.fromPartition(partition));this.partitions.add(partition);}
-    const lease=randomUUID();this.leases.set(lease,{lease,owner,partition,attached:false,label:'p'+(++this.sequence)});return {lease,partition};
+    const lease=randomUUID();this.leases.set(lease,{lease,owner,workspace,partition,attached:false,label:'p'+(++this.sequence)});return {lease,partition};
   }
   async release(owner,id){const entry=this.leases.get(id);if(!entry)return;if(entry.owner!==owner)throw Error('BROWSER_OWNER_MISMATCH');clearTimeout(entry.timer);this.leases.delete(id);if(entry.guest&&!entry.guest.isDestroyed())entry.guest.close({waitForBeforeUnload:false});}
-  bind(owner,value){const data=binding(value),entry=this.leases.get(data.lease);if(!entry||entry.owner!==owner)throw Error('BROWSER_OWNER_MISMATCH');Object.assign(entry,data);if(data.visible)entry.selectedAt=Date.now();return {bound:true};}
+  bind(owner,value){const data=binding(value),entry=this.leases.get(data.lease);if(!entry||entry.owner!==owner)throw Error('BROWSER_OWNER_MISMATCH');Object.assign(entry,data);if(data.visible){entry.selectedAt=Date.now();if(entry.guest)this.extensions?.apiFor?.(entry.guest.session)?.select(entry);}return {bound:true};}
   issue(entry,error){entry.error=error;if(!entry.owner.isDestroyed())entry.owner.send('naumi:browser-issue',{lease:entry.lease,error});}
   attach(window){
     const owner=window.webContents;
@@ -29,7 +29,7 @@ class Guests {
       guest.once('dom-ready',()=>{
         const url=guest.getURL();entry=this.leases.get(url.startsWith('about:blank#')?url.slice(12):'');
         if(!entry||entry.owner!==owner||entry.guest){guest.close({waitForBeforeUnload:false});return;}
-        entry.guest=guest;
+        entry.guest=guest;this.extensions?.apiFor?.(guest.session)?.register(entry);
         guest.once('destroyed',()=>{clearTimeout(entry.timer);this.leases.delete(entry.lease);});
         guest.on('did-start-navigation',(_event,url,_inPlace,mainFrame)=>{
           if(!mainFrame)return;this.issue(entry,null);clearTimeout(entry.timer);
@@ -49,11 +49,15 @@ class Guests {
     const release=()=>{for(const entry of this.leases.values())if(entry.owner===owner)void this.release(owner,entry.lease);};
     owner.on('did-start-navigation',(_e,_u,inPlace,main)=>{if(main&&!inPlace)release();});owner.on('render-process-gone',release);owner.once('destroyed',release);
   }
+  pluginResult(owner,value){const pending=this.pluginOperations.get(value?.id);if(!pending||pending.owner!==owner)throw Error('EXTENSION_OPERATION_UNKNOWN');if(value.error)pending.reject(Error('EXTENSION_TAB_UI_FAILED'));else if(typeof value.tabId==='string')pending.resolve(value.tabId);else throw Error('EXTENSION_OPERATION_INVALID');this.pluginOperations.delete(value.id);}
+  async pluginOpen(source,details){const url=browserURL(details.url,this.hostURL),id=randomUUID();const tabId=await new Promise((resolve,reject)=>{const timer=setTimeout(()=>{this.pluginOperations.delete(id);reject(Error('EXTENSION_TAB_CREATE_UNKNOWN'));},12000);this.pluginOperations.set(id,{owner:source.owner,resolve:v=>{clearTimeout(timer);resolve(v);},reject:e=>{clearTimeout(timer);reject(e);}});source.owner.send('naumi:browser-plugin-tab',{id,action:'create',sourceTab:source.tabId,sessionId:source.sessionId,url,active:details.active!==false});});for(let i=0;i<250;i++){const entry=[...this.leases.values()].find(e=>e.owner===source.owner&&e.partition===source.partition&&e.sessionId===source.sessionId&&e.tabId===tabId&&e.guest&&!e.guest.isDestroyed());if(entry)return entry;await new Promise(r=>setTimeout(r,40));}throw Error('EXTENSION_TAB_CREATE_UNKNOWN');}
+  async pluginClose(entry){entry.owner.send('naumi:browser-plugin-tab',{action:'remove',sourceTab:entry.tabId,sessionId:entry.sessionId});for(let i=0;i<150;i++){if(entry.guest.isDestroyed())return;await new Promise(r=>setTimeout(r,40));}throw Error('EXTENSION_TAB_CLOSE_UNKNOWN');}
+  async pluginFocus(entry){entry.owner.send('naumi:browser-tool-request',{action:'select',tabId:entry.tabId,sessionId:entry.sessionId});}
   allowed(url){try{browserURL(url,this.hostURL);return true;}catch{return false;}}
   configureSession(s){
     s.setPermissionRequestHandler((_c,_p,cb)=>cb(false));s.setPermissionCheckHandler(()=>false);s.setDevicePermissionHandler(()=>false);s.setDisplayMediaRequestHandler((_r,cb)=>cb({}));
-    s.on('will-download',event=>event.preventDefault());
-    s.webRequest.onBeforeRequest((details,cb)=>{let cancel=true;try{const u=new URL(details.url);cancel=['http:','https:','ws:','wss:'].includes(u.protocol)?!!(u.username||u.password||isAppHost(u,this.hostURL)):u.protocol==='chrome-extension:'?!this.extensions?.allowedExtension(s,u.href):!['about:','data:','blob:'].includes(u.protocol);}catch{}cb({cancel});});
+    const prior=this.downloadHandlers.get(s);if(prior)s.removeListener('will-download',prior);const download=(event,item,wc)=>{const api=this.extensions?.apiFor?.(s);if(api)api.willDownload(event,item,wc);else event.preventDefault();};this.downloadHandlers.set(s,download);s.on('will-download',download);
+    s.webRequest.onBeforeRequest((details,cb)=>{let cancel=true;try{const u=new URL(details.url);cancel=['http:','https:','ws:','wss:'].includes(u.protocol)?!!(u.username||u.password||isAppHost(u,this.hostURL)):u.protocol==='chrome-extension:'?!this.extensions?.allowedExtension(s,u.href):!['about:','data:','blob:'].includes(u.protocol);}catch{}cb(cancel?{cancel:true}:(this.extensions?.apiFor?.(s)?.network.before(details)??{}));});
   }
   entries(sessionId){return [...this.leases.values()].filter(e=>e.sessionId===sessionId&&e.guest&&!e.guest.isDestroyed());}
   selected(sessionId){return this.entries(sessionId).sort((a,b)=>(b.selectedAt??0)-(a.selectedAt??0))[0];}

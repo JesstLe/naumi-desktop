@@ -8,6 +8,15 @@ export function installNativeBrowserUI(ctx,React,Icon){
     if(!entry||entry===current)return;current=entry;undo?.();
     function NativeBody(props){
       const {tab}=props.useTabInfo(),root=useRef(null),[error,setError]=useState(null);
+      useEffect(()=>bridge.browser.onPluginTab?.(request=>{
+        if(request.sessionId!==props.sessionId||request.sourceTab!==tab.id)return;
+        if(request.action==='remove'){tab.actions.close();return;}
+        if(request.action!=='create')return;
+        const previous=new Set(ctx.sidebarRight.openTabs.getSnapshot().map(x=>x.tabId));let done=false,off,timer;
+        const acknowledge=()=>{if(done)return;const added=ctx.sidebarRight.openTabs.getSnapshot().filter(x=>x.sessionId===props.sessionId&&!previous.has(x.tabId));if(added.length!==1)return;done=true;off?.();clearTimeout(timer);void bridge.browser.pluginResult({id:request.id,tabId:added[0].tabId}).catch(console.error);if(!request.active&&ctx.sidebarRight.mounted.getSnapshot()===props.sessionId)ctx.sidebarRight.focus(tab.id);};
+        off=ctx.sidebarRight.openTabs.subscribe(acknowledge);timer=setTimeout(()=>{if(done)return;done=true;off();void bridge.browser.pluginResult({id:request.id,error:true}).catch(console.error);},8000);
+        try{tab.actions.openTab('browser',{params:{url:request.url},revealIfOpened:false});acknowledge();}catch{clearTimeout(timer);off();void bridge.browser.pluginResult({id:request.id,error:true}).catch(console.error);}
+      }),[props.sessionId,tab.id,tab.actions]);
       useEffect(()=>{
         const box=root.current;if(!box)return;
         let closed=false;const watched=new WeakSet();
