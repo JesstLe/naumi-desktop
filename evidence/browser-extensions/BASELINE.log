@@ -1,0 +1,40 @@
+✔ vault encrypts and reopens without disclosing passwords in metadata (15.1733ms)
+✔ vault does not fall back to plaintext (3.0208ms)
+✔ accounts are exact-origin bound and require separate agent approval (13.2834ms)
+✔ credential origin rejects embedded secrets and insecure remote sites (0.1864ms)
+✔ vault update and delete survive reopening; identities have independent roots (19.3574ms)
+✔ vault refuses corrupt encrypted data and file links (7.715ms)
+✔ login script checks both fields and origin and never submits or returns secrets (0.9883ms)
+✔ extension protocol rejects website origins and missing or wrong tokens (70.5379ms)
+✔ pairing expires before first attach (6.3543ms)
+✔ pairing binds exact extension origin and exact session (5.2418ms)
+✔ attachment rejects executable schemes and app backend (32.8309ms)
+✔ tab cannot be bound to two conversations at once (4.4848ms)
+✔ independent Chrome and Edge instances may reuse tab numbers without collision (3.227ms)
+✔ operation dispatch and result are one-shot and scoped (22.8096ms)
+✔ a long poll is woken by the first queued operation (46.4605ms)
+✔ an operation permit is one-shot and revoked before execution after disconnect (46.4525ms)
+✔ timeout is unknown, not an automatic retry (62.6024ms)
+✔ explicit disconnect rejects pending operations but never closes user tabs or clears cookies (3.5289ms)
+✔ user debugger detach cancels only the affected tab (12.1254ms)
+✔ fresh pairing revokes former grants without closing pages (14.5572ms)
+✔ credential-fill responses cannot carry plaintext back to model (15.6776ms)
+✔ router keeps native tabs and operations unchanged (3.0828ms)
+✔ lost external attachment does not silently route writes to native (2.3204ms)
+✔ closed router rejects queued operations after account switch (1.9814ms)
+✔ exported extension is real, versioned and not overwritten if user changed it (29.6226ms)
+✔ new browser tabs open Baidu, including empty persisted navigation (1.1099ms)
+✔ explicit browser URLs and blank requests take precedence over the homepage (1.4484ms)
+✔ saved pages retain explicit restore and are not redirected to Baidu (0.9363ms)
+✔ browser factory claims its own CSS owner and style identity (0.9705ms)
+✔ unloading the upstream browser preserves Naumi styles, including preloaded upstream CSS (1.3653ms)
+✔ own style teardown and repeated materialization do not leak or disappear (3.2335ms)
+✔ CSS content and browser logic remain upstream-identical apart from four product bindings and the declared default page (1.0424ms)
+ℹ tests 32
+ℹ suites 0
+ℹ pass 32
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 569.9108

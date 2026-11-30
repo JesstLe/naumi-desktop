@@ -2,13 +2,14 @@
   "package": "@deepseek-ai/dsh-client-ui-sidebar-browser",
   "version": "0.2.2-rc.1",
   "originalSHA256": "f987b046b8cc7384f009bb1cf09f129faac619fc8562bada82ec64b499f6a7b2",
-  "modifiedSHA256": "8293c5f1e742102fbee4f704bee04440b6a5d13801af7b850868efb515dabb1a",
+  "modifiedSHA256": "2445615019be23681442da97dfbb2380f29c72e48fac27d9e1dc894279440cc5",
   "changes": [
     "module registration id",
     "product-scoped preload carrier",
     "product-scoped CSS identity",
     "product-scoped CSS owner",
-    "Baidu default for fresh tabs without an explicit URL"
+    "Baidu default for fresh tabs without an explicit URL",
+    "optional public plugin manager toolbar callback"
   ],
   "navigationAndPresentationUnchanged": false,
   "defaultPage": "https://baidu.com",

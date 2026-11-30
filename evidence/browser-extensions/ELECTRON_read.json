@@ -1,0 +1,44 @@
+{
+  "status": "PASS",
+  "phase": "read",
+  "checks": [
+    "native_webview_content_script_and_background_message",
+    "extension_storage_and_install_survive_actual_app_restart",
+    "official_crx_signature_and_identity_verified",
+    "official_vendor_content_script_on_native_webview",
+    "official_vendor_worker_scripting_injects_fixture_config",
+    "official_vendor_popup_and_worker_are_loaded"
+  ],
+  "modelsCalled": 0,
+  "realUserProfileWrites": 0,
+  "officialVendor": {
+    "name": "店透视",
+    "version": "5.0.6",
+    "crxSHA256": "19ec0b216135fc9c747ba25ff210610c757e62471ce61e7e215c8d3e9b077416",
+    "signatureVerified": true,
+    "contentScript": true,
+    "worker": true,
+    "popup": true,
+    "syntheticRemoteConfig": true,
+    "apis": {
+      "runtime": "object",
+      "storage": "object",
+      "scripting": "object",
+      "alarms": "object",
+      "cookies": "undefined",
+      "downloads": "undefined",
+      "notifications": "undefined",
+      "sessions": "undefined",
+      "webNavigation": "undefined"
+    },
+    "unsupportedPermissions": [
+      "cookies",
+      "declarativeContent",
+      "downloads",
+      "notifications",
+      "sessions",
+      "webNavigation"
+    ],
+    "realTaobaoBusinessVerified": false
+  }
+}

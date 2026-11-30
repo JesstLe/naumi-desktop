@@ -22,7 +22,7 @@ export function installNativeBrowserUI(ctx,React,Icon){
       },[props.sessionId,tab.id,tab.visible]);
       return h('section',{ref:root,className:'naumi-native-browser','data-naumi-native-browser':true,'data-session-id':props.sessionId,'data-tab-id':tab.id},
         error&&h('div',{role:'alert',className:'naumi-native-error'},h('span',null,error),h('button',{onClick:()=>{setError(null);const address=root.current?.querySelector('input')?.value;if(address)props.loadUrl(tab.id,address);else props.reload(tab.id);}},'重试')),
-        h(entry.component,props));
+        h(entry.component,{...props,manageExtensions:()=>bridge.browser.manage({sessionId:props.sessionId,tabId:tab.id})}));
     }
     wrapped.add(NativeBody);
     undo=ctx.slots.register({...entry.options,name:slot,priority:-1000,inject:entry.inject,locale:entry.locale,...(entry.store?{store:entry.store}:{})},NativeBody);

@@ -1,0 +1,32 @@
+{
+  "status": "SOURCE_AND_ISOLATED_ELECTRON_PASS",
+  "baseline": "ee65d25508e250b5cbc08428d615146d86f9631e",
+  "baselineTests": 32,
+  "sliceTests": 62,
+  "fullTests": 1199,
+  "nativeChecks": 22,
+  "nativeProcessBoots": 2,
+  "rollbackRestoredFiles": 20,
+  "rollbackTests": 32,
+  "realUserProfileWrites": 0,
+  "modelCalls": 0,
+  "thirdPartyBundleCommitted": false,
+  "officialPlugin": {
+    "name": "店透视",
+    "version": "5.0.6",
+    "sha256": "19ec0b216135fc9c747ba25ff210610c757e62471ce61e7e215c8d3e9b077416",
+    "signatureVerified": true,
+    "nativeContentAndWorkerAndPopup": true,
+    "realTaobaoBusinessVerified": false,
+    "unsupportedApis": [
+      "cookies",
+      "downloads",
+      "notifications",
+      "sessions",
+      "webNavigation",
+      "declarativeContent"
+    ]
+  },
+  "publication": "NOT_BUILT_NOT_INSTALLED",
+  "artifacts": "E:/tmp/naumi-browser-extensions-20261130"
+}
