@@ -4,7 +4,7 @@ const {randomUUID}=require('node:crypto');
 const {session}=require('electron');
 const {partitionFor,browserURL,isAppHost,binding}=require('./policy.cjs');
 class Guests {
-  constructor({hostURL,account='local',timeout=30000}){this.hostURL=hostURL;this.account=account;this.timeout=timeout;this.leases=new Map();this.partitions=new Set();this.sequence=0;}
+  constructor({hostURL,account='local',timeout=30000,extensions=null}){this.hostURL=hostURL;this.account=account;this.timeout=timeout;this.extensions=extensions;this.leases=new Map();this.partitions=new Set();this.sequence=0;}
   acquire(owner,workspace){
     const partition=partitionFor(this.account,workspace);
     if(!this.partitions.has(partition)){this.configureSession(session.fromPartition(partition));this.partitions.add(partition);}
@@ -53,7 +53,7 @@ class Guests {
   configureSession(s){
     s.setPermissionRequestHandler((_c,_p,cb)=>cb(false));s.setPermissionCheckHandler(()=>false);s.setDevicePermissionHandler(()=>false);s.setDisplayMediaRequestHandler((_r,cb)=>cb({}));
     s.on('will-download',event=>event.preventDefault());
-    s.webRequest.onBeforeRequest((details,cb)=>{let cancel=true;try{const u=new URL(details.url);cancel=['http:','https:','ws:','wss:'].includes(u.protocol)?!!(u.username||u.password||isAppHost(u,this.hostURL)):!['about:','data:','blob:'].includes(u.protocol);}catch{}cb({cancel});});
+    s.webRequest.onBeforeRequest((details,cb)=>{let cancel=true;try{const u=new URL(details.url);cancel=['http:','https:','ws:','wss:'].includes(u.protocol)?!!(u.username||u.password||isAppHost(u,this.hostURL)):u.protocol==='chrome-extension:'?!this.extensions?.allowedExtension(s,u.href):!['about:','data:','blob:'].includes(u.protocol);}catch{}cb({cancel});});
   }
   entries(sessionId){return [...this.leases.values()].filter(e=>e.sessionId===sessionId&&e.guest&&!e.guest.isDestroyed());}
   selected(sessionId){return this.entries(sessionId).sort((a,b)=>(b.selectedAt??0)-(a.selectedAt??0))[0];}

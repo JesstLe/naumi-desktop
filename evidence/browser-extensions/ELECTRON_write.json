@@ -1,0 +1,54 @@
+{
+  "status": "PASS",
+  "phase": "write",
+  "checks": [
+    "native_webview_content_script_and_background_message",
+    "workspace_extension_storage_is_isolated",
+    "popup_uses_real_extension_origin",
+    "disable_unloads_actual_content_script",
+    "enable_restores_injection_without_losing_storage",
+    "other_account_has_no_installed_extensions",
+    "application_origin_remains_blocked",
+    "real_manager_ui_renders_installed_and_builtin_catalog",
+    "real_manager_ui_disables_through_preload_ipc",
+    "real_manager_ui_reenables_through_preload_ipc",
+    "manager_has_no_renderer_node_or_generic_ipc",
+    "light_manager_layout_has_no_horizontal_overflow",
+    "official_crx_signature_and_identity_verified",
+    "official_vendor_content_script_on_native_webview",
+    "official_vendor_worker_scripting_injects_fixture_config",
+    "official_vendor_popup_and_worker_are_loaded"
+  ],
+  "modelsCalled": 0,
+  "realUserProfileWrites": 0,
+  "officialVendor": {
+    "name": "店透视",
+    "version": "5.0.6",
+    "crxSHA256": "19ec0b216135fc9c747ba25ff210610c757e62471ce61e7e215c8d3e9b077416",
+    "signatureVerified": true,
+    "contentScript": true,
+    "worker": true,
+    "popup": true,
+    "syntheticRemoteConfig": true,
+    "apis": {
+      "runtime": "object",
+      "storage": "object",
+      "scripting": "object",
+      "alarms": "object",
+      "cookies": "undefined",
+      "downloads": "undefined",
+      "notifications": "undefined",
+      "sessions": "undefined",
+      "webNavigation": "undefined"
+    },
+    "unsupportedPermissions": [
+      "cookies",
+      "declarativeContent",
+      "downloads",
+      "notifications",
+      "sessions",
+      "webNavigation"
+    ],
+    "realTaobaoBusinessVerified": false
+  }
+}

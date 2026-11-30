@@ -8,6 +8,7 @@ const {workspaceSummary,selectWorkspace,verifyConnection,assertWorkspaceIdle}=re
 const {Guests}=require('./guests.cjs');
 const {startBridge}=require('./tools.cjs');
 const {BrowserConnections}=require('./browser-connect.cjs');
+const {BrowserExtensions}=require('./browser-extensions.cjs');
 const {localSettings,ensureBackend,stopBackend,createQuitGate,maintenanceRequest}=require('./backend.cjs');
 const installerState=require('./installer-state.cjs');
 const {createDesktopUpdates}=require('./updates.cjs');
@@ -30,8 +31,9 @@ const accountModels=new AccountModelsSession({identity:()=>identityRuntime});
 const creation=new CreationVault({identity:()=>identityRuntime,safeStorage});
 const DEFAULT_IDENTITY_ORIGIN='https://47.105.59.142';
 const {enterpriseConnection,allowedEnterpriseNavigation}=require('./enterprise-defaults.cjs');
-let cloudBusy=0;
+let cloudBusy=0,browserPluginBusy=0;
 let browserManager=null,browserManagerConnection=null,browserManagerSession=null;
+let browserExtensions=null,extensionPopup=null,browserManagerTab=null;
 let window,primarySession,guests,bridge,backend,settings,enterprise,login,loginAfterBoot=false,booting=false,closing=false,connecting=false,editingConnection=false,connectionFlight,maintenanceTicket=null,maintenanceUntil=0,updates=null,quitGate;
 if(!locked){app.quit();}else{
 app.on('second-instance',()=>{if(window){if(window.isMinimized())window.restore();window.show();window.focus();}});
@@ -70,7 +72,7 @@ app.whenReady().then(async()=>{
  const trusted=event=>{ownFrame(event);if(!settings||new URL(event.senderFrame.url).origin!==settings.url||connecting||maintenanceBlocked())throw Error('INVALID_DESKTOP_ORIGIN');};
  ipcMain.handle('naumi:browser-manager',async(e,input)=>{
   trusted(e);if(typeof input?.sessionId!=='string'||!input.sessionId||input.sessionId.length>200||!bridge?.runtime.external)throw Error('BROWSER_SESSION_REQUIRED');
-  browserManager?.close();browserManagerConnection=bridge.runtime;browserManagerSession=input.sessionId;
+  browserManager?.close();browserManagerConnection=bridge.runtime;browserManagerSession=input.sessionId;browserManagerTab=input.tabId??null;
   const manager=new BrowserWindow({parent:window,width:720,height:820,minWidth:480,minHeight:540,title:'浏览器连接 · Naumi',backgroundColor:'#f6f8fc',webPreferences:{preload:path.join(__dirname,'browser-manager-preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}});browserManager=manager;
   manager.webContents.setWindowOpenHandler(()=>({action:'deny'}));manager.webContents.on('will-navigate',event=>event.preventDefault());manager.on('closed',()=>{if(browserManager===manager){browserManager=null;browserManagerConnection=null;browserManagerSession=null;}});
   await manager.loadFile(path.join(__dirname,'browser-manager.html'));return {opened:true};
@@ -78,9 +80,26 @@ app.whenReady().then(async()=>{
  ipcMain.handle('naumi:browser-control',async(e,input)=>{
   const conn=browserManagerConnection,id=browserManagerSession;
   if(!browserManager||e.sender!==browserManager.webContents||e.senderFrame!==browserManager.webContents.mainFrame||e.senderFrame.url!==require('node:url').pathToFileURL(path.join(__dirname,'browser-manager.html')).href||bridge?.runtime!==conn||closing||connecting||maintenanceBlocked())throw Error('BROWSER_MANAGER_INACTIVE');
+  const pluginOperation=typeof input?.action==='string'&&input.action.startsWith('plugin-');if(pluginOperation)browserPluginBusy++;
   try{
    let data;
-   if(input?.action==='status')data=conn.status(id);
+   if(input?.action==='status')data={...conn.status(id),plugins:browserExtensions?.snapshot()};
+   else if(['plugin-folder','plugin-package','plugin-builtin'].includes(input?.action)){
+    const manager=browserExtensions,managerWindow=browserManager,revision=manager.snapshot().revision;let preview;
+    if(input.action==='plugin-builtin')preview=await manager.downloadBuiltin(input.id);
+    else{const chosen=await dialog.showOpenDialog(browserManager,{properties:[input.action==='plugin-folder'?'openDirectory':'openFile'],...input.action==='plugin-package'?{filters:[{name:'浏览器插件',extensions:['crx','zip']}]}:{}});if(chosen.canceled)return{ok:true,data:{canceled:true}};preview=manager.preview(chosen.filePaths[0],{directory:input.action==='plugin-folder'});}
+    if(browserManager!==managerWindow||browserExtensions!==manager||bridge?.runtime!==conn||!browserManager||closing||connecting||maintenanceBlocked())throw Error('BROWSER_PLUGIN_ACCOUNT_CHANGED');
+    const choice=await dialog.showMessageBox(browserManager,{type:'question',buttons:['安装','取消'],defaultId:1,cancelId:1,message:'安装 '+preview.name+' '+preview.version+'？',detail:'申请权限：\n'+preview.permissions.join('\n')+(preview.unsupportedPermissions.length?'\n\n当前浏览器部分接口未支持：'+preview.unsupportedPermissions.join('、'):'')});
+    if(choice.response!==0)return{ok:true,data:{canceled:true}};
+    if(browserManager!==managerWindow||browserExtensions!==manager||bridge?.runtime!==conn||closing||connecting||maintenanceBlocked())throw Error('BROWSER_PLUGIN_ACCOUNT_CHANGED');
+    data=await manager.install(preview,revision);
+   }
+   else if(input?.action==='plugin-change'){data=await browserExtensions.change(input.digest,input.change,input.expectedRevision);extensionPopup?.close();extensionPopup=null;}
+   else if(input?.action==='plugin-open'){
+    const entry=guests.entries(id).find(x=>x.tabId===browserManagerTab)??guests.selected(id);if(!entry)throw Error('BROWSER_PLUGIN_OPEN_PAGE_FIRST');
+    const page=browserExtensions.page(input.digest,entry.partition,input.page),popup=new BrowserWindow({parent:window,width:470,height:650,title:page.name,backgroundColor:'#fff',webPreferences:{session:page.session,sandbox:true,contextIsolation:true,nodeIntegration:false}});extensionPopup?.close();extensionPopup=popup;
+    popup.webContents.on('will-navigate',(event,url)=>{const target=new URL(url);if(target.protocol!=='chrome-extension:'||target.hostname!==page.id)event.preventDefault();});popup.webContents.setWindowOpenHandler(({url})=>{try{require('./policy.cjs').browserURL(url,settings.url);entry.owner.send('naumi:browser-open',{lease:entry.lease,url});}catch{}return{action:'deny'};});popup.on('closed',()=>{if(extensionPopup===popup)extensionPopup=null;});await popup.loadURL(page.url);data={opened:true};
+   }
    else if(input?.action==='extension'){const error=await shell.openPath(conn.exportExtension());if(error)throw Error('BROWSER_EXTENSION_OPEN_FAILED');data={opened:true};}
    else if(input?.action==='pair'){clipboard.writeText(conn.external.pair(id));data={copied:true};}
    else if(input?.action==='disconnect')data=conn.disconnect(id);
@@ -88,9 +107,9 @@ app.whenReady().then(async()=>{
    else if(input?.action==='remove')data=conn.vault.remove(input.id);
    else throw Error('BROWSER_MANAGER_ACTION_INVALID');
    return {ok:true,data};
-  }catch{return {ok:false,error:'操作未完成，请检查网站地址、系统加密存储或连接状态。'};}
+  }catch(error){const errors={BROWSER_PLUGIN_UPDATE_REQUIRES_REMOVE:'此插件的其他版本已添加，请先移除旧版本，原插件数据会保留。',BROWSER_PLUGIN_OPEN_PAGE_FIRST:'请先打开当前会话的内置浏览器页面。',BROWSER_PLUGIN_NO_POPUP:'此插件没有弹窗页面。',BROWSER_PLUGIN_NOT_LOADED:'插件尚未在当前页面加载，请启用后重新打开页面。',BROWSER_PLUGIN_REVISION_CHANGED:'插件列表已更新，请刷新后操作。',BROWSER_PLUGIN_PACKAGE_CHANGED:'插件文件校验不一致，原配置已保留。',BROWSER_PLUGIN_CRX_SIGNATURE_INVALID:'插件签名校验失败。',BROWSER_PLUGIN_LOAD_FAILED:'插件加载失败。',BROWSER_PLUGIN_ACCOUNT_CHANGED:'账号已切换，本次插件操作已停止。'};return {ok:false,error:errors[error.message]??((typeof input?.action==='string'&&input.action.startsWith('plugin-'))?'插件操作未完成，请检查扩展包格式与连接状态。':'操作未完成，请检查网站地址、系统加密存储或连接状态。')};}finally{if(pluginOperation)browserPluginBusy--;}
  });
- ipcMain.handle('naumi:browser-acquire',(e,workspace)=>{trusted(e);return guests.acquire(e.sender,workspace);});
+ ipcMain.handle('naumi:browser-acquire',async(e,workspace)=>{trusted(e);const active=guests,manager=browserExtensions,reservation=active.acquire(e.sender,workspace);try{await manager?.prepare(reservation.partition);trusted(e);if(active!==guests||manager!==browserExtensions)throw Error('BROWSER_PLUGIN_ACCOUNT_CHANGED');return reservation;}catch(error){await active.release(e.sender,reservation.lease);throw error;}});
  ipcMain.handle('naumi:browser-release',(e,lease)=>{trusted(e);return guests.release(e.sender,lease);});
  ipcMain.handle('naumi:browser-bind',(e,value)=>{trusted(e);return guests.bind(e.sender,value);});
  ipcMain.handle('naumi:retry',e=>{if(e.sender!==window.webContents||e.senderFrame!==window.webContents.mainFrame)throw Error('INVALID_DESKTOP_SENDER');void boot();});
@@ -114,7 +133,7 @@ app.whenReady().then(async()=>{
    const checked=await verifyConnection(origin,(url,options)=>primarySession.fetch(url,options),{signal:connectionFlight.signal});
    const state=workspaceSummary(identityUserData??app.getPath('userData')),changed=state.configured&&state.origin!==checked.origin;
    if(changed){
-    if((enterprise?.running??0)>0||market.running>0||accountModels.running>0||cloud.running>0||cloudBusy>0||(bridge?.runtime.queues.size??0)>0)throw Error('WORKSPACE_OPERATIONS_IN_FLIGHT');
+    if((enterprise?.running??0)>0||market.running>0||accountModels.running>0||browserPluginBusy>0||cloud.running>0||cloudBusy>0||(bridge?.runtime.queues.size??0)>0)throw Error('WORKSPACE_OPERATIONS_IN_FLIGHT');
     if(backend?.owned){const r=require('./profile.cjs').runtimeReceipt(settings.home,settings.identity.id);if(!r||r.pid===null||isAlive(r.pid))await assertWorkspaceIdle(settings,(url,options)=>primarySession.fetch(url,options));connectionFlight.signal.throwIfAborted();await stopBackend(backend);backend=null;}
     else {const r=require('./profile.cjs').runtimeReceipt(settings.home,settings.identity.id);if(r&&(r.pid===null||isAlive(r.pid)))throw Error('WORKSPACE_BACKEND_STOP_REQUIRED');}
     await bridge?.close();bridge=null;
@@ -183,6 +202,7 @@ app.whenReady().then(async()=>{
   try{
    await assertAccountIdle();
    if(backend?.owned){ticket=randomUUID().replaceAll('-','')+randomUUID().replaceAll('-','');await performMaintenance('quiesce',ticket,{accountTransition:true});await stopBackend(backend);backend=null;}
+   extensionPopup?.close();browserManager?.close();await browserExtensions?.close();browserExtensions=null;if(guests)guests.extensions=null;
    await guests?.reset({hostURL:settings?.url??'http://127.0.0.1:3080',account:'signed-out-'+randomUUID()});await bridge?.close();bridge=null;
    await creation.release();await primarySession.clearStorageData();await primarySession.clearCache();const result=await identityRuntime.logout();
    enterprise=null;settings=null;identityUserData=null;maintenanceTicket=null;maintenanceUntil=0;return {ok:true,...result};
@@ -231,8 +251,11 @@ async function boot(){
   if(settings.linkedService)installerState.registerProfile(path.resolve(process.resourcesPath,'..'),app.getPath('userData'));
   backend=backend?.owned&&!nextBackend.owned&&backend.child.exitCode===null&&backend.child.signalCode===null?{...nextBackend,owned:true,child:backend.child}:nextBackend;
   const account=identityRuntime?.active?'identity-'+identityRuntime.active.profileId+'-'+settings.workspaceId:!settings.isolated||settings.workspaceId==='default'?'local':'enterprise-'+settings.workspaceId;
+  const pluginsRoot=path.join(identityRuntime?.active?.root??settings.home,'browser-plugins');
+  if(browserExtensions?.root!==path.resolve(pluginsRoot)){extensionPopup?.close();browserManager?.close();await browserExtensions?.close();browserExtensions=new BrowserExtensions({root:pluginsRoot,sessionFor:partition=>session.fromPartition(partition)});}
   if(!guests){guests=new Guests({hostURL:settings.url,account,timeout:process.env.NAUMI_TEST==='1'?Number(process.env.NAUMI_TEST_TIMEOUT??30000):30000});guests.attach(window);}
   else if(guests.hostURL!==settings.url||guests.account!==account)await guests.reset({hostURL:settings.url,account});
+  guests.extensions=browserExtensions;
   if(!bridge)bridge=await startBridge({home:settings.home,guests,window,enterprise,market,accountModels:settings.bundledModels?null:accountModels,browserConnections:new BrowserConnections({root:path.join(identityRuntime?.active?.root??identityUserData??app.getPath('userData'),'browser-private'),hostURL:settings.url,safeStorage}),maintenance:{blocked:maintenanceBlocked,perform:performMaintenance,quit:ticket=>{if(maintenanceBlocked()&&ticket===maintenanceTicket)app.quit();}}});
   editingConnection=false;await window.loadURL(backend.launchURL);
   const serviceVersion=await verifyServiceVersion();
@@ -248,14 +271,14 @@ async function verifyServiceVersion(){
 }
 function accountApp(){return {isPackaged:app.isPackaged,getPath:name=>name==='userData'&&identityUserData?identityUserData:app.getPath(name)};}
 async function assertAccountIdle(){
- if((enterprise?.running??0)>0||market.running>0||accountModels.running>0||cloud.running>0||cloudBusy>0||(bridge?.runtime.queues.size??0)>0)throw Error('WORKSPACE_OPERATIONS_IN_FLIGHT');
+ if((enterprise?.running??0)>0||market.running>0||accountModels.running>0||browserPluginBusy>0||cloud.running>0||cloudBusy>0||(bridge?.runtime.queues.size??0)>0)throw Error('WORKSPACE_OPERATIONS_IN_FLIGHT');
  if(backend&&!backend.owned&&settings?.isolated)throw Error('WORKSPACE_BACKEND_STOP_REQUIRED');
  if(backend)await assertWorkspaceIdle(settings,(url,options)=>primarySession.fetch(url,options));
 }
 function maintenanceBlocked(){if(maintenanceTicket&&Date.now()>=maintenanceUntil){maintenanceTicket=null;}return !!maintenanceTicket;}
 async function canInstallUpdate(){
  const ticket=randomUUID().replaceAll('-','')+randomUUID().replaceAll('-','');
- const gate=await admitUpdate({settings,backend,prepared:quitGate?.phase==='ready',busy:closing||booting||connecting||(bridge?.runtime.queues.size??0)>0||(enterprise?.running??0)>0||market.running>0||accountModels.running>0||cloud.running>0||cloudBusy>0,maintenance:maintenanceBlocked(),request:(...args)=>primarySession.fetch(...args),quiesce:()=>performMaintenance('quiesce',ticket),resume:()=>performMaintenance('resume',ticket)});
+ const gate=await admitUpdate({settings,backend,prepared:quitGate?.phase==='ready',busy:closing||booting||connecting||(bridge?.runtime.queues.size??0)>0||(enterprise?.running??0)>0||market.running>0||accountModels.running>0||browserPluginBusy>0||cloud.running>0||cloudBusy>0,maintenance:maintenanceBlocked(),request:(...args)=>primarySession.fetch(...args),quiesce:()=>performMaintenance('quiesce',ticket),resume:()=>performMaintenance('resume',ticket)});
  if(gate.ok){if(gate.mode==='external'){maintenanceTicket=ticket;maintenanceUntil=Date.now()+30000;}const release=gate.release;gate.release=async()=>{if(quitGate?.phase==='ready'||quitGate?.phase==='failed'){quitGate.reset();closing=false;maintenanceTicket=null;backend=null;bridge=null;await boot();}else if(gate.mode==='external')maintenanceTicket=null;else await release?.();};}return gate;
 }
 async function showUpdateNotice(snapshot){
@@ -269,7 +292,7 @@ async function performMaintenance(action,ticket,{accountTransition=false}={}){
  if(action==='resume'){if(backend&&settings)await maintenanceRequest(settings,'resume',ticket);maintenanceTicket=null;return;}
  if(booting||(connecting&&!accountTransition)||closing||!(settings?.isolated||settings?.linkedService)||!backend?.owned)throw Error('INSTALL_ACTIVITY_UNKNOWN');
  maintenanceTicket=ticket;maintenanceUntil=Date.now()+30000;
- try{if((bridge?.runtime.queues.size??0)>0||(enterprise?.running??0)>0||market.running>0||accountModels.running>0||cloud.running>0||cloudBusy>0)throw Error('INSTALL_OPERATIONS_IN_FLIGHT');await maintenanceRequest(settings,'quiesce',ticket);}
+ try{if((bridge?.runtime.queues.size??0)>0||(enterprise?.running??0)>0||market.running>0||accountModels.running>0||browserPluginBusy>0||cloud.running>0||cloudBusy>0)throw Error('INSTALL_OPERATIONS_IN_FLIGHT');await maintenanceRequest(settings,'quiesce',ticket);}
  catch(error){maintenanceTicket=null;throw error;}
 }
 function isAlive(pid){try{process.kill(pid,0);return true;}catch(error){return error.code!=='ESRCH';}}

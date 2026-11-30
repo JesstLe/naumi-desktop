@@ -263,6 +263,11 @@ window.__ModuleLoader__.load({
 								},
 								children: (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.IconRightUpOutlineRegular, { size: 14 })
 							}),
+							props.manageExtensions && (0, react_jsx_runtime.jsx)("button", {
+                                type: "button", className: Browser_module_css_default.tool,
+                                "aria-label": "浏览器插件", title: "浏览器插件", onClick: props.manageExtensions,
+                                children: "⊞"
+                            }),
 							sandboxed !== void 0 && (0, react_jsx_runtime.jsx)("button", {
 								type: "button",
 								className: [Browser_module_css_default.tool, sandboxed ? "" : Browser_module_css_default.sandboxOff].join(" "),
