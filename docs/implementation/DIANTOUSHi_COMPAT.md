@@ -48,3 +48,11 @@
 真实包复核使用`NAUMI_COMPAT_RELEASE=<win-unpacked>`，从实际Naumi.exe+app.asar调用同一原插件API链，并复用包内native Host模块；不替换已打包文件。测试运行器支持导入而不退出宿主；第一次重启夹具把Electron require.main误判为脚本入口而超时，原失败保留，改用argv精确入口后双进程通过。
 
 版本收口记录：升版0.4.17后的首次完整1218项有1项失败，原因是未重新生成tracked `product-version.js`（仍0.4.16），不是放宽断言。已通过既有layout/browser构建脚本生成0.4.17，产品身份定向11项PASS；原失败日志保留。所有发布源码仍以main固定SHA和真实包门禁为准。
+
+## 真实安装包长路径修复（候选未发布）
+
+初包源1aac47a完成标准build/4x12门禁与真实账号15目录；真实插件UI安装额外门禁发现Windows后台脚本路径264字符，原错误“无法加载背景脚本”，同包短目录API51通过。首包保留未公开，不以短路径通过覆盖真实账号路径失败。
+
+新增account-owned `extension-runtime/<owner32>/<digest32>/c`短执行副本：原账号安装记录、fullSHA包、manifest公钥与partition/Cookie/storage不变；创建前后逐文件全SHA/集合、完整owner+digest绑定、拒绝junction/漂移、原包保留。Windows最大执行文件路径写前限制248；不关闭sandbox/校验，不修改第三方脚本。重开继续验证原包和执行副本，不从cache猜成功。
+
+原包额外夹具首次漏了packaged身份绑定、随后缺bundled manifest而走旧cloud分支、Playwright求值上下文无require；均为夹具错误，分别保留并用既有identity/bundled public contracts修复。无产品身份/模型门禁放宽。

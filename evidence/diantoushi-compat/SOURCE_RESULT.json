@@ -1,16 +1,16 @@
 {
   "baseline": "6d7f4881da81ba495218d4b0b2247fb21b43e80c",
   "version": "0.4.17",
-  "sourceStatus": "VERIFIED_NOT_YET_PACKAGED",
-  "focused": 81,
-  "full": 1218,
+  "sourceStatus": "FINAL_SOURCE_VERIFIED_NOT_YET_REBUILT",
+  "focused": 83,
+  "full": 1220,
   "fullExit": 0,
   "vendorActualAPI": 51,
   "nativeTabActions": 6,
   "originalExtensionLifecycle": 22,
   "restartWrites": 5,
   "restartChecks": 8,
-  "rollbackFiles": 21,
+  "rollbackFiles": 22,
   "rollbackBaseline": 62,
   "realSupplierCalls": 0,
   "userProfileWrites": 0,
@@ -39,7 +39,7 @@
     {
       "path": "desktop/app/browser-extensions.cjs",
       "beforeSHA256": "17e35569d5f4b6459883e7d49e766f67d6483bbaee1ac509bf79bbb39743ff7b",
-      "afterSHA256": "c17fecabca2c8fefa47201f2d1703eebbdbcecf2d523c03301078b41a9939eaf"
+      "afterSHA256": "13f26bd9824eb4f769ece1e021f72999dee63bd1255b9bb69be024f242554af7"
     },
     {
       "path": "desktop/app/browser-manager.html",
@@ -59,7 +59,7 @@
     {
       "path": "desktop/app/main.cjs",
       "beforeSHA256": "60d6b89b53de6ece87a15ec874ec0b5b46df1849ceb908622fea109318fef3fb",
-      "afterSHA256": "56ff60df27264b8178e8e83366422213089b41400ab287876f8e516223bd67c4"
+      "afterSHA256": "30a1b0e74174631beee6cb0d621a5ad8fa3ea5d1fd9fa15f1faebf167036c5d2"
     },
     {
       "path": "desktop/app/preload.cjs",
@@ -87,9 +87,14 @@
       "afterSHA256": "d018392407c85d9fa050c019e9810394429c5b908903363f602e228c3121e712"
     },
     {
+      "path": "desktop/tests/browser-extensions.test.cjs",
+      "beforeSHA256": "0f3bc8f38ae26c99e93dfb95ad2a692876a7ee0f7b514192a56cf9af2ad56ef3",
+      "afterSHA256": "3bae33f2f5de864bef03f6a1924443f870610d6f50cd6f4e3c0679c61afa9d89"
+    },
+    {
       "path": "docs/implementation/DIANTOUSHi_COMPAT.md",
       "beforeSHA256": null,
-      "afterSHA256": "dabf373b2dededb93a28f7a57e9fb56126ff57d073c7467dd664de7f39717287"
+      "afterSHA256": "2b10b716846932420f6a71bec4302aacb32509b629e3e83391807300bcf0eb4b"
     },
     {
       "path": "plugins/naumi-enterprise/assets/browser-native-client.js",
@@ -104,7 +109,7 @@
     {
       "path": "scripts/verify-diantoushi-api-electron.cjs",
       "beforeSHA256": null,
-      "afterSHA256": "56dcf6fcaaae62d5faf438f6b9299263e47c72509dd8ac74cea88c76c7f70f20"
+      "afterSHA256": "3feecf78062c365fb8ef5175ff4204bc8eaecdd67718add8f5028ddb31ca6257"
     },
     {
       "path": "scripts/verify-diantoushi-live-electron.cjs",
@@ -114,7 +119,7 @@
     {
       "path": "scripts/verify-diantoushi-native-ui.mjs",
       "beforeSHA256": null,
-      "afterSHA256": "940d3e5dddd0c3049419cb400779b618fca60e9ae2705b1cc9c826e591a39b3c"
+      "afterSHA256": "29985204f9f511d9c231b0f83875b216113e15926280f9fdc8bacde31dd87167"
     },
     {
       "path": "scripts/verify-diantoushi-restart.mjs",
@@ -122,19 +127,19 @@
       "afterSHA256": "22efff3809ddade3d4cfc71eb2bbbc1ab91e7f88e64bbcb28c2c2c4ad4f6d57e"
     }
   ],
-  "localEvidence": "E:\\tmp\\naumi-diantoushi-compat-20261130",
+  "localEvidence": "E:\\tmp\\naumi-diantoushi-compat-20261130\\final",
   "artifacts": {
     "MODIFIED_FILE.zip": {
-      "bytes": 99593,
-      "sha256": "4691bf0d72db063368e5af50c0e193ad029c78b448e939d1aa47d34af81515d0"
+      "bytes": 105423,
+      "sha256": "ed6f312f3cb4718ecd2fa8abdf5c403eb9940f1d71cb8e1984099270097dc9f7"
     },
     "DIFF_FILE.patch": {
-      "bytes": 137515,
-      "sha256": "099b0cc95930f7e30046125b07bfe8ce40f694a576f67f6e07a0efc668545c02"
+      "bytes": 148479,
+      "sha256": "6c49365713b0bda19f13e5eb90de86620ca747027a539b06bf622c90d41c5df4"
     },
     "VERIFICATION.txt": {
-      "bytes": 3220,
-      "sha256": "7465fc1f66ea03dd73f12c2c08760a18c9d36fa957485d327f5043c5aa07e877"
+      "bytes": 3523,
+      "sha256": "093b8763d6731f602c85747d210243e297c99d49f3675bc1d1ddd571fd352353"
     },
     "ROLLBACK.sh": {
       "bytes": 1449,
@@ -145,5 +150,11 @@
     "no arbitrary Chrome extension API compatibility claim",
     "official account quota and membership unchanged",
     "authenticated commercial operations not tested"
-  ]
+  ],
+  "longPathActual": {
+    "originalChars": 260,
+    "executionChars": 165,
+    "vendorAPI": 51,
+    "firstPackagedFailureChars": 264
+  }
 }
