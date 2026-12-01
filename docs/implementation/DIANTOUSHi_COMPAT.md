@@ -56,3 +56,9 @@
 新增account-owned `extension-runtime/<owner32>/<digest32>/c`短执行副本：原账号安装记录、fullSHA包、manifest公钥与partition/Cookie/storage不变；创建前后逐文件全SHA/集合、完整owner+digest绑定、拒绝junction/漂移、原包保留。Windows最大执行文件路径写前限制248；不关闭sandbox/校验，不修改第三方脚本。重开继续验证原包和执行副本，不从cache猜成功。
 
 原包额外夹具首次漏了packaged身份绑定、随后缺bundled manifest而走旧cloud分支、Playwright求值上下文无require；均为夹具错误，分别保留并用既有identity/bundled public contracts修复。无产品身份/模型门禁放宽。
+
+## 0.4.20 自动加载交付
+
+官方CRX原字节/SHA保持，改为随包默认安装。实际0.4.20 EXE管理页无需Install点击已加载；真实匿名淘宝网页 extensionId/injected 为true、54个插件标记，0用户profile写/0付费调用。原插件API51项、原生标签/自动加载10项通过。此证据不扩大为真实登录会员权益、所有站点页面或绕过官方额度。
+
+默认安装、禁用/移除持久化及完整包/回滚证据见 `D:/NaumiReleases/0.4.20/evidence/`。普通插件手工安装保持确认流程。

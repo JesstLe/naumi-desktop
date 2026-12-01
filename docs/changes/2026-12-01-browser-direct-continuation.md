@@ -40,3 +40,16 @@
 复用现有 service-code 代码事务，仅允许0.4.20及以后内置enterprise迁移退役三份官方0.4.18/19原字节（两版完整hash相同）；备份→精确CAS→移除，失败/回滚恢复旧字节。用户修改、未知文件、旧目标版本仍拒绝。新增迁移成功/漂移/旧版本/磁盘失败回滚测试。
 
 旧插件EXE门禁另有硬编码0.4.17和旧临时CRX locator，已改成实际manifest版本与随包官方CRX；不修改已打包插件，不降低51项API断言。最终重新从修正后的main构建，不发布首个候选。
+
+## 最终交付
+
+- 实际runtime/tag源码固定main `7a49bf359f5b2e611c7b9626208fdbcf78cfc60f`，已发布 <https://github.com/JesstLe/naumi-desktop/releases/tag/v0.4.20>。后续本记录是文档证据，不重新构建包。
+- 新安装器507537912B/SHA256 `6c7bb92ecbf7cdceb95bb345a93bd847b14a2ccba072c9a03c94463c91970116`，稳定路径 `D:/NaumiReleases/0.4.20`；0.4.19原件保留。
+- 最终全仓1242/1242 PASS，受影响迁移98/98 PASS。38路径独立副本回滚全部原SHA恢复、原69测试PASS；三项需求探针改版3PASS，回滚后恢复原3FAIL，未回滚main或原用户profile。
+- 第二轮固定runtime的压缩进程中断，未生成完整安装器；已逐一验证45682个打包backend文件SHA。保留半zip和首次resume失败，再使用相同win-unpacked走原stock NSIS（含卸载/体积/签名流程）重压缩。最终builder/gates exit0，不把中断记通过。未配置Authenticode证书，不将hash称为签名。
+- 真包4配置×12场景、81次loopback请求PASS；75次新版请求均direct，63普通输出探针无隐含上限；3条旧EXE暖会话继续、旧代理确实曾被使用，新版零代理。后台模型管理请求0/付费调用0。
+- 真包自动插件10项、原官方API51项PASS；独立真实淘宝匿名9项PASS、runtime/injected true、54DOM标记、无安装点击。正常原账号会话副本client/service0.4.20、15目录PASS；未安装或重启原客户端。
+- 包扫描45758文件，节点凭据/代理核心/配置0；模型凭据仅预期bundled-models.json，Git/log/EXE/asar无意外副本。
+- GitHub上传真实HTTP201，asset完整digest/公开notes/manifest经重新读回。匿名完整下载、旧默认更新源的最终状态另见稳定目录delivery receipt，未在此预先宣称ready。
+
+最终证据：`D:/NaumiReleases/0.4.20/evidence/`；含MODIFIED_FILE.zip、DIFF_FILE.patch、VERIFICATION.txt和可执行ROLLBACK.sh，以及首包/中断/恢复的分层日志。旧三修复、普通登录、原目录和用户Clash/系统网络保持；0生产47写。
