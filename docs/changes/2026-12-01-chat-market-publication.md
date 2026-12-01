@@ -53,3 +53,9 @@
 实际安装包首轮：模型选择器四配置/12场景、浏览器门禁通过；对话发布夹具错误地从 Playwright 默认 context 取 Cookie，但主窗口使用独立 Chromium partition，导致 localhost RPC 401/unauthorized，并非市场写失败。夹具改为与原生门禁相同的主窗口同源 RPC，凭据仍留 Chromium。仅验收脚本/本文变更，已构建安装包与运行时源 3ae325c 字节不变，不重建同功能包；修正后重跑六项真实包门禁，回执继续绑定实际 installer/tools SHA。BUILD_FIRST.log 保留 exit1，不改成整体初次通过。
 
 修正后同一实际 EXE 六项发布链路全部通过：packaged=true、marketPosts=2、0真实供应商/0生产写；安装器507554022B/SHA256 beec39aeea4801aa56ca1fae56ecfd87122bcb0213de3101a518c63131a4a065，工具模块SHA256 6463ea32db27accee0a67b48bb2dd342d1fa9e393b23f8061f3a1af6d31c821d。四配置12场景模型与既有插件门禁已通过；真实原合法账号隔离home client/service0.4.21、15目录通过，0paid。只修包外验收工具，不改变runtime3ae325c或已有安装器字节，源码构建首轮exit1与最终门禁PASS分层保留。
+
+## 正式交付收尾
+
+0.4.21 已正式发布 https://github.com/JesstLe/naumi-desktop/releases/tag/v0.4.21，tag/runtime 构建主线 3ae325ca0b367bf89fb7ebeca90025abd202479f；最终包外验收脚本主线 b8989f6dd41c2e14e013ef5b4711775aa5e5285e，仅验证脚本与本文变化，运行模块不变。安装器 507554022B/SHA256 beec39aeea4801aa56ca1fae56ecfd87122bcb0213de3101a518c63131a4a065。匿名完整下载 SHA256/SHA512/bytes 与本地一致，latest.yml/公开说明一致。实际旧0.4.20 EXE 默认feed发现并完整下载0.4.21且校验 ready，未install/未重启用户原客户端。稳定 D:/NaumiReleases/0.4.21；原0.4.20保留。实际稳定目录EXE启动使用原有合法账号的本任务隔离home，client/service0.4.21、15模型，0paid。
+
+本轮无47/NAS/中央状态变更，无生产测试发布，无真实供应商请求。用户自己的实际作品尚未代其发布；功能已随客户端交付，更新后可在原对话显式请求发布。源包/patch/SHA清单、可执行副本回滚与完整测试/上传/公开下载/旧版更新回执位于 D:/NaumiDiagnostics/chat-market-publish-20261201；稳定发行 evidence 同步保留。共享checkout原删除及其他未提交文件不改；只清理本任务worktree/junction与短命分支。
