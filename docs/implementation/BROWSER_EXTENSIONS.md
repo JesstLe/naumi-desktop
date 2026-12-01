@@ -1,5 +1,9 @@
 # 内置浏览器插件
 
+## 当前行为（0.4.20）
+
+店透视官方固定CRX随包提供，首次打开内置浏览器时自动安装并加载，不再要求用户先去推荐目录点击安装。仍复用账号隔离、完整签名/SHA、短执行目录及原生浏览器生命周期。用户手动停用/移除的选择保留；其他第三方插件仍通过权限确认添加。以下初期实现记录中的“首次需下载、非预装”属于0.4.17行为，已被本次变更替代。详见 [0.4.20实现和验证](../changes/2026-12-01-browser-direct-continuation.md)。
+
 ## 模块与职责
 
 基线 `ee65d25508e250b5cbc08428d615146d86f9631e`，独立分支 `codex/browser-extensions-20261130`。本切片负责Native Browser的扩展包导入、账号内持久管理、按既有工作区partition装载及弹窗。保留原生BrowserBody、导航/页面恢复、Cookie/凭据、Agent工具和登录；不修改模型、版本、feed或当前用户profile。文件归属为desktop browser extension package/manager、原Guests及main/preload的窄接线、既有browser-manager页面、NativeBody包装与browser构建脚本/对应契约测试。
