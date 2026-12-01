@@ -1,6 +1,6 @@
 {
   "name": "naumi-desktop",
-  "version": "0.4.17",
+  "version": "0.4.18",
   "private": true,
   "description": "Naumi 企业协作桌面端",
   "author": "Naumi",
@@ -85,5 +85,6 @@
       }
     ],
     "beforePack": "./scripts/verify-staged-runtime.cjs"
-  }
+  },
+  "naumiModelProxy": true
 }

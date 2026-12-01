@@ -133,8 +133,9 @@ async function ensureBackend(settings,{fetcher=fetch,startTimeoutMs=90000,pollMs
  const target=new URL(settings.url),runId=randomUUID(),env=backendEnvironment(settings);
  Object.assign(env,trial.env);
  // Only an explicitly staged rollout enables replacement. Ordinary/frozen bundles stay unchanged.
- delete env.NAUMI_MODEL_POLICY;delete env.NAUMI_BUNDLED_MODELS_CONFIG;delete env.NAUMI_ACCOUNT_MODELS_CONFIG;delete env.NAUMI_ACCOUNT_MODELS_TOKEN;
+ delete env.NAUMI_MODEL_POLICY;delete env.NAUMI_BUNDLED_MODELS_CONFIG;delete env.NAUMI_ACCOUNT_MODELS_CONFIG;delete env.NAUMI_ACCOUNT_MODELS_TOKEN;delete env.NAUMI_MODEL_PROXY_CONFIG;
  if(settings.bundledModels){const release=settings.releaseRoot??settings.root,manifest=JSON.parse(fs.readFileSync(path.join(release,'runtime-manifest.json')));let config=path.join(release,'defaults/bundled-models.json');const bytes=fs.readFileSync(config);if(require('node:crypto').createHash('sha256').update(bytes).digest('hex')!==manifest.bundledModels.sha256)throw Error('BUNDLED_RESOURCE_CHANGED');if(process.env.NAUMI_TEST==='1'&&process.env.NAUMI_EMBEDDED_TEST_FIXTURE)config=process.env.NAUMI_EMBEDDED_TEST_FIXTURE;env.NAUMI_BUNDLED_MODELS_CONFIG=config;}
+ if(settings.bundledModels){const release=settings.releaseRoot??settings.root,manifest=JSON.parse(fs.readFileSync(path.join(release,'runtime-manifest.json')));if(manifest.modelProxy)env.NAUMI_MODEL_PROXY_CONFIG=path.join(release,'defaults/model-proxy.json');}
  if(settings.accountModels){const {token,...catalog}=settings.accountModels,config=path.join(settings.home,'account-models-catalog.json');profile.atomic(config,catalog);env.NAUMI_ACCOUNT_MODELS_CONFIG=config;env.NAUMI_ACCOUNT_MODELS_TOKEN=token;}
  if(settings.isolated||settings.linkedService){
   const manifestFile=path.join(settings.releaseRoot??settings.root,'runtime-manifest.json');

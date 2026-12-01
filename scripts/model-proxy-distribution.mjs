@@ -1,0 +1,19 @@
+import fs from 'node:fs';import path from 'node:path';import http from 'node:http';import net from 'node:net';import assert from 'node:assert/strict';import {createHash,randomUUID} from 'node:crypto';
+const sha=b=>createHash('sha256').update(b).digest('hex');
+export async function modelProxyFixture({manifest,backend,origin,temp}){
+ if(!manifest.modelProxy)return null;
+ const bytes=fs.readFileSync(path.join(backend,'defaults/model-proxy.json'));assert.equal(sha(bytes),manifest.modelProxy.sha256);
+ const value=JSON.parse(bytes),peers=new Set(),sockets=new Set(),seen=[];
+ const relay=http.createServer((_q,r)=>r.end('{}'));
+ relay.on('connect',(req,s,head)=>{const u=new URL('http://'+req.url),target=new URL(origin);if(u.hostname!==target.hostname||u.port!==target.port){s.end('HTTP/1.1 403 Forbidden\r\n\r\n');return;}const out=net.connect(Number(u.port),u.hostname,()=>{peers.add(out.localPort);s.write('HTTP/1.1 200 Connection Established\r\n\r\n');if(head.length)out.write(head);s.pipe(out);out.pipe(s);});sockets.add(out);sockets.add(s);out.on('error',()=>s.destroy());s.on('error',()=>out.destroy());s.on('close',()=>out.destroy());out.on('close',()=>s.destroy());});
+ await new Promise(r=>relay.listen(0,'127.0.0.1',r));
+ const config={...value,routes:value.routes.map(r=>({...r,origin})),nodes:[{name:'fixture',type:'http',server:'127.0.0.1',port:relay.address().port}]},file=path.join(temp,'model-proxy-fixture.json');fs.writeFileSync(file,JSON.stringify(config));
+ return {file,observe(req,body){seen.push({model:body.model,proxied:peers.has(req.socket.remotePort)});},async verify(page,rpc,workspaceId){
+  const sessionId=(await rpc(page,'session/create',{request:{workspaceId}})).sessionId;
+  for(const r of value.routes){await rpc(page,'session/selectModel',{request:{sessionId,provider:r.provider,model:r.model}});const state=await rpc(page,'session/state',{request:{sessionId}});await rpc(page,'session/prompt',{request:{sessionId,requestId:randomUUID(),mode:'queue',content:[{type:'text',text:'Reply PICKER_OK only. No tools.'}]}});const answer=await rpc(page,'session/wait',{request:{sessionId,afterSeq:state.cursor,timeoutMs:30000,maxMessages:1}});assert(JSON.stringify(answer).includes('PICKER_OK'),'PROXY_NATIVE_CONTINUATION');}
+ },result(){const catalog=JSON.parse(fs.readFileSync(path.join(backend,'defaults/bundled-models.json'))),selected=value.routes.map(r=>catalog.wireModels[r.provider]),proxy=seen.filter(r=>selected.includes(r.model)),direct=seen.filter(r=>!selected.includes(r.model));assert(proxy.length>=value.routes.length*4&&proxy.every(r=>r.proxied),'EXACT_MODELS_MUST_USE_PROXY');assert(direct.length>0&&direct.every(r=>!r.proxied),'UNSELECTED_MODELS_MUST_RETAIN_PATH');return {configSHA256:manifest.modelProxy.sha256,coreSHA256:manifest.modelProxy.core.sha256,models:value.routes.length,proxiedInference:proxy.length,directInference:direct.length,realSupplierInference:0};},async close(){for(const s of sockets)s.destroy();relay.closeAllConnections();await new Promise(r=>relay.close(r));}};
+}
+export function assertModelProxyPublication(resource,ack){
+ if(resource.modelProxy&&(!ack||resource.modelProxy.mode!=='model-scoped'||resource.modelProxy.credentialBearing!==true||!resource.bundledModels||!Number.isInteger(resource.modelProxy.models)||resource.modelProxy.models<1))throw Error('MODEL_PROXY_PUBLICATION_ACK_REQUIRED');
+}
+export function assertModelProxyRelease(output,resource){if(!resource.modelProxy)return;const receipt=JSON.parse(fs.readFileSync(path.join(output,'MODEL_PICKER_GATE.json')));assert(receipt.status==='PASS'&&receipt.modelProxyVerified?.configSHA256===resource.modelProxy.sha256&&receipt.modelProxyVerified?.coreSHA256===resource.modelProxy.core.sha256&&receipt.modelProxyVerified?.models===resource.modelProxy.models&&receipt.modelProxyVerified?.proxiedInference>=resource.modelProxy.models*4&&receipt.modelProxyVerified?.directInference>0,'MODEL_PROXY_PACKAGE_GATE_REQUIRED');}

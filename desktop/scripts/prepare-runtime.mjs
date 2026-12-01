@@ -1,4 +1,5 @@
 import {stageEmbeddedModels} from './stage-embedded-models.mjs';
+import {stageModelProxy} from './stage-model-proxy.mjs';
 import {stageCuaDriver} from './stage-cua.mjs';
 import {installNativeModelPicker,MODEL_PICKER_POLICY} from '../../scripts/native-model-picker-extension.mjs';
 import {stageTrialModels} from './internal-trial-models.mjs';
@@ -74,10 +75,13 @@ export async function prepareRuntime({root=project,target=path.join(root,'runtim
     const trial=trialInput?stageTrialModels(staged,trialInput):null;
     const embeddedModels=embeddedInput?stageEmbeddedModels(staged,embeddedInput):null;
     const bundledModels=bundledInput?stageEmbeddedModels(staged,bundledInput,{bundled:true}):null;
+    const modelProxy=stageModelProxy(staged,{input:process.env.NAUMI_MODEL_PROXY_FILE,core:process.env.NAUMI_MODEL_PROXY_CORE,source:process.env.NAUMI_MODEL_PROXY_SOURCE,license:process.env.NAUMI_MODEL_PROXY_LICENSE});
+    if(JSON.parse(fs.readFileSync(path.join(root,'desktop/package.json'))).naumiModelProxy&&!modelProxy)throw Error('MODEL_PROXY_RELEASE_INPUT_REQUIRED');
     const inventory=runtimeInventory(staged),scan=scanRuntimeInventory(inventory);
     fs.writeFileSync(path.join(staged,'runtime-files.json'),JSON.stringify(inventory,null,2)+'\n');
     const manifest={product:'Naumi',...trial?{edition:'internal-trial',trial}:{},...embeddedModels?{edition:'embedded-test',embeddedModels}:{},...bundledModels?{edition:'bundled-models',bundledModels}:{},schemaVersion:2,desktop:{profileVersion:1,identityProtocol:2,maintenanceProtocol:1,workspaceProtocol:1},version:JSON.parse(fs.readFileSync(path.join(root,'desktop/package.json'))).version,node:process.versions.node,harness:'0.2.2-rc.1',desktopEngine:'cua',cuaDriver:'0.54.0',dingtalk,personalCredentials:!!trial||!!embeddedModels||!!bundledModels,browserProfiles:false,bootstrap:'offline',nodeSHA256:sha(path.join(staged,'node.exe')),inventorySHA256:sha(path.join(staged,'runtime-files.json')),closure,scan};
     if(bundledModels)manifest.modelControl={mode:'bundled',version:1};
+    if(modelProxy)manifest.modelProxy=modelProxy;
     if(modelPolicy)manifest.modelPolicy=modelPolicy;
     manifest.modelPicker=MODEL_PICKER_POLICY;
     fs.writeFileSync(path.join(staged,'runtime-manifest.json'),JSON.stringify(manifest,null,2)+'\n');

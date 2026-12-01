@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {assertModelPickerRelease} from './native-model-picker-extension.mjs';
+import {assertModelProxyPublication,assertModelProxyRelease} from './model-proxy-distribution.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = 'JesstLe/naumi-desktop';
@@ -86,9 +87,11 @@ function main() {
   const resource=JSON.parse(fs.readFileSync(stagedManifest));
   assertEmbeddedPublication(resource,args.includes('--ack-embedded-test')||args.includes('--ack-bundled-models'));
   assertAccountModelsPublication(resource,{bundled:args.includes('--ack-bundled-models')});
+  assertModelProxyPublication(resource,args.includes('--ack-bundled-model-proxy'));
   const manifest = path.join(output, 'latest.yml');
   const installer = path.join(output, `Naumi-Setup-${version}-x64.exe`);
   assertModelPickerRelease(output, version);
+  assertModelProxyRelease(output,resource);
   for (const file of [manifest, installer]) if (!fs.existsSync(file)) throw Error('RELEASE_ARTIFACT_MISSING ' + file);
   if (fs.readFileSync(manifest, 'utf8').includes('Naumi-Test-Setup-')) throw Error('INTERNAL_TRIAL_PUBLICATION_FORBIDDEN');
 
