@@ -53,7 +53,7 @@ export async function buildDesktop(args=process.argv.slice(2)){
   process.chdir(path.join(root,'desktop'));
   console.log('NAUMI_BUILDER stock_uninstaller=1 stock_signing=1 stock_size_check=1 engine_delta=2');
   const artifacts=await build({...args.includes('--reuse-packaged')?{prepackaged:path.join(root,'runtime/naumi-desktop-release/win-unpacked')}:{},projectDir:path.join(root,'desktop'),targets:Platform.WINDOWS.createTarget(args.includes('--dir')?'dir':'nsis',Arch.x64),publish:'never',...((output||trial)?{config:{...output?{directories:{output}}:{},...trial?{win:{artifactName:'Naumi-Test-Setup-${version}-${arch}.${ext}'},extraMetadata:{naumiEdition:'internal-trial'}}:{}}}:{})});
-  if(!trial&&!args.includes('--dir')){const {verifyModelPickerDistribution}=await import('../../scripts/verify-model-picker-distribution.mjs');const release=output??path.join(root,'runtime/naumi-desktop-release');await verifyModelPickerDistribution({root,release});const {verifyBrowserExtensionDistribution}=await import('../../scripts/browser-extension-distribution.mjs');verifyBrowserExtensionDistribution({root,release});}
+  if(!trial&&!args.includes('--dir')){const {verifyModelPickerDistribution}=await import('../../scripts/verify-model-picker-distribution.mjs');const release=output??path.join(root,'runtime/naumi-desktop-release');await verifyModelPickerDistribution({root,release});const {verifyBrowserExtensionDistribution}=await import('../../scripts/browser-extension-distribution.mjs');verifyBrowserExtensionDistribution({root,release});const {verifyMarketPublicationDistribution}=await import('../../scripts/market-publication-distribution.mjs');verifyMarketPublicationDistribution({root,release});}
   return artifacts;
  }finally{restore();process.chdir(callerCwd);}
 }

@@ -68,5 +68,10 @@ node scripts/package-market.mjs SOURCE_DIR OUTPUT.naumi-plugin.json
 填写真实名称、职责、能力声明、版本、使用说明和更新记录。
 不得包含环境文件、密钥、Cookie、会话历史或员工私有工作数据。
 调用 scripts/package-market.mjs 生成 .naumi-plugin.json，检查内容后交给用户。
-发布由用户在“我的作品”导入、确认署名和权限后完成，不自动发布。
+如果用户明确要求自动发布，调用 naumi_market_prepare 核对当前作品和文件摘要，再用相同 previewId/digest 调用 naumi_market_publish；稳定 operationId，UNKNOWN 不重放。
+未要求发布时仅交付包；“我的作品”手动导入发布仍保留。
 ```
+
+## 对话发布
+
+用户可直接说“把我创作的 XXX 插件发布到市场”。客户端复用上述显式清单与现有 drafts/publish 接口，作者取当前登录账号，原生权限与版本 CAS 不变。准备快照绑定原会话及账号；发布前核验，重启后不自动重发。只有 PUBLISHED 表示已读回公开版本；COMMITTED_VERIFY_PENDING 仅执行 GET 验证，UNKNOWN_DRAFT/UNKNOWN_PUBLISH 保留原 UUID，不推测成功。细节见 [对话发布实现](../docs/changes/2026-12-01-chat-market-publication.md)。

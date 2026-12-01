@@ -50,3 +50,7 @@
 分清隔离双账号/真实原生安装与生产员工/远端部署证据。
 保留共享 checkout、3080、Bot 账本和模型凭据。只提交本任务明确路径。
 ```
+
+## 2026-12-01 对话发布扩展
+
+新增原生 naumi_market_prepare / naumi_market_publish / naumi_market_publication，沿同一市场、作者、包与账号桥接；不需要服务端新增接口。当前会话明确发布请求可自动完成必要文件打包、当前账号发布和读回；目标歧义才询问。原生 lead/root 与员工权限门禁仍有效。账号绑定、不可变快照、UNKNOWN/提交后待核验与回归证据见 [本次记录](../changes/2026-12-01-chat-market-publication.md)。原手动发布、安装及市场 UI 不变。
