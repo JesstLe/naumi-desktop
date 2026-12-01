@@ -80,7 +80,7 @@ export async function prepareRuntime({root=project,target=path.join(root,'runtim
     const inventory=runtimeInventory(staged),scan=scanRuntimeInventory(inventory);
     fs.writeFileSync(path.join(staged,'runtime-files.json'),JSON.stringify(inventory,null,2)+'\n');
     const manifest={product:'Naumi',...trial?{edition:'internal-trial',trial}:{},...embeddedModels?{edition:'embedded-test',embeddedModels}:{},...bundledModels?{edition:'bundled-models',bundledModels}:{},schemaVersion:2,desktop:{profileVersion:1,identityProtocol:2,maintenanceProtocol:1,workspaceProtocol:1},version:JSON.parse(fs.readFileSync(path.join(root,'desktop/package.json'))).version,node:process.versions.node,harness:'0.2.2-rc.1',desktopEngine:'cua',cuaDriver:'0.54.0',dingtalk,personalCredentials:!!trial||!!embeddedModels||!!bundledModels,browserProfiles:false,bootstrap:'offline',nodeSHA256:sha(path.join(staged,'node.exe')),inventorySHA256:sha(path.join(staged,'runtime-files.json')),closure,scan};
-    if(bundledModels)manifest.modelControl={mode:'bundled',version:1};
+    if(bundledModels)manifest.modelControl={mode:'bundled',version:1,outputLimit:'provider-default'};
     if(modelProxy)manifest.modelProxy=modelProxy;
     if(modelPolicy)manifest.modelPolicy=modelPolicy;
     manifest.modelPicker=MODEL_PICKER_POLICY;

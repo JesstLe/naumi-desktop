@@ -7,15 +7,16 @@ import {createProvider,envApiKeyAuth,InMemoryCredentialStore,defaultProviderAuth
 import {openAICompletionsApi} from '@earendil-works/pi-ai/api/openai-completions.lazy';
 import {openAIResponsesApi} from '@earendil-works/pi-ai/api/openai-responses.lazy';
 import {anthropicMessagesApi} from '@earendil-works/pi-ai/api/anthropic-messages.lazy';
+import {providerOutputOptions,OUTPUT_POLICY} from './model-output-policy.js';
 const NO_RETRY=resolveRetryPolicy({mode:'normal',maxRetries:0},'naumi-account-models');
 const fail=code=>{throw new LlmError(code,code);};
-export function accountProfiles(value,modelProxy){
+export function accountProfiles(value,modelProxy,outputPolicy){
  return new Map(value.routes.map(r=>{const m={...r.model,provider:r.provider,baseUrl:r.baseURL,api:r.api,reasoning:r.model.reasoning??false,cost:r.model.cost??{input:0,output:0,cacheRead:0,cacheWrite:0}},api=({'openai-completions':openAICompletionsApi,'openai-responses':openAIResponsesApi,'anthropic-messages':anthropicMessagesApi})[r.api];
  if(!api)fail('ACCOUNT_MODEL_PROTOCOL_INVALID');
- const native=api(),request=modelProxy?.fetchFor(r),dispatch=model=>r.wireModel?{...model,id:r.wireModel}:model,options=v=>request?{...v,fetch:request,maxRetries:0}:v;
- const transport=r.wireModel||request?{...native,stream:(model,context,v)=>native.stream(dispatch(model),context,options(v)),streamSimple:(model,context,v)=>native.streamSimple(dispatch(model),context,options(v))}:native;
+ const native=api(),request=modelProxy?.fetchFor(r),dispatch=model=>r.wireModel?{...model,id:r.wireModel}:model,options=v=>providerOutputOptions(r.api,request?{...v,fetch:request,maxRetries:0}:v,outputPolicy);
+ const transport=r.wireModel||request||outputPolicy?{...native,stream:(model,context,v)=>native.stream(dispatch(model),context,options(v)),streamSimple:(model,context,v)=>native.streamSimple(dispatch(model),context,options(v))}:native;
  const piProvider=createProvider({id:r.provider,name:r.group,baseUrl:r.baseURL,models:[m],auth:{apiKey:envApiKeyAuth('Naumi account credential',[])},api:transport});
- return[r.provider,{provider:r.provider,displayName:r.group,api:r.api,baseURL:r.baseURL,streamIdleTimeoutMs:300000,maxRequestImageBytes:8*1024*1024,maxRequestImages:15,imageOffloadCountQuantum:5,requestImagePixelBudget:4194304,requestImageMaxBytes:1048576,retryPolicy:NO_RETRY,piProvider,modelErrors:new Map(),configuredMaxTokens:new Map([[m.id,m.maxTokens]])}];}));
+ return[r.provider,{provider:r.provider,displayName:r.group,api:r.api,baseURL:r.baseURL,streamIdleTimeoutMs:300000,maxRequestImageBytes:8*1024*1024,maxRequestImages:15,imageOffloadCountQuantum:5,requestImagePixelBudget:4194304,requestImageMaxBytes:1048576,retryPolicy:NO_RETRY,piProvider,modelErrors:new Map(),configuredMaxTokens:new Map(outputPolicy===OUTPUT_POLICY&&['openai-completions','openai-responses'].includes(r.api)?[]:[[m.id,m.maxTokens]])}];}));
 }
 export class AccountModels{
  constructor({initial,home,request=fetch,clock=Date.now,onChange=()=>{}}){Object.assign(this,{value:initial,home,request,clock,onChange});this.flight=null;this.enabled=true;this.lastRefresh=clock();}
@@ -27,7 +28,7 @@ export class AccountModels{
  if(!v||v.subject!==this.value.subject||v.deviceId!==this.value.deviceId||v.revision<this.value.revision||v.expiresAt<=this.clock())fail('ACCOUNT_MODEL_RESPONSE_INVALID');const changed=JSON.stringify(this.value.routes)!==JSON.stringify(v.routes);this.value=v;this.lastRefresh=this.clock();if(changed)this.onChange();return v;
  })();this.flight=f;try{return await f;}finally{if(this.flight===f)this.flight=null;}}
 }
-export function createAccountAdapter(ctx,client){return new PiAiAdapter({profiles:()=>accountProfiles(client.value,client.modelProxy),resolveApiKey:async provider=>{await client.refresh();return client.resolveApiKey?client.resolveApiKey(provider):client.value.token;},auth:{credentials:new InMemoryCredentialStore(),authContext:defaultProviderAuthContext()},prepareHeaders:(_req,headers)=>{if(client.mode!=='bundled')headers.set('X-Naumi-Device',client.value.deviceId);headers.set('X-Naumi-Request-Id',randomUUID());return headers;},resolveAttachments:()=>ctx.get('attachments'),resolveImageAccess:(attachments,ref)=>resolveImageAttachmentAccess(attachments,p=>ctx.get('fs')?.processPathFromHostPath(p),ref)});}
+export function createAccountAdapter(ctx,client){return new PiAiAdapter({profiles:()=>accountProfiles(client.value,client.modelProxy,client.mode==='bundled'?OUTPUT_POLICY:undefined),resolveApiKey:async provider=>{await client.refresh();return client.resolveApiKey?client.resolveApiKey(provider):client.value.token;},auth:{credentials:new InMemoryCredentialStore(),authContext:defaultProviderAuthContext()},prepareHeaders:(_req,headers)=>{if(client.mode!=='bundled')headers.set('X-Naumi-Device',client.value.deviceId);headers.set('X-Naumi-Request-Id',randomUUID());return headers;},resolveAttachments:()=>ctx.get('attachments'),resolveImageAccess:(attachments,ref)=>resolveImageAttachmentAccess(attachments,p=>ctx.get('fs')?.processPathFromHostPath(p),ref)});}
 export function installAccountModels(ctx,{config=process.env.NAUMI_ACCOUNT_MODELS_CONFIG,home=process.env.DSH_HOME}={}){
  if(!config)return;if(fs.lstatSync(config).isSymbolicLink()||fs.statSync(config).size>524288)fail('ACCOUNT_MODEL_CONFIG_INVALID');const initial={...JSON.parse(fs.readFileSync(config)),token:process.env.NAUMI_ACCOUNT_MODELS_TOKEN};delete process.env.NAUMI_ACCOUNT_MODELS_CONFIG;delete process.env.NAUMI_ACCOUNT_MODELS_TOKEN;
  return ctx.inject(['llm','agents','agentDefaultModel'],scope=>{
