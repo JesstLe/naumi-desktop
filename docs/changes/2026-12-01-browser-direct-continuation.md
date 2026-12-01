@@ -32,3 +32,11 @@
 - 全仓 `node --test --test-concurrency=2 tests/*.test.mjs desktop/tests/*.test.cjs`：1239/1239 PASS、0skip、exit0。首轮定向91/92有一项后端fixture启动失败；原日志保留，全仓同用例随后PASS，未为此修改产品分支或放宽断言。
 - 功能迭代3；完成后三模块同步fetch仍e1c8f71，工作树未与他项冲突。
 - 构建私有模型输入从已发布0.4.19原包读取并验证manifest SHA，15项原值保持；旧临时输入locator已不存在，不猜测或替换内容。新包不再使用任何节点凭据。
+
+## 首包真实升级门禁发现与修正
+
+首个完整构建真实fresh/legacy-first/legacy-r2通过，linked-legacy在0.4.19暖启动后被 `SERVICE_UNKNOWN_EXTRA model-proxy-policy.cjs` 阻止；build exit1，未公开。原安装器与失败日志保留。移除运行模块还需显式升级迁移，不能放宽未知文件守卫。
+
+复用现有 service-code 代码事务，仅允许0.4.20及以后内置enterprise迁移退役三份官方0.4.18/19原字节（两版完整hash相同）；备份→精确CAS→移除，失败/回滚恢复旧字节。用户修改、未知文件、旧目标版本仍拒绝。新增迁移成功/漂移/旧版本/磁盘失败回滚测试。
+
+旧插件EXE门禁另有硬编码0.4.17和旧临时CRX locator，已改成实际manifest版本与随包官方CRX；不修改已打包插件，不降低51项API断言。最终重新从修正后的main构建，不发布首个候选。
