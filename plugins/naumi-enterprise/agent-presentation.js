@@ -1,6 +1,15 @@
 import {LlmError} from '@deepseek-ai/dsh-llm';
 
 const key=r=>JSON.stringify([r?.provider,r?.model]);
+export function modelSwitchFailureMessage(error){
+ const codes=[];for(let e=error,n=0;e&&n<6;e=e.cause,n++)codes.push(e.code??e.failure?.code);
+ const prefix='切换模型时未能整理上下文，原会话历史已保留。';
+ if(codes.some(c=>['AUTH','AUTHENTICATION','AUTHENTICATION_FAILED','UNAUTHORIZED','FORBIDDEN','ACCOUNT_MODEL_ROUTE_DENIED','BUNDLED_MODEL_ROUTE_DENIED','ACCOUNT_MODEL_CREDENTIAL_EXPIRED'].includes(c)))return prefix+'当前模型凭据或访问权限异常，请检查后再继续。';
+ if(codes.includes('MAX_TOKENS'))return prefix+'上下文摘要被上游输出限制截断，未将不完整摘要写入会话。';
+ if(codes.includes('CONTEXT_WINDOW_EXCEEDED'))return prefix+'历史内容超过当前模型的上下文容量。';
+ if(codes.some(c=>['SERVER','NETWORK','TIMEOUT','CONNECTION_ERROR','RATE_LIMIT','RATE_LIMITED'].includes(c)))return prefix+'模型连接或上游服务暂时异常，本次没有自动重发。';
+ return prefix+'上下文整理未完成，请查看本轮失败记录；本次没有自动重发。';
+}
 export function displayedModel(ctx,selection,labels=new Map()){
  const managed=(ctx.get?.('naumiBundledModels')??ctx.get?.('naumiAccountModels'));
  const route=managed?.value.routes.find(r=>r.provider===selection?.provider&&r.model.id===selection?.model);
@@ -23,7 +32,7 @@ export function installAgentPresentation(ctx){
    disposers.push(c.systemPrompt.variable('provider',()=> 'Naumi'));
    disposers.push(c.on('system-prompt/assemble',async(assembly,context,next)=>{const selected=context.modelSelection??agent.model.current();if(selected&&!(c.get?.('naumiBundledModels')??c.get?.('naumiAccountModels'))){try{const info=await c.llm.resolveModelInfo(selected.provider,selected.model,context.signal);if(info?.name&&info.name!==selected.model)labels.set(key(selected),info.name);}catch{context.signal?.throwIfAborted();}}const result=await next();return {...result,variables:{...result.variables,model:name(selected),provider:'Naumi'}};}));
    disposers.push(c.on('agent/pre-step',async({agent,modelSelection},next)=>{const decision=await next();if(decision.kind==='reject')return decision;const previous=agent.session.requestHeader()?.config;return {...decision,messages:decision.messages.map(m=>m.source?.kind==='model-selection'?{...m,content:[{type:'text',text:'[模型选项已切换：之前的答复使用 '+name(previous)+'；本会话现在使用 '+name(modelSelection)+'。继续当前任务与最新进度，保留历史。]'}],source:{...m.source,summary:name(previous)+' → '+name(modelSelection)}}:m)};},{prepend:true}));
-   disposers.push(c.on('agent/request',async(_input,next)=>{try{return await next();}catch(error){if(error?.code!=='MODEL_SWITCH_COMPACTION_FAILED')throw error;throw new LlmError('切换模型时未能整理上下文，原会话历史已保留。请检查当前模型授权后重试。','MODEL_SWITCH_COMPACTION_FAILED',{cause:error});}},{prepend:true}));
+   disposers.push(c.on('agent/request',async(_input,next)=>{try{return await next();}catch(error){if(error?.code!=='MODEL_SWITCH_COMPACTION_FAILED')throw error;throw new LlmError(modelSwitchFailureMessage(error),'MODEL_SWITCH_COMPACTION_FAILED',{cause:error});}},{prepend:true}));
    mounted.set(agent,()=>{for(const dispose of disposers.reverse())dispose();});
   };
   scope.on('agent/created',({agent})=>mount(agent));scope.on('agent/disposed',({agent})=>{mounted.get(agent)?.();mounted.delete(agent);});for(const agent of scope.agents.list())mount(agent);

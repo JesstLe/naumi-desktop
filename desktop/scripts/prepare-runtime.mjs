@@ -1,5 +1,5 @@
 import {stageEmbeddedModels} from './stage-embedded-models.mjs';
-import {stageModelProxy} from './stage-model-proxy.mjs';
+import {stageBrowserExtensions} from './stage-browser-extensions.mjs';
 import {stageCuaDriver} from './stage-cua.mjs';
 import {installNativeModelPicker,MODEL_PICKER_POLICY} from '../../scripts/native-model-picker-extension.mjs';
 import {stageTrialModels} from './internal-trial-models.mjs';
@@ -38,6 +38,7 @@ export function scanRuntimeInventory(files){
   return {files:files.length,forbiddenPaths:0};
 }
 export async function prepareRuntime({root=project,target=path.join(root,'runtime/desktop-backend'),archive=process.env.NAUMI_DINGTALK_ARCHIVE,trialInput,modelPolicy=process.env.NAUMI_BUILD_MODEL_POLICY,embeddedInput=process.env.NAUMI_EMBEDDED_MODELS_FILE,bundledInput=process.env.NAUMI_BUNDLED_MODELS_FILE}={}){
+  if(Object.keys(process.env).some(k=>k.startsWith('NAUMI_MODEL_PROXY_')&&process.env[k]))throw Error('RETIRED_MODEL_PROXY_BUILD_INPUT');
   if(bundledInput&&(trialInput||embeddedInput||modelPolicy||process.env.NAUMI_BUNDLED_MODELS_ACK!=='release-bundled-20261125'))throw Error('BUNDLED_RELEASE_BUILD_ACK_REQUIRED');
   if(embeddedInput&&(trialInput||process.env.NAUMI_EMBEDDED_TEST_ACK!=='two-users-accepted-20261120'||modelPolicy!=='three-options-vision-20261120'))throw Error('EMBEDDED_TEST_BUILD_ACK_REQUIRED');
   if(modelPolicy!==undefined&&modelPolicy!=='three-options-vision-20261120')throw Error('MODEL_POLICY_RESOURCE_INVALID');
@@ -75,13 +76,13 @@ export async function prepareRuntime({root=project,target=path.join(root,'runtim
     const trial=trialInput?stageTrialModels(staged,trialInput):null;
     const embeddedModels=embeddedInput?stageEmbeddedModels(staged,embeddedInput):null;
     const bundledModels=bundledInput?stageEmbeddedModels(staged,bundledInput,{bundled:true}):null;
-    const modelProxy=stageModelProxy(staged,{input:process.env.NAUMI_MODEL_PROXY_FILE,core:process.env.NAUMI_MODEL_PROXY_CORE,source:process.env.NAUMI_MODEL_PROXY_SOURCE,license:process.env.NAUMI_MODEL_PROXY_LICENSE});
-    if(JSON.parse(fs.readFileSync(path.join(root,'desktop/package.json'))).naumiModelProxy&&!modelProxy)throw Error('MODEL_PROXY_RELEASE_INPUT_REQUIRED');
+    const browserExtensions=await stageBrowserExtensions(staged);
     const inventory=runtimeInventory(staged),scan=scanRuntimeInventory(inventory);
     fs.writeFileSync(path.join(staged,'runtime-files.json'),JSON.stringify(inventory,null,2)+'\n');
     const manifest={product:'Naumi',...trial?{edition:'internal-trial',trial}:{},...embeddedModels?{edition:'embedded-test',embeddedModels}:{},...bundledModels?{edition:'bundled-models',bundledModels}:{},schemaVersion:2,desktop:{profileVersion:1,identityProtocol:2,maintenanceProtocol:1,workspaceProtocol:1},version:JSON.parse(fs.readFileSync(path.join(root,'desktop/package.json'))).version,node:process.versions.node,harness:'0.2.2-rc.1',desktopEngine:'cua',cuaDriver:'0.54.0',dingtalk,personalCredentials:!!trial||!!embeddedModels||!!bundledModels,browserProfiles:false,bootstrap:'offline',nodeSHA256:sha(path.join(staged,'node.exe')),inventorySHA256:sha(path.join(staged,'runtime-files.json')),closure,scan};
     if(bundledModels)manifest.modelControl={mode:'bundled',version:1,outputLimit:'provider-default'};
-    if(modelProxy)manifest.modelProxy=modelProxy;
+    manifest.browserExtensions=browserExtensions;
+    if(bundledModels)manifest.modelControl.transport='direct';
     if(modelPolicy)manifest.modelPolicy=modelPolicy;
     manifest.modelPicker=MODEL_PICKER_POLICY;
     fs.writeFileSync(path.join(staged,'runtime-manifest.json'),JSON.stringify(manifest,null,2)+'\n');

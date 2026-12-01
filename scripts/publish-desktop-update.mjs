@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {assertBrowserExtensionRelease} from './browser-extension-distribution.mjs';
 import {assertModelPickerRelease} from './native-model-picker-extension.mjs';
 import {assertModelProxyPublication,assertModelProxyRelease} from './model-proxy-distribution.mjs';
 
@@ -92,6 +93,7 @@ function main() {
   const installer = path.join(output, `Naumi-Setup-${version}-x64.exe`);
   assertModelPickerRelease(output, version);
   assertModelProxyRelease(output,resource);
+  assertBrowserExtensionRelease(output,resource);
   for (const file of [manifest, installer]) if (!fs.existsSync(file)) throw Error('RELEASE_ARTIFACT_MISSING ' + file);
   if (fs.readFileSync(manifest, 'utf8').includes('Naumi-Test-Setup-')) throw Error('INTERNAL_TRIAL_PUBLICATION_FORBIDDEN');
 
