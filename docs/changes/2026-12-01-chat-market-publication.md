@@ -49,3 +49,7 @@
 收尾补验：PREPARED intent 崩溃尚未开始写时，原 UUID 可通过 CAS 启动一次草稿；并发恢复只写一次，UNKNOWN 不放宽。最终定向 53/53 PASS，原生 Host r2 6 checks PASS。
 
 最终源码集中全仓：1268/1268 PASS、0skip、exit0（FULL_FINAL.log）；副本 ROLLBACK.sh 恢复 22 个任务路径后，原市场 22/22 PASS、原 Host baseline 2 checks PASS（工具缺失且零发布）。当前功能副本保持修改。保护证据 D:/NaumiDiagnostics/chat-market-publish-20261201；源包与完整patch/原始SHA清单同处，原生测试未对真实市场写入。
+
+实际安装包首轮：模型选择器四配置/12场景、浏览器门禁通过；对话发布夹具错误地从 Playwright 默认 context 取 Cookie，但主窗口使用独立 Chromium partition，导致 localhost RPC 401/unauthorized，并非市场写失败。夹具改为与原生门禁相同的主窗口同源 RPC，凭据仍留 Chromium。仅验收脚本/本文变更，已构建安装包与运行时源 3ae325c 字节不变，不重建同功能包；修正后重跑六项真实包门禁，回执继续绑定实际 installer/tools SHA。BUILD_FIRST.log 保留 exit1，不改成整体初次通过。
+
+修正后同一实际 EXE 六项发布链路全部通过：packaged=true、marketPosts=2、0真实供应商/0生产写；安装器507554022B/SHA256 beec39aeea4801aa56ca1fae56ecfd87122bcb0213de3101a518c63131a4a065，工具模块SHA256 6463ea32db27accee0a67b48bb2dd342d1fa9e393b23f8061f3a1af6d31c821d。四配置12场景模型与既有插件门禁已通过；真实原合法账号隔离home client/service0.4.21、15目录通过，0paid。只修包外验收工具，不改变runtime3ae325c或已有安装器字节，源码构建首轮exit1与最终门禁PASS分层保留。
