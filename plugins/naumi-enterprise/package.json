@@ -109,7 +109,10 @@
     "weixin-login.js",
     "cua-admission.js",
     "model-policy.js",
-    "account-models.js"
+    "account-models.js",
+    "model-proxy.js",
+    "model-proxy-policy.cjs",
+    "model-proxy-supervisor.cjs"
   ],
   "dsh": {
     "bundle": {
@@ -132,7 +135,8 @@
   },
   "dependencies": {
     "@modelcontextprotocol/client": "2.2.0",
-    "@deepseek-ai/dsh-home-paths": "0.2.2-rc.1"
+    "@deepseek-ai/dsh-home-paths": "0.2.2-rc.1",
+    "undici": "8.11.2"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-compaction-basic": "0.2.2-rc.1",
