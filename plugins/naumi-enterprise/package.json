@@ -110,9 +110,6 @@
     "cua-admission.js",
     "model-policy.js",
     "account-models.js",
-    "model-proxy.js",
-    "model-proxy-policy.cjs",
-    "model-proxy-supervisor.cjs",
     "model-output-policy.js"
   ],
   "dsh": {
