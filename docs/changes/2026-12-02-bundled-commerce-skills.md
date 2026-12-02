@@ -30,3 +30,5 @@
 模块集中80/80 PASS；原生Host保留原市场6checks，新增内置技能目录/真实skill加载/本地提问校验与巡检导入历史/CSV-MD-XLSX/零网站调用5checks全部PASS。首轮夹具误见全局个人Skill与provider未渲染断言失败均保留，已用独立DSH_AGENTS_HOME及实际正文断言纠正。全仓首轮缺本worktree忽略的CUA二进制，已从既有0.4.21固定字节补齐并重新集中，不改驱动源码/保护设置。
 
 最终集中：全仓1313/1313、0skip、exit0（FULL_FINAL.log）；归一化去重收窄后80项再次PASS（PREMERGE.log）。真实Host原市场6+commerce5 checks再次PASS，全部为本地synthetic供应商/市场/评论，0真实模型与0真实淘宝发布。安装包门禁复用同一实际EXE进程，在原市场6checks之外强制commerce5checks，绑定commerce-runtime及两份SKILL的完整SHA；未通过不得发布。
+
+真实包原市场6及commerce5checks全部通过后，最后守卫严格布尔检查发现夹具enabled为manifest对象而非true；首轮build真实exit1保留。仅把包外验收标记显式Boolean化，同一已完成安装包重新验证，不改运行时代码或包字节。
