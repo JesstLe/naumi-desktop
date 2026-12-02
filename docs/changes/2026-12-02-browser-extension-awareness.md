@@ -34,3 +34,9 @@ Naumi内核能力、随包、安装、启用、当前标签加载、页面入口
 
 完成一个完整缺陷切片（计数1），刷新主线后普通整合；实际安装包/公网和旧版更新验收继续按同一标准门禁完成并追加，不二次构建同包，不重跑真实付费请求。
 
+### 最终包验收与外部夹具收敛
+
+运行代码固定main9aba2a0e4fb034c92a2d9ffefd5e38d7334f77c9，0.4.24唯一installer530090000B/SHA2564d473344f363d87f3c24336d96898b0b2516a4718105bd71bc4804eb86081679。真实EXE模型4配置/12场景、浏览器13（包括新增Agent3）、原官方API51通过；真实原生Agent已读到本页店透视5.0.6 installed/enabled/loaded均true、error=null，siteLogin/pluginMembership仍not_checked，不冒称会员功能已测。
+
+首轮标准build生成包后，既有市场/operations外部夹具第三次冷启动在DOM已就绪而main boot finally尚未设置__naumiTest时抢读，真实exit1保留BUILD_FIRST/PACKAGED_FIRST。仅修外部验证器等待真正test hook，10秒有界，不创建/伪造global，不改app或原包。新增ready延迟/缺失失败测试，相关73项PASS；同一包完整复验后结果追加。未重构第二包，未付费调用。
+
