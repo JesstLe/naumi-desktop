@@ -23,7 +23,7 @@ export function resolveBrowserRuntime({root,platform=process.platform,arch=proce
   return {root,app,command:path.join(app,BROWSER_LOCK.browserVersion,'ego-browser.exe'),version:BROWSER_LOCK.browserVersion};
 }
 
-export const BROWSER_ACTIONS=['state','navigate','back','forward','reload','resize','click','fill','press','text','wheel','snapshot','tabs','select','dialog','finish','accounts','login'];
+export const BROWSER_ACTIONS=['state','extensions','navigate','back','forward','reload','resize','click','fill','press','text','wheel','snapshot','tabs','select','dialog','finish','accounts','login'];
 export function browserURL(value){
   if(typeof value!=='string'||value.length>8192)throw Error('INVALID_BROWSER_URL');
   const input=value.trim();if(input==='about:blank')return input;

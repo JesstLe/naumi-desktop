@@ -23,11 +23,11 @@ export class NativeBrowserRuntime {
   }
   async perform(sessionId,input,{signal}={}){
     const descriptor=input.frame===true?null:this.descriptor();
-    if(!descriptor){if(['accounts','login'].includes(input.action))throw Error('NATIVE_BROWSER_REQUIRED');return this.legacy.perform(sessionId,input,{signal});}
+    if(!descriptor){if(input.action==='extensions')return{engine:'unknown',extensions:{supported:null,status:'unknown',scope:'unobserved',reasonCode:'NATIVE_BROWSER_NOT_RUNNING',items:[]}};if(['accounts','login'].includes(input.action))throw Error('NATIVE_BROWSER_REQUIRED');return this.legacy.perform(sessionId,input,{signal});}
     const args=validateBrowserInput(input);let response;
     try{response=await fetch(`http://127.0.0.1:${descriptor.port}/op`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+descriptor.token},body:JSON.stringify({sessionId,input:args}),signal:AbortSignal.any([...(signal?[signal]:[]),AbortSignal.timeout(45000)])});}
     catch(e){if(signal?.aborted)throw signal.reason;throw Error(e.name==='TimeoutError'?'NATIVE_BROWSER_TIMEOUT_NO_REPLAY':'NATIVE_BROWSER_DISCONNECTED_NO_REPLAY');}
-    const result=await response.json();if(!response.ok||!result.ok)throw Error(result.error??'NATIVE_BROWSER_OPERATION_FAILED_NO_REPLAY');return result.data;
+    const result=await response.json();if(!response.ok||!result.ok){if(args.action==='extensions'&&result.error==='INVALID_BROWSER_ACTION')return{engine:'chromium',extensions:{supported:null,status:'unknown',scope:'unobserved',reasonCode:'BROWSER_PLUGIN_OBSERVATION_UPGRADE_REQUIRED',items:[]}};throw Error(result.error??'NATIVE_BROWSER_OPERATION_FAILED_NO_REPLAY');}return result.data;
   }
   async dispose(){await this.legacy.dispose();}
 }

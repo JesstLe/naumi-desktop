@@ -30,7 +30,8 @@ class BrowserConnections{
    const guest=this.native.guests.selected(sessionId)?.guest;if(!guest)throw Error('NATIVE_BROWSER_OPEN_CURRENT_SESSION');
    try{const data=await guest.executeJavaScript(expression);if(data?.filled!==true)throw Error();return {filled:true,submitted:false,engine:'chromium'};}catch{throw Error('BROWSER_LOGIN_FAILED_NO_REPLAY');}
   }
-  return target.perform(sessionId,input);
+  if(external&&input.action==='extensions'){const current=await target.perform(sessionId,{action:'state'});return{...current,extensions:{supported:null,status:'unknown',scope:'external-connected-tab',reasonCode:'EXTERNAL_PLUGIN_INVENTORY_NOT_OBSERVABLE',items:[]}};}
+  const result=await target.perform(sessionId,input);return external&&['state','snapshot'].includes(input.action)?{...result,extensions:{supported:null,status:'unknown',scope:'external-connected-tab',reasonCode:'EXTERNAL_PLUGIN_INVENTORY_NOT_OBSERVABLE',items:[]}}:result;
  }
  status(sessionId){let accounts=[],vaultAvailable=true;try{accounts=this.vault.list();}catch{vaultAvailable=false;}return {tabs:this.external.entries(sessionId),accounts,vaultAvailable,mode:this.externalSelected(sessionId)?'external':'native'};}
  exportExtension(){
