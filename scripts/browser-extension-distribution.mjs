@@ -6,6 +6,7 @@ export function assertBrowserExtensionRelease(output,manifest){
  assert(result.status==='PASS'&&result.automaticInstall===true&&result.realUserProfileWrites===0&&result.paid===0,'BROWSER_AUTOLOAD_GATE_REQUIRED');
  assert.equal(result.installerSHA256,sha(path.join(output,`Naumi-Setup-${manifest.version}-x64.exe`)),'BROWSER_AUTOLOAD_INSTALLER_CHANGED');
  assert.equal(result.appSHA256,sha(path.join(output,'win-unpacked/resources/app.asar')),'BROWSER_AUTOLOAD_APP_CHANGED');
+ if(manifest.browserExtensionObservation){const a=result.agentAwareness;assert(a?.status==='PASS'&&a.checks.length===3&&a.realSupplierRequests===0,'BROWSER_AGENT_AWARENESS_GATE_REQUIRED');for(const[field,relative]of [['guidanceSHA256','browser-capabilities.js'],['skillSHA256','browser-skills/naumi-browser/SKILL.md'],['toolSHA256','browser.js']])assert.equal(a[field],sha(path.join(output,'win-unpacked/resources/backend/plugins/naumi-enterprise',relative)),'BROWSER_AGENT_AWARENESS_CHANGED');}
  for(const e of manifest.browserExtensions.extensions){assert(e.autoInstall);assert.equal(sha(path.join(output,'win-unpacked/resources/backend',e.path)),e.sha256,'BROWSER_EXTENSION_RESOURCE_CHANGED');}
 }
 export function verifyBrowserExtensionDistribution({root,release}){

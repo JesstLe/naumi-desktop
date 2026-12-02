@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {randomBytes,timingSafeEqual}=require('node:crypto');
 const {browserURL}=require('./policy.cjs');
-const actions=new Set(['state','navigate','back','forward','reload','click','fill','press','text','wheel','snapshot','tabs','select','finish']);
+const actions=new Set(['state','extensions','navigate','back','forward','reload','click','fill','press','text','wheel','snapshot','tabs','select','finish']);
 const snapshotScript=`(()=>{
  const visible=e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';
  const selector=e=>{if(e.id)return '#'+CSS.escape(e.id);const parts=[];for(let n=e;n&&n!==document.documentElement;n=n.parentElement){let i=1;for(let p=n.previousElementSibling;p;p=p.previousElementSibling)if(p.tagName===n.tagName)i++;parts.unshift(n.tagName.toLowerCase()+':nth-of-type('+i+')');}return 'html>'+parts.join('>');};
@@ -25,12 +25,14 @@ class BrowserTools {
   const next=before.catch(()=>{}).then(()=>this.run(sessionId,input));this.queues.set(sessionId,next);
   try{return await next;}finally{if(this.queues.get(sessionId)===next)this.queues.delete(sessionId);}
  }
+ extensions(entry){try{return this.guests.extensions?.agentSnapshot?.(entry?.partition,entry?.guest?.session)??{supported:true,status:'unknown',scope:entry?'current-native-tab':'no-active-tab',reasonCode:'BROWSER_PLUGIN_MANAGER_UNAVAILABLE',items:[]};}catch{return{supported:true,status:'unknown',scope:entry?'current-native-tab':'no-active-tab',reasonCode:'BROWSER_PLUGIN_OBSERVATION_FAILED',items:[]};}}
  async run(sessionId,args){
   let entry=this.guests.selected(sessionId);
   if(!entry&&args.action==='navigate'){
    const url=browserURL(args.url,this.guests.hostURL);this.window.webContents.send('naumi:browser-tool-request',{action:'open',sessionId,url});
    const deadline=Date.now()+8000;while(!entry&&Date.now()<deadline){await new Promise(r=>setTimeout(r,40));entry=this.guests.selected(sessionId);}
   }
+  if(args.action==='extensions')return{engine:'chromium',presentation:'native-webview',...(entry?info(entry):{}),extensions:this.extensions(entry)};
   if(args.action==='tabs')return {tabs:this.guests.entries(sessionId).map(info),engine:'chromium'};
   if(!entry)throw Error('NATIVE_BROWSER_OPEN_CURRENT_SESSION');
   if(args.action==='select'){
@@ -43,7 +45,8 @@ class BrowserTools {
    case 'back':if(g.navigationHistory.canGoBack())g.navigationHistory.goBack();break;
    case 'forward':if(g.navigationHistory.canGoForward())g.navigationHistory.goForward();break;
    case 'reload':g.reload();break;
-   case 'snapshot':return {...info(entry),snapshot:await g.executeJavaScript(snapshotScript)};
+   case 'state':return {...info(entry),extensions:this.extensions(entry)};
+   case 'snapshot':return {...info(entry),extensions:this.extensions(entry),snapshot:await g.executeJavaScript(snapshotScript)};
    case 'click':{let p;if(args.selector)p=await elementPoint(g,args.selector);else{if(!Number.isFinite(args.x)||!Number.isFinite(args.y)||args.x<0||args.y<0)throw Error('INVALID_BROWSER_POINT');p={x:Math.round(args.x),y:Math.round(args.y)};}click(g,p);break;}
    case 'fill':{if(typeof args.text!=='string'||args.text.length>16384)throw Error('INVALID_BROWSER_TEXT');click(g,await elementPoint(g,args.selector,{fill:true}));g.sendInputEvent({type:'keyDown',keyCode:'A',modifiers:['control']});g.sendInputEvent({type:'keyUp',keyCode:'A',modifiers:['control']});await g.insertText(args.text);break;}
    case 'text':if(typeof args.text!=='string'||args.text.length>16384)throw Error('INVALID_BROWSER_TEXT');await g.insertText(args.text);break;

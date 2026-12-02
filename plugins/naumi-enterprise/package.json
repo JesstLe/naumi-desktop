@@ -124,7 +124,8 @@
     "operations-python.js",
     "operations-python-pin.json",
     "operations-core",
-    "operations-skills"
+    "operations-skills",
+    "browser-capabilities.js"
   ],
   "dsh": {
     "bundle": {

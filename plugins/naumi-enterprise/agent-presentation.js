@@ -1,3 +1,4 @@
+import {BROWSER_CAPABILITY_GUIDANCE} from './browser-capabilities.js';
 import {LlmError} from '@deepseek-ai/dsh-llm';
 
 const key=r=>JSON.stringify([r?.provider,r?.model]);
@@ -28,6 +29,7 @@ export function installAgentPresentation(ctx){
    disposers.push(c.systemPrompt.section({name:'app:web-surface',order:c.systemPrompt.getSectionOrder('WEB_SURFACE'),text:'The user is using Naumi. When the user says this app or this page without another target, they mean Naumi. Browser/desktop content is not implicit; observe it using the available native tools before making claims.'}));
    for(const [id,order]of [['harness:source','HARNESS_SOURCE'],['app:web-surface','WEB_SURFACE']])disposers.push(c.systemPrompt.context({name:id,order:c.systemPrompt.getContextOrder(order),text:''}));
    disposers.push(c.systemPrompt.context({name:'naumi:model-display',order:124,required:true,interpolate:false,text:context=>{const selected=context.modelSelection??agent.model.current();return 'Naumi 当前模型选项：'+JSON.stringify(name(selected))+'。此名称是产品配置显示名称；不要把内部路由编号当作型号，不根据历史回复或引擎实现名称推断供应商。模型切换保留本会话任务、进度与历史，不代表切换到另一个任务或身份。';}}));
+   disposers.push(c.systemPrompt.context({name:'naumi:browser-capabilities',order:125,required:true,interpolate:false,text:BROWSER_CAPABILITY_GUIDANCE}));
    disposers.push(c.systemPrompt.variable('model',context=>name(context.modelSelection??agent.model.current())));
    disposers.push(c.systemPrompt.variable('provider',()=> 'Naumi'));
    disposers.push(c.on('system-prompt/assemble',async(assembly,context,next)=>{const selected=context.modelSelection??agent.model.current();if(selected&&!(c.get?.('naumiBundledModels')??c.get?.('naumiAccountModels'))){try{const info=await c.llm.resolveModelInfo(selected.provider,selected.model,context.signal);if(info?.name&&info.name!==selected.model)labels.set(key(selected),info.name);}catch{context.signal?.throwIfAborted();}}const result=await next();return {...result,variables:{...result.variables,model:name(selected),provider:'Naumi'}};}));
