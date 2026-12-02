@@ -19,6 +19,7 @@ import {installTeamProfile} from './team-profile.js';
 import {installBots} from './bots.js';
 import {installDingTalk} from './dingtalk.js';
 import {installCommerceSkills} from './commerce.js';
+import {installOperationsSkills} from './operations.js';
 import {installDesktopIdentity} from './desktop-identity.js';
 import {desktopCollaborationOrigin,DesktopEnterpriseTransport} from './desktop-enterprise.js';
 export const inject=['webServer','connection'];
@@ -41,6 +42,7 @@ export function apply(ctx,config) {
   installEgoBrowser(ctx);
   installDingTalk(ctx);
   installCommerceSkills(ctx);
+  installOperationsSkills(ctx);
   installTeamProfile(ctx);
   const collaborationOrigin=validateOrigin(desktopCollaborationOrigin(config.collaborationOrigin));
   const enterpriseTransport=new DesktopEnterpriseTransport({origin:collaborationOrigin});

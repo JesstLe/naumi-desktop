@@ -29,3 +29,6 @@ evidence/desktop-lifecycle/pack-*/
 /evidence/cua-unified/upstream/
 /evidence/cua-unified/rollback-copy*/
 /.cua-*
+
+# Pinned isolated CPython build payload
+/plugins/naumi-enterprise/third-party/ops-python/win32-x64/

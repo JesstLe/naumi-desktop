@@ -117,7 +117,14 @@
     "commerce.js",
     "commerce-runtime.js",
     "commerce-data.js",
-    "commerce-skills"
+    "commerce-skills",
+    "operations.js",
+    "operations-runtime.js",
+    "operations-reports.js",
+    "operations-python.js",
+    "operations-python-pin.json",
+    "operations-core",
+    "operations-skills"
   ],
   "dsh": {
     "bundle": {

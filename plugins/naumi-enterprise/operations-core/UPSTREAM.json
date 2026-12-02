@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "files": [
+    {
+      "skill": "jushuitan-shipping-watch",
+      "path": "scripts/classify.py",
+      "sha256": "44e4506df72447b68ada121acf88a4a2f4e11845a08f8ebbfb3129d644b846a8"
+    },
+    {
+      "skill": "jushuitan-shipping-watch",
+      "path": "scripts/import_orders.py",
+      "sha256": "270b196ab50fe4fa2c584ed5f0809a1a20df29f3ee4b7f0c5a2adfccabf81a89"
+    },
+    {
+      "skill": "jushuitan-shipping-watch",
+      "path": "scripts/ledger.py",
+      "sha256": "144198fd3ae3bc3ec550442cc8c88c0c2673500087a92f8e82f3ff0962176a1a"
+    },
+    {
+      "skill": "jushuitan-shipping-watch",
+      "path": "scripts/reports.py",
+      "sha256": "af8225e6dbb562b636e3643b0eb9773252f3a4ccf6507822e12acd96f50383a9"
+    },
+    {
+      "skill": "scm-bundle-workflow",
+      "path": "scripts/bundle.py",
+      "sha256": "7ecf0642a3f46de17625cf249d546cd055c6e1182791699b93ff0ccedd9d9b99"
+    }
+  ]
+}
