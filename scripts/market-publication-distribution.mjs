@@ -1,6 +1,12 @@
 import fs from 'node:fs';import path from 'node:path';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';import {execFileSync} from 'node:child_process';
 const sha=file=>createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 // Packaged fixtures retain the shipped model identities while replacing every provider URL with loopback.
+// UI DOM readiness precedes main boot finally; wait for the genuine test hook, never manufacture it.
+export async function waitForPackagedBackend(app,{timeout=10000,interval=50}={}){
+ const until=Date.now()+timeout;
+ do{const pid=await app.evaluate(()=>globalThis.__naumiTest?.backend?.child?.pid);if(Number.isSafeInteger(pid)&&pid>0)return pid;if(Date.now()>=until)break;await new Promise(r=>setTimeout(r,interval));}while(Date.now()<until);
+ throw Error('PACKAGED_TEST_HOOK_NOT_READY');
+}
 export function assertOperationsFixtureTraffic({wires,models,emittedTools,network}){
  assert(wires.length>0&&wires.every(w=>models.has(w.model)),'OPERATIONS_NON_FIXTURE_MODEL');
  assert(!emittedTools.some(n=>['naumi_browser','naumi_dingtalk'].includes(n)),'OPERATIONS_EXTERNAL_TOOL');
