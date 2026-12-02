@@ -113,7 +113,11 @@
     "cua-admission.js",
     "model-policy.js",
     "account-models.js",
-    "model-output-policy.js"
+    "model-output-policy.js",
+    "commerce.js",
+    "commerce-runtime.js",
+    "commerce-data.js",
+    "commerce-skills"
   ],
   "dsh": {
     "bundle": {

@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "tmall-review-monitor 巡检报告",
+  "type": "object",
+  "required": ["run_at", "items", "summary"],
+  "properties": {
+    "run_at": { "type": "string" },
+    "data_source": { "type": "string" },
+    "config": { "type": "string" },
+    "preflight": {
+      "type": ["object", "null"],
+      "properties": {
+        "item_id": { "type": "string" },
+        "mi_id": { "type": "string" },
+        "page_status": {
+          "type": "string",
+          "enum": ["complete", "incomplete", "blocked", "item_unavailable", "error"]
+        },
+        "review_count": { "type": ["integer", "null"] },
+        "result": { "type": "string" }
+      }
+    },
+    "error": { "type": "string" },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["item_id", "page_status", "status", "new_reviews"],
+        "properties": {
+          "item_id": { "type": "string", "pattern": "^[0-9]{6,15}$" },
+          "platform": { "type": "string", "enum": ["tmall", "taobao"] },
+          "product_title": { "type": ["string", "null"] },
+          "product_image": { "type": ["string", "null"] },
+          "data_source": { "type": "string", "enum": ["file_import"] },
+          "previous_count": { "type": ["integer", "null"] },
+          "current_count": { "type": ["integer", "null"] },
+          "delta": { "type": ["integer", "null"] },
+          "page_status": {
+            "type": "string",
+            "enum": ["complete", "incomplete", "blocked", "item_unavailable", "error"]
+          },
+          "count_source": { "type": ["string", "null"], "enum": ["network", "dom", null] },
+          "count_capped": { "type": "boolean" },
+          "status": {
+            "type": "string",
+            "enum": ["ok", "changed", "page_incomplete", "item_unavailable", "blocked", "error"]
+          },
+          "note": { "type": "string" },
+          "error": { "type": "string" },
+          "new_reviews": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["content"],
+              "properties": {
+                "content": { "type": "string", "minLength": 1 },
+                "created_at": { "type": "string" },
+                "first_seen_at": { "type": "string" }
+              }
+            }
+          },
+          "recent_reviews": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "required": ["content", "sentiment", "classification"],
+              "properties": {
+                "content": { "type": "string", "minLength": 1 },
+                "review_date": { "type": "string" },
+                "kind": { "type": "string", "enum": ["review", "append"] },
+                "reply": { "type": "string" },
+                "sentiment": { "type": "string", "enum": ["negative", "concern", "neutral"] },
+                "classification": {
+                  "type": "object",
+                  "required": ["verdict", "confidence", "reason", "matched", "categories"],
+                  "properties": {
+                    "verdict": { "type": "string", "enum": ["negative", "concern", "neutral"] },
+                    "confidence": { "type": "string", "enum": ["high", "medium", "low"] },
+                    "reason": { "type": "string" },
+                    "matched": { "type": "array", "items": { "type": "string" } },
+                    "categories": { "type": "array", "items": { "type": "string" } }
+                  }
+                }
+              }
+            }
+          },
+          "review_audit": {
+            "type": "object",
+            "required": ["sort_mode", "sort_status", "requested_count", "reviewed_count", "complete", "has_negative", "negative_count", "concern_count"],
+            "properties": {
+              "sort_mode": { "type": "string", "enum": ["time", "default"] },
+              "sort_status": { "type": "string", "enum": ["not_run", "unverified", "confirmed", "failed", "default", "not_applicable"] },
+              "requested_count": { "type": "integer" },
+              "reviewed_count": { "type": "integer" },
+              "complete": { "type": "boolean" },
+              "has_negative": { "type": ["boolean", "null"] },
+              "negative_count": { "type": "integer" },
+              "concern_count": { "type": "integer" }
+            }
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": ["total"],
+      "properties": {
+        "total": { "type": "integer" },
+        "changed": { "type": "integer" },
+        "page_incomplete": { "type": "integer" },
+        "item_unavailable": { "type": "integer" },
+        "errors": { "type": "integer" },
+        "new_reviews_total": { "type": "integer" },
+        "negative_items": { "type": "integer" },
+        "negative_reviews_recent": { "type": "integer" },
+        "stopped_by_verification": { "type": "boolean" }
+      }
+    }
+  }
+}

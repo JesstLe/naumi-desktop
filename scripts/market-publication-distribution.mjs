@@ -5,6 +5,7 @@ export function assertMarketPublicationRelease(output,manifest){
  const result=JSON.parse(fs.readFileSync(path.join(output,'market-publication/RESULT.json')));
  assert(result.status==='PASS'&&result.packaged===true&&result.checks.length===6&&result.marketPosts===2&&result.realSupplierRequests===0&&result.productionWrites===0,'MARKET_CHAT_PACKAGE_GATE_REQUIRED');
  assert.equal(result.installerSHA256,sha(path.join(output,`Naumi-Setup-${manifest.version}-x64.exe`)),'MARKET_CHAT_INSTALLER_CHANGED');
+ if(manifest.commerceSkills){const c=result.commerce;assert(c?.enabled===true&&c.checks.length===5,'COMMERCE_SKILLS_PACKAGE_GATE_REQUIRED');assert.deepEqual(c.names,manifest.commerceSkills.names);assert.equal(c.runtimeSHA256,sha(path.join(output,'win-unpacked/resources/backend/plugins/naumi-enterprise/commerce-runtime.js')),'COMMERCE_RUNTIME_CHANGED');for(const n of c.names)assert.equal(c.skillsSHA256[n],sha(path.join(output,'win-unpacked/resources/backend/plugins/naumi-enterprise/commerce-skills',n,'SKILL.md')),'COMMERCE_SKILL_CHANGED');}
  assert.equal(result.toolsSHA256,sha(path.join(output,'win-unpacked/resources/backend/plugins/naumi-enterprise/market-tools.js')),'MARKET_CHAT_TOOLS_CHANGED');
 }
 export function verifyMarketPublicationDistribution({root,release}){

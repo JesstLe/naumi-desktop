@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "adaptation": "Naumi native browser + account-local state; no business data",
+  "files": [
+    {
+      "skill": "taobao-ask-everyone",
+      "path": "scripts/lib.mjs",
+      "sourceSHA256": "4f75fe6ab536eebfcb2aed21d2bba37d270a10bb095440476a872b39fc523350"
+    },
+    {
+      "skill": "taobao-ask-everyone",
+      "path": "scripts/validate.mjs",
+      "sourceSHA256": "14329dfca68713c41c36c337b038745f13abb5dcd416d43849c0e7f110943243"
+    },
+    {
+      "skill": "taobao-ask-everyone",
+      "path": "scripts/ledger.mjs",
+      "sourceSHA256": "414ead98c8a94fea9e54882e4b44ec1209a00dcce4c3b95be8fd5de19f99045d"
+    },
+    {
+      "skill": "taobao-ask-everyone",
+      "path": "references/content-guide.md",
+      "sourceSHA256": "95fb03bbcc221a85c9e026f35f403a345b54a7641bc838250e2f2e2fdf40f5b1"
+    },
+    {
+      "skill": "taobao-ask-everyone",
+      "path": "templates/questions-import.csv",
+      "sourceSHA256": "8ff4bb45fbdb8abdecbc95f3f92b581170f1598021fb244f64e92e0a61a2da2f"
+    },
+    {
+      "skill": "tmall-review-monitor",
+      "path": "scripts/common.mjs",
+      "sourceSHA256": "696acbf5c749679e91e1eeb0a06d3e6a6343b515dc2cffa2026b0e6a6c6d21bc"
+    },
+    {
+      "skill": "tmall-review-monitor",
+      "path": "scripts/negative-classifier.mjs",
+      "sourceSHA256": "374bd02130cb5ee879382d7002f27614ebae9e110c5cb22bb7667e0f19a3c44c"
+    },
+    {
+      "skill": "tmall-review-monitor",
+      "path": "scripts/negative-lexicon.mjs",
+      "sourceSHA256": "60d753845fa388ffbf2c4865aef1ec0de92f336f9a12e77ef99a42b73753905c"
+    },
+    {
+      "skill": "tmall-review-monitor",
+      "path": "scripts/review-import.mjs",
+      "sourceSHA256": "810d423f2c7a56915fdb4b83dbf131ab17faebbaa6599dbce23a51cf672ae2ea"
+    },
+    {
+      "skill": "tmall-review-monitor",
+      "path": "scripts/review-ledger.mjs",
+      "sourceSHA256": "334181684c01877370ce8ad42ecf2b0570dcc91c98803ded1b829f1aa7730b32"
+    },
+    {
+      "skill": "tmall-review-monitor",
+      "path": "scripts/review-history.mjs",
+      "sourceSHA256": "d8c5fbfc26a3aa02ea3b50f1baec6de2365ccd2f871b7d67c2db4f599690a927"
+    },
+    {
+      "skill": "tmall-review-monitor",
+      "path": "scripts/apply-review-analysis.mjs",
+      "sourceSHA256": "9fd8fbeb2a759a4bb48b0aa2430866226056a056016d12fe56691e8bfa5b06ad"
+    },
+    {
+      "skill": "tmall-review-monitor",
+      "path": "config/negative-lexicon.json",
+      "sourceSHA256": "3218df1613e65aeb1520f8e7f94066e2ca023252a4f73ccc5eff79ef232ea96b"
+    },
+    {
+      "skill": "tmall-review-monitor",
+      "path": "templates/review-import-template.csv",
+      "sourceSHA256": "032d0a6f573e6e209f054bf8ce7dad6f938e65a14ef43498fe7d5e8062726184"
+    },
+    {
+      "skill": "tmall-review-monitor",
+      "path": "references/analysis-contract.md",
+      "sourceSHA256": "1bba19a2e851e4657a4f2871fc653d1f40a71dbcf81b722c56fa76c6afe97f4b"
+    },
+    {
+      "skill": "tmall-review-monitor",
+      "path": "references/report-contract.md",
+      "sourceSHA256": "08b0e2c5456c54ea61544137ce8d02155bedca50ed7e2219a6ef5b1223d8d172"
+    },
+    {
+      "skill": "tmall-review-monitor",
+      "path": "schemas/result.schema.json",
+      "sourceSHA256": "c8535d43f320054bdd2cc079bf6264cd5fe07a3ef244897a9fe6d987cefa036e"
+    }
+  ]
+}

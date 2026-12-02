@@ -83,6 +83,7 @@ export async function prepareRuntime({root=project,target=path.join(root,'runtim
     if(bundledModels)manifest.modelControl={mode:'bundled',version:1,outputLimit:'provider-default'};
     manifest.browserExtensions=browserExtensions;
     manifest.marketPublication={protocolVersion:1,accountBound:true,mode:'conversation-native-tools'};
+    manifest.commerceSkills={protocolVersion:1,provider:'naumi-commerce',names:['naumi-taobao-ask-everyone','naumi-tmall-review-monitor'],browser:'native',storage:'account-local'};
     if(bundledModels)manifest.modelControl.transport='direct';
     if(modelPolicy)manifest.modelPolicy=modelPolicy;
     manifest.modelPicker=MODEL_PICKER_POLICY;
