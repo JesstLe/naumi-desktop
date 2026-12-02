@@ -47,3 +47,13 @@
 仅修外部验收脚本/其测试：所有provider仍强制loopback、凭据合成，允许模型ID来源绑定当前fixture.wireModels，工具和写次数拒绝守卫不变；增加43项定向回归PASS。不改runtime/installer，不重建包；同一真实EXE重新验收市场6/commerce5/operations6全PASS（PACKAGED_FINAL.log/RESULT.json），每项业务回执非error，cold restart内容SHA无变化、无重放、0真实supplier/0网站/0消息。实际自有隔离合法账号启动client/service0.4.23，15模型及原2+新增6技能真实可见，0paid；原用户profile/process未改。
 
 发布后公网完整GET、旧0.4.22默认更新源下载及最终Git/own-worktree收尾另按真实回执补录，不把当前包级PASS写成已公开。
+
+## 已公开交付 / 最终收口
+
+0.4.23已发布 https://github.com/JesstLe/naumi-desktop/releases/tag/v0.4.23 ，tag精确运行源码bcde7ce47a1568dfe38012e4ea7dc4bfc67c8aa2；包外验收修正main79e736343b319a12c1c0024b67bc5318a4f00030，不改变installer/EXE/runtime。严格独立stable全46264文件SHA、模型4配置/12场景、浏览器10、市场6/commerce5/operations6门禁全PASS。
+
+公网默认TLS匿名完整GET530084695B/SHA256/SHA512及724B latest.yml/公开说明逐字节相等；实际旧0.4.22同home合法隔离账号默认feed发现0.4.23并下载校验ready，installRequested=false，原用户应用未安装/重启。0付费调用/0真实订单改写/0消息发送；本轮无47/NAS/中央操作。旧0.4.22完整包保留。
+
+源码35路径原始/修改SHA、MODIFIED_FILE.zip/DIFF_FILE.patch/VERIFICATION.txt/可执行ROLLBACK.sh均位于D:/NaumiDiagnostics/operations-skills-20261202。最终snapshot固定79e7363；副本rollback-source-r2真实逆转35路径、63旧测试PASS、原生确认六新技能缺失/旧commerce保留，生产数据不回灌，当前modified source ZIP保持新实现。首轮build失败/Windows本地verifier URL错误保留原日志，不改记exit0；同包修正后真实EXE全PASS。稳定交付D:/NaumiReleases/0.4.23及evidence。仅文档收尾不二次build。
+
+功能模块计数6；最终Git普通合推，清理仅本任务已合干净分支/worktree，先unlink两依赖junction，不删共享依赖/dirty或其他项目。不安装定时任务，不迁移个人Skill台账；真实店铺在线采集、订单/消息提交需要对应后续明确业务任务，当前验收是源码/夹具原生链/真实包/公开更新，不冒称真实店铺已执行。
