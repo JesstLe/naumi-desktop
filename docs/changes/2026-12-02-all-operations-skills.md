@@ -40,3 +40,10 @@
 
 最终源码集中回归：node --test --test-concurrency=2 tests/*.test.mjs desktop/tests/*.test.cjs，1329/1329 PASS/0skip/exit0（FULL_FINAL.log）。原五份上游Python全SHA逐份相等；主线二次fresh仍eb6d488，无其他功能夹带。原生最终17checks（市场6/commerce5/operations6）PASS。
 
+## 实际安装包与门禁收敛
+
+固定运行源码main bcde7ce47a1568dfe38012e4ea7dc4bfc67c8aa2，0.4.23 installer 530084695B/SHA256 5ce060ff4ff2aeea9b82d31948ccdbb1cd0c61c31d6d05610c039198a23bc814。标准build实际生成原包，模型4配置/12场景、浏览器10、市场6、commerce5和operations前5项通过，最后traffic断言误把源码fixture字面ID套到包内真实wire映射，首轮build exit1原记录保留；不是供应商或运行功能失败。
+
+仅修外部验收脚本/其测试：所有provider仍强制loopback、凭据合成，允许模型ID来源绑定当前fixture.wireModels，工具和写次数拒绝守卫不变；增加43项定向回归PASS。不改runtime/installer，不重建包；同一真实EXE重新验收市场6/commerce5/operations6全PASS（PACKAGED_FINAL.log/RESULT.json），每项业务回执非error，cold restart内容SHA无变化、无重放、0真实supplier/0网站/0消息。实际自有隔离合法账号启动client/service0.4.23，15模型及原2+新增6技能真实可见，0paid；原用户profile/process未改。
+
+发布后公网完整GET、旧0.4.22默认更新源下载及最终Git/own-worktree收尾另按真实回执补录，不把当前包级PASS写成已公开。
