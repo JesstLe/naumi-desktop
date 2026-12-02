@@ -32,3 +32,9 @@
 最终集中：全仓1313/1313、0skip、exit0（FULL_FINAL.log）；归一化去重收窄后80项再次PASS（PREMERGE.log）。真实Host原市场6+commerce5 checks再次PASS，全部为本地synthetic供应商/市场/评论，0真实模型与0真实淘宝发布。安装包门禁复用同一实际EXE进程，在原市场6checks之外强制commerce5checks，绑定commerce-runtime及两份SKILL的完整SHA；未通过不得发布。
 
 真实包原市场6及commerce5checks全部通过后，最后守卫严格布尔检查发现夹具enabled为manifest对象而非true；首轮build真实exit1保留。仅把包外验收标记显式Boolean化，同一已完成安装包重新验证，不改运行时代码或包字节。
+
+## 正式交付
+
+0.4.22已正式发布 https://github.com/JesstLe/naumi-desktop/releases/tag/v0.4.22，tag/runtime source f1e83cc2cd29962ded0149a1d7b342b086efea4e；installer 507661105B/SHA256 de791bc923729e9e9e32a6b6c019172371b5fd62e5b9c3e0b4595a8bf9df076f。标准包产物完成（首轮build exit1为新增验收标记类型错误，修正后同一安装包通过最终守卫）；模型四配置12场景、原浏览器门禁、原生市场6与commerce5checks全部PASS；实际既有合法账号隔离home client/service0.4.22、15目录与2内置技能可见，0paid。匿名完整GET SHA256/SHA512/bytes/latest.yml/说明一致，实际旧0.4.21默认feed下载校验0.4.22 ready，未install/未重启用户原程序。稳定D:/NaumiReleases/0.4.22；旧0.4.21保留。没有真实淘宝提问/采集，没有47/NAS/中央状态动作。
+
+保护证据D:/NaumiDiagnostics/bundled-commerce-skills-20261202，41任务路径副本精确回滚、原24项与原生基线2checks恢复通过；当前软件保留新功能。源码已普通合推main；只删除本任务干净且已合入的分支/worktree和依赖junction，不触共享dirty/原Skills/用户profile。
