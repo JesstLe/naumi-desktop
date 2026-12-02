@@ -40,3 +40,11 @@ Naumi内核能力、随包、安装、启用、当前标签加载、页面入口
 
 首轮标准build生成包后，既有市场/operations外部夹具第三次冷启动在DOM已就绪而main boot finally尚未设置__naumiTest时抢读，真实exit1保留BUILD_FIRST/PACKAGED_FIRST。仅修外部验证器等待真正test hook，10秒有界，不创建/伪造global，不改app或原包。新增ready延迟/缺失失败测试，相关73项PASS；同一包完整复验后结果追加。未重构第二包，未付费调用。
 
+## 公开交付与收口
+
+0.4.24已正式发布 https://github.com/JesstLe/naumi-desktop/releases/tag/v0.4.24 ，tag精确运行main9aba2a0e4fb034c92a2d9ffefd5e38d7334f77c9；验收器main2951b7847166540a03ea1a15b91ece4b1ef63baa只改外部脚本/测试/文档，不更改已构建installer。独立stable全46266runtime文件SHA、EXE/asar、模型4配置/12场景、浏览器13含Agent3/官方API51、市场6/commerce5/operations6严格门禁通过。同一真实EXE冷重启复验通过，未二次build。真实合法隔离账号client/service0.4.24与15目录通过，0paid；未改原profile/原程序。
+
+公网匿名默认TLS完整GET530090000B，SHA256/SHA512及latest.yml/说明一致；旧0.4.23真实EXE同原home/会话默认更新源发现并下载24 ready，installRequested=false，原应用未安装/重启。0.4.23包保留；没有操作47/NAS或解除官方额度。
+
+最终source快照固定2951b78，22路径SHA、MODIFIED_FILE.zip/DIFF_FILE.patch/VERIFICATION.txt/可执行ROLLBACK.sh保存在D:/NaumiDiagnostics/browser-awareness-20261202；副本rollback-source-r2真实逆转22文件、原61测试和三项缺口复现通过，修改版ZIP保持新实现。稳定交付D:/NaumiReleases/0.4.24，evidence镜像原始回执。原始失败/夹具修正分层留存，不把控制供应商原生链通过宣称所有真实模型语义或会员业务通过。普通Git合推并只清理本任务已合干净分支/worktree；先unlink两依赖junction，保留共享dirty与其他资源。纯文档收尾无新功能迭代或build。
+
