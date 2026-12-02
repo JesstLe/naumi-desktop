@@ -1,0 +1,42 @@
+# 六项运营技能完整适配
+
+## 模块与职责
+
+基线eb6d488c677a2ebd2889ecf9a007240897b98e36，独立codex/operations-skills-20261202及D:/NaumiBuilds/operations-skills-20261202。仅本任务技能、共用表格读写、本机账号状态/文件计划、依赖和分发门禁；不操作47/NAS、中央对象、真实ERP/淘宝、钉钉或用户原profile。保留共享删除及未跟踪文件。无子代理/第二发布holder。
+
+## 复用及状态归属
+
+原生skills provider和tools、lead/root及员工权限继承。naumi_operations是固定本地数据适配，不另造浏览器、输入器或消息通道；原naumi_browser/naumi_commerce串行准入/naumi-dingtalk继续复用。六个独立命名技能避免覆盖个人版。原问大家/差评与市场保留。
+
+聚水潭分类/去重/库存口径/时效与账本、SCM字段归属/冲突/证据与revision复用原Python核心，不重写业务算法。独立CPython及openpyxl依赖使用官方HTTPS、完整archive SHA、CPython发布证明摘要及签名核对，固定离线包随软件携带；不依赖用户Python/私有Codex、不在运行时pip/联网下载。来源文件SHA与许可随包。关键词按原契约重做本账号SQLite批次，不连接开发机8875，不固定山东或开发机标题库。
+
+数据由当前DSH_HOME/naumi/commerce/operations拥有。workspace显式输入经路径/链接/大小/变更检查后存内容哈希快照；不同账号不共享。Python异步隐藏进程，不阻塞后端；本地队列串行，SQLite CAS和原SCM锁保留。日报只合并已有本地回执，范围缺失不补造销售指标；售后只保存草稿/来源/需核对承诺，不发消息。
+
+文件处理先预览明确source/destination/hash/metadata，用户确认原plan/revision后才落盘；不覆盖目标，默认copy；显式rename也保留逐步journal。已started但未得原回执只标PENDING_RECOVERY、不重放；部分结果保留，不盲回滚用户文件。
+
+## 实现/迁移与验证
+
+不携带原配置、商品、负责人、订单、台账、Cookie；不自动迁移个人版。XLSX读取隔离、禁公式执行/宏/实体、保留单元格类型及长编号精度问题，多sheet需明确选择；导出复用已内置浅色OOXML，不另造Excel引擎。基线63项通过。完整六模块后集中验证，六项实现后本轮集中刷新origin/main：前/远端/后均eb6d488c677a2ebd2889ecf9a007240897b98e36，功能模块计数6；未倒填第三模块同步。其余验收及未完成项随实际推进补录，不把synthetic演示等于真实平台验收。
+
+## 用户可复用提示
+
+```text
+检查这份订单导出，先识别字段与规则，生成按负责人分组的未发货清单，不发送消息。
+按这些关键词整理竞品，使用我确认的标题库和地区条件，保留逐词证据和断点。
+汇总今天已经确认的巡检和订单回执，生成日报与钉钉草稿，不自动发送。
+核对这些商品资料，保留字段来源和待确认项，不提交平台。
+分析这些售后问题，按我提供的政策拟回复草稿，不自动承诺退款。
+合并这些表格并预览文件整理计划；确认前不要改原文件。
+```
+
+## 集中验收进展
+
+- 原实现63项PASS（BASELINE.log），原生旧Host确无六项新技能/0supplier/0market写（NATIVE_BASELINE.log）。
+- 初轮新模块与旧commerce集中22项PASS，补文件rename/重复source/目标竞态/部分提交journal/取消、演示排除和非法日期后全仓1326项PASS（FULL_R1.log）。后续新增Python升级pin/实际包tamper/私有数据分发守卫，最终结果另录。
+- 原生Host真实AgentLoop：市场6+旧commerce5+新operations6检查PASS（NATIVE_FINAL.log）；六个实际skill正文、六个不同业务action均取得非error持久回执。输出实读CSV/MD/HTML/JSON/XLSX及SCM checkpoint，重启不重放；本地synthetic provider，不调用付费供应商、不上淘宝、不发消息。
+- Python首次241文件（含BUNDLE），FILE清单校验绑定当前archives pin SHA；归档官方签名核对不等于已独立完成Sigstore完整trust chain。无依赖开发机Python/服务。
+- 文件计划相同source涉rename拒绝；copy独占目标，rename先copy+hash+源CAS再unlink；已写后失败真实PARTIAL/PENDING_RECOVERY不重放，源保留。日报排除明确demo，非法日期拒绝。打包拒账号台账、私有输入和报告。
+- 发布0.4.23严格复用标准build的真实EXE门禁，新增operations检查与installer/runtime/6skill/Python pin绑定，不另建第二套启动器。真实平台业务仍未执行，不以夹具声称已发送/已改订单/已上架。
+
+最终源码集中回归：node --test --test-concurrency=2 tests/*.test.mjs desktop/tests/*.test.cjs，1329/1329 PASS/0skip/exit0（FULL_FINAL.log）。原五份上游Python全SHA逐份相等；主线二次fresh仍eb6d488，无其他功能夹带。原生最终17checks（市场6/commerce5/operations6）PASS。
+
