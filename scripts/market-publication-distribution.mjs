@@ -1,5 +1,12 @@
 import fs from 'node:fs';import path from 'node:path';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';import {execFileSync} from 'node:child_process';
 const sha=file=>createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+// Packaged fixtures retain the shipped model identities while replacing every provider URL with loopback.
+export function assertOperationsFixtureTraffic({wires,models,emittedTools,network}){
+ assert(wires.length>0&&wires.every(w=>models.has(w.model)),'OPERATIONS_NON_FIXTURE_MODEL');
+ assert(!emittedTools.some(n=>['naumi_browser','naumi_dingtalk'].includes(n)),'OPERATIONS_EXTERNAL_TOOL');
+ assert.equal(network.filter(x=>x.method==='POST').length,2,'OPERATIONS_UNEXPECTED_WRITE');
+ return true;
+}
 export function assertMarketPublicationRelease(output,manifest){
  if(!manifest.marketPublication)return;
  const result=JSON.parse(fs.readFileSync(path.join(output,'market-publication/RESULT.json')));
