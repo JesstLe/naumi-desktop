@@ -51,3 +51,9 @@ test('packaged failure fixture targets actual conversation before native notices
  const {recoveryFixture}=await import('../scripts/model-recovery-distribution.mjs'),v=payload(),fixture=recoveryFixture(v,v,[]),messages=[{role:'user',content:'MODEL_RECOVERY_FAILURE_503_FIXTURE'},{role:'user',content:'native runtime notice'}];
  assert.equal(fixture.response({messages}).status,503);assert.equal(fixture.response({messages:[{role:'system',content:'Create a concise title for an AI coding-assistant session'},...messages]}),null);assert.equal(fixture.response({messages:[{role:'user',content:'normal conversation'}]}),null);
 });
+
+
+test('packaged privacy gate accepts native structured public error envelope, rejects actual raw leakage',async()=>{
+ const {assertPublicModelTerminal}=await import('../scripts/model-recovery-distribution.mjs'),terminal={data:{reason:{kind:'error',error:{message:'友好提示 诊断编号：reference',code:'MODEL_UPSTREAM_UNAVAILABLE',status:502,requestId:'reference'}}}};
+ assertPublicModelTerminal(terminal,'reference');assert.throws(()=>assertPublicModelTerminal({...terminal,data:{reason:{error:{...terminal.data.reason.error,message:'PRIVATE_FAILURE_WIRE reference'}}}},'reference'),/LEAK/);assert.throws(()=>assertPublicModelTerminal({...terminal,data:{reason:{error:{...terminal.data.reason.error,cause:'raw'}}}},'reference'),/FIELDS/);
+});
