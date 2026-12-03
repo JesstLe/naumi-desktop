@@ -29,3 +29,16 @@
 集中回归后正常合 main/push；仅从固定 main 唯一构建0.4.25，通过旧EXE升级与错误分层门禁、包内敏感文件扫描，发布并验证公开全量下载及旧24默认feed下载ready；不安装/重启用户原客户端，不改47/NAS/旧sidecar。上游拥塞/限流属于实际外部状态，客户端分类与迁移修复不代表供应商已无故障。迭代计数：1个完整模型恢复切片，文档不另计。
 
 集中验证补充：FULL_FINAL.log 全仓1356/1356 PASS（以实际结束回执为准），slice/native见对应日志。代码审查另覆盖在 finish chunk 后结束消费仍记完成、dispatch持久化失败禁止网络，以及进程重开后 UNKNOWN 保持；原失败日志全部保留。当前尚未构建发布。
+
+## 真实包与发布收尾
+- 运行源码：main `fb312137850946b4700c90e771bf64d71170d7cf`；构建后仅验证脚本/测试修正整合至 `21c161a1b9b8b7125c21bf8b00d173c2d36c09cc`，后者三条路径逐项差异核验，不重建或更改已固定运行包。
+- 构建生成46270个运行文件；安装器530101025B，SHA256 `faa5938c6c699e11e4af2364fb88ea8037e8ac9f08f89d0c2595c44315c32bad`。签名证书本机未配置，使用原标准构建链，不宣称代码签名。
+- 首次标准构建exit1发生在构建完成后的新门禁，不覆盖原BUILD_EXIT。实际发现并修复三项验证器问题：native notice追加后不能只看最后user定位故障；原生结构化error外壳不等于上游原JSON泄露；renderer出现不能代替主进程backend就绪。各原失败回执及未公开包SHA保留。
+- `PACKAGED_R4.log` 完整实际EXE门禁PASS：四配置×十二场景、94次loopback推理、0真实供应商调用；三个真实旧24同home暖缓存/linked升级均将退役Session迁Fable，原header逐字节保持，有效Astra不随默认改变，四类失败均在真实turn/end中带诊断编号并关联本地trace，绝不重试。
+- `OTHER_PACKAGE_GATES.log` PASS：浏览器13（含agent3）/官方扩展API51、市场6、commerce5、operations6。包中无代理模块、无后台模型管理请求；14目录/13image+1text。
+- 实际账号隔离副本启动client/service25、设置页14模型均configured；不使用原用户profile，0paid。`ACTUAL_0425_PUBLIC.json`。
+- `PACKAGE_SECRET_SCAN.json` 46346文件PASS：真实模型凭据仅在预期bundled资源中，Git/日志/其他运行文件无意外副本；不宣称包不带Key。稳定目录 `D:/NaumiReleases/0.4.25` 全inventory读回及所有发布guard PASS，错误恢复proof损坏负例确实阻断publish。
+- 集中全仓新增17测试后的`FULL_SERIALIZED.log` 1359/1359 PASS。此前与真实EXE并发时旧hotfix测试真实触发HOTFIX_CLOSE_NAUMI_FIRST而非预期坏文件错误，保留FULL_RELEASE的1358/1359失败，不改既有保护门禁，待自身EXE测试结束串行重跑全通过。模型专项最终55/55 PASS；最终副本回滚19路径/原hash恢复、38/38原测试PASS；修改包保持。
+- 2026-12-03T01:58:38Z 正式发布 https://github.com/JesstLe/naumi-desktop/releases/tag/v0.4.25 ，tag精确运行源码fb31213；匿名完整GET bytes/SHA256/SHA512与feed/说明逐字节一致，PUBLIC_DOWNLOAD PASS。真实旧0.4.24默认feed已检测并完整下载0.4.25，SHA512校验后ready；ACTUAL_PREVIOUS_UPDATER PASS，未发起install/重启原程序。
+- 无47/NAS/sidecar/中央配置写，不回放客户原失败/UNKNOWN，不把供应商过载/限流声称为客户端已消除。
+
