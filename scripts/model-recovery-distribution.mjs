@@ -55,7 +55,8 @@ export function recoveryFixture(catalog,previousCatalog,seen){
    }
   },
   response(body){
-   const messages=body.messages??body.input??[],latest=[...messages].reverse().find(m=>m.role==='user'),text=JSON.stringify(latest?.content??'');
+   const messages=body.messages??body.input??[],first=messages[0],text=JSON.stringify(messages);
+   if(first?.role==='system'&&String(first.content).startsWith('Create a concise title for an AI coding-assistant session'))return null;
    const status=Number(text.match(/MODEL_RECOVERY_FAILURE_(\d{3})_FIXTURE/)?.[1]);
    if(![503,502,429,401].includes(status))return null;
    return{status,body:{error:{code:status===503?'model_not_found':status===429?'rate_limit':'upstream_error',message:'PRIVATE_FAILURE_WIRE fixture-embedded-only request id: 20261203101010native'+status},retry_after:60,ray_id:'abcdef1234'}};
