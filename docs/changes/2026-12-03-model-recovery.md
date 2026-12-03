@@ -41,4 +41,3 @@
 - 集中全仓新增17测试后的`FULL_SERIALIZED.log` 1359/1359 PASS。此前与真实EXE并发时旧hotfix测试真实触发HOTFIX_CLOSE_NAUMI_FIRST而非预期坏文件错误，保留FULL_RELEASE的1358/1359失败，不改既有保护门禁，待自身EXE测试结束串行重跑全通过。模型专项最终55/55 PASS；最终副本回滚19路径/原hash恢复、38/38原测试PASS；修改包保持。
 - 2026-12-03T01:58:38Z 正式发布 https://github.com/JesstLe/naumi-desktop/releases/tag/v0.4.25 ，tag精确运行源码fb31213；匿名完整GET bytes/SHA256/SHA512与feed/说明逐字节一致，PUBLIC_DOWNLOAD PASS。真实旧0.4.24默认feed已检测并完整下载0.4.25，SHA512校验后ready；ACTUAL_PREVIOUS_UPDATER PASS，未发起install/重启原程序。
 - 无47/NAS/sidecar/中央配置写，不回放客户原失败/UNKNOWN，不把供应商过载/限流声称为客户端已消除。
-
