@@ -45,3 +45,9 @@ test('a consumer ending on native successful finish is completed, not cancelled;
  assert.equal(c.trace.list()[0].status,'COMPLETED');let dispatched=false;const write=c.trace.write.bind(c.trace);c.trace.write=r=>{if(r.phase==='DISPATCH_STARTED')throw Error('DISK_FULL');return write(r);};
  await assert.rejects(async()=>{for await(const x of c.trace.observe(options,async function*(){c.trace.dispatch(options);dispatched=true;yield{type:'finish',reason:{kind:'stop'}};})){}},/尚未发送/);assert.equal(dispatched,false);assert.equal(c.trace.list()[1].status,'NOT_SENT');
 });
+
+
+test('packaged failure fixture targets actual conversation before native notices and excludes title helper',async()=>{
+ const {recoveryFixture}=await import('../scripts/model-recovery-distribution.mjs'),v=payload(),fixture=recoveryFixture(v,v,[]),messages=[{role:'user',content:'MODEL_RECOVERY_FAILURE_503_FIXTURE'},{role:'user',content:'native runtime notice'}];
+ assert.equal(fixture.response({messages}).status,503);assert.equal(fixture.response({messages:[{role:'system',content:'Create a concise title for an AI coding-assistant session'},...messages]}),null);assert.equal(fixture.response({messages:[{role:'user',content:'normal conversation'}]}),null);
+});
