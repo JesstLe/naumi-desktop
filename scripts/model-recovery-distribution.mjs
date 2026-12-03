@@ -12,6 +12,12 @@ export function persistedSession(home,id){
  if(relative.endsWith('.zstd')){let offset=0;const parts=[];while(offset<b.length){const r=zstdDecompressSync(b.subarray(offset),{info:true});parts.push(r.buffer);offset+=r.engine.bytesWritten;}bytes=Buffer.concat(parts);}
  return bytes.toString().trim().split('\n').map(JSON.parse);
 }
+export function assertPublicModelTerminal(terminal,id){
+ const error=terminal.data.reason?.error;assert(error,'NATIVE_STRUCTURED_ERROR_REQUIRED');
+ assert(Object.keys(error).every(k=>['message','code','status','requestId','providerRetryAfterMs'].includes(k)),'PUBLIC_ERROR_FIELDS');
+ assert.equal(error.requestId,id);assert(error.message.includes(id),'NATIVE_ERROR_REFERENCE_REQUIRED');
+ assert(!/PRIVATE_FAILURE_WIRE|fixture-embedded-only|model_not_found|native502/.test(JSON.stringify(error)),'PUBLIC_ERROR_LEAK');
+}
 export function recoveryFixture(catalog,previousCatalog,seen){
  const retired=catalog.recovery?.retired?.[0],failureSessions=[],proofs=[];let currentCase;
  const fallback=catalog.recovery?.fallback;
@@ -79,7 +85,7 @@ export function recoveryFixture(catalog,previousCatalog,seen){
      assert.equal(row.httpStatus,f.status);assert.equal(row.status,f.status===502?'UNKNOWN':f.status===429?'REJECTED_TEMPORARY':'REJECTED');
      assert.equal(row.upstreamRequestId,'20261203101010native'+f.status);assert(row.turn!==null&&row.turnStartSeq!==null&&row.sessionSeq!==null,'NATIVE_TURN_CORRELATION_REQUIRED');
      const events=persistedSession(home,f.sessionId),terminal=events.findLast(e=>e.type==='turn/end');assert(terminal,'NATIVE_TURN_END_REQUIRED');
-     const visible=JSON.stringify(terminal);assert(visible.includes(row.id),'NATIVE_ERROR_REFERENCE_REQUIRED');assert(!/PRIVATE_FAILURE_WIRE|fixture-embedded-only|model_not_found|native502|\"error\":\{/.test(visible),'PUBLIC_ERROR_LEAK');f.verified=true;
+     assertPublicModelTerminal(terminal,row.id);f.verified=true;
     }
    }finally{db.close();}
   },
