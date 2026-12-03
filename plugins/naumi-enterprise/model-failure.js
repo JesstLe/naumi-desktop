@@ -1,0 +1,19 @@
+import {LlmError} from '@deepseek-ai/dsh-llm';
+const safeId=value=>typeof value==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,159}$/.test(value)?value:null;
+export function classifyModelFailure(error){
+ const chain=[];for(let e=error,n=0;e&&n<6;e=e.cause,n++)chain.push(e);const text=chain.map(e=>String(e.message??'')).join('\n').slice(0,32768),codes=chain.map(e=>e.code??e.failure?.code),status=chain.map(e=>e.status??e.failure?.status).find(Number.isInteger)??(Number(text.match(/(?:^|\s)([45]\d\d)(?=\s|:|\{|$)/)?.[1]??text.match(/"(?:status|error_code)"\s*:\s*"?([45]\d\d)/)?.[1])||undefined);
+ const requestId=safeId(chain.map(e=>e.failure?.requestId??e.requestId).find(Boolean))??safeId(text.match(/request[ _-]?id["']?\s*[:=]\s*["']?(\d{14}[a-zA-Z0-9_-]*)/i)?.[1]),rayId=safeId(text.match(/"ray_id"\s*:\s*"([a-f0-9-]+)"/i)?.[1]);let code,message,outcome;
+ if(codes.includes('ABORTED')||chain.some(e=>e.name==='AbortError'))return{code:'ABORTED',message:'请求已停止。',outcome:'CANCELLED_UNKNOWN',requestId,rayId};
+ if(codes.includes('MODEL_TRACE_UNAVAILABLE')){code='MODEL_TRACE_UNAVAILABLE';message='本地请求记录暂不可用，本次尚未发送。';outcome='NOT_SENT';}
+ else if(/model_not_found|no available channel/i.test(text)){code='MODEL_CHANNEL_UNAVAILABLE';message='当前模型暂无可用渠道，请在当前会话选择可用模型后重试。';outcome='REJECTED';}
+ else if(status===429||codes.some(c=>['RATE_LIMIT','RATE_LIMITED','QUOTA_EXCEEDED'].includes(c))){code='MODEL_RATE_LIMITED';message='当前模型暂时繁忙或触发限流，请按上游提示稍后重试。';outcome='REJECTED_TEMPORARY';}
+ else if(status===401||status===403||codes.some(c=>['AUTH','AUTHENTICATION_FAILED','UNAUTHORIZED','FORBIDDEN','INVALID_CREDENTIAL'].includes(c))){code='MODEL_AUTH_FAILED';message='当前连接凭据或模型访问权限异常，请检查授权。';outcome='REJECTED';}
+ else if(status>=500||/origin_bad_gateway|overload/i.test(text)||codes.includes('SERVER')){code='MODEL_UPSTREAM_UNAVAILABLE';message='模型上游服务暂时不可用'+(status?'（'+status+'）':'')+'，本次结果尚未确认，请先查看任务记录再决定重试。';outcome='UNKNOWN';}
+ else if(codes.includes('CONTEXT_WINDOW_EXCEEDED')){code='CONTEXT_WINDOW_EXCEEDED';message='历史内容超过当前模型的上下文容量，原会话已保留。';outcome='REJECTED';}
+ else if(codes.includes('MAX_TOKENS')){code='MAX_TOKENS';message='上游输出被截断，原会话已保留。';outcome='COMPLETED_PARTIAL';}
+ else if(codes.some(c=>['TIMEOUT','NETWORK','CONNECTION_ERROR'].includes(c))||chain.some(e=>e.name==='TypeError')){code='MODEL_CONNECTION_UNKNOWN';message='模型连接中断或超时，结果尚未确认，请先查看任务记录再决定重试。';outcome='UNKNOWN';}
+ else{code='MODEL_REQUEST_FAILED';message='模型请求未完成，请查看任务记录。';outcome='UNKNOWN';}
+ const retryMs=chain.map(e=>e.providerRetryAfterMs??e.failure?.providerRetryAfterMs).find(x=>Number.isFinite(x)&&x>0)??(Number(text.match(/"retry_after"\s*:\s*(\d+)/)?.[1])*1000);
+ return{code,message:message+' 本次未自动重发或切换模型。',outcome,status,requestId,rayId,...Number.isFinite(retryMs)&&retryMs>0&&retryMs<=86400000?{retryAfterMs:retryMs}:{}};
+}
+export function publicModelFailure(error,reference){const f=classifyModelFailure(error);return new LlmError(f.message+' 诊断编号：'+reference,f.code,{...f.status?{status:f.status}:{},...f.retryAfterMs?{providerRetryAfterMs:f.retryAfterMs}:{},requestId:reference});}
