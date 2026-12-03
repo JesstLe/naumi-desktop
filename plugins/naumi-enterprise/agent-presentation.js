@@ -14,7 +14,7 @@ export function modelSwitchFailureMessage(error){
 export function displayedModel(ctx,selection,labels=new Map()){
  const managed=(ctx.get?.('naumiBundledModels')??ctx.get?.('naumiAccountModels'));
  const route=managed?.value.routes.find(r=>r.provider===selection?.provider&&r.model.id===selection?.model);
- return route?.model.name??labels.get(key(selection))??'当前所选模型';
+ return route?.model.name??managed?.retired?.find(r=>r.provider===selection?.provider&&r.model===selection?.model)?.name??labels.get(key(selection))??'当前所选模型';
 }
 /** Scope product presentation at native prompt inputs. Never search/replace user
  * text, generated answers, files, model request IDs or durable event history. */

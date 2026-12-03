@@ -33,7 +33,7 @@ export function runtimeInventory(target){
   walk(target);return files;
 }
 export function scanRuntimeInventory(files){
-  const forbidden=/(?:^|\/)(?:\.env(?:\..*)?|\.credentials[^/]*|cookies(?:\.sqlite)?|login data|local state|web data|employee[^/]*\.sqlite(?:-wal|-shm)?|(?:market-publications|operations)\.sqlite(?:-wal|-shm)?|sessions|logs|\.git|\.dsh|browser-profiles|enterprise-workspaces|naumi-desktop-bridge\.json|backend-link\.json|naumi-identity\.json|identity-owner\.json|identity-profiles|desktop-(?:instance|profile|profile-journal|backend|enterprise|workspaces|maintenance)\.json|account-models-(?:managed|catalog|runtime\.patch)\.json|creation-private|business-private|[^/]*\.vault|runtime-[^/]*\.token|device-private-key[^/]*|.*\.(?:pem|pfx|key))$/i;
+  const forbidden=/(?:^|\/)(?:\.env(?:\..*)?|\.credentials[^/]*|cookies(?:\.sqlite)?|login data|local state|web data|employee[^/]*\.sqlite(?:-wal|-shm)?|(?:market-publications|operations|model-requests)\.sqlite(?:-wal|-shm)?|sessions|logs|\.git|\.dsh|browser-profiles|enterprise-workspaces|naumi-desktop-bridge\.json|backend-link\.json|naumi-identity\.json|identity-owner\.json|identity-profiles|desktop-(?:instance|profile|profile-journal|backend|enterprise|workspaces|maintenance)\.json|account-models-(?:managed|catalog|runtime\.patch)\.json|creation-private|business-private|[^/]*\.vault|runtime-[^/]*\.token|device-private-key[^/]*|.*\.(?:pem|pfx|key))$/i;
   // SDK source directories named sessions are code, not a copied employee session store.
   for(const file of files)if(/(?:^|\/)naumi\/commerce\//i.test(file.path)||forbidden.test(file.path)||/^(?:sessions|logs|browser-profiles)\//i.test(file.path)||/(?:^|\/)(?:\.git|\.dsh|browser-profiles|identity-profiles|business-private|creation-private)\//i.test(file.path))throw Error('RUNTIME_PRIVATE_FILE '+file.path);
   return {files:files.length,forbiddenPaths:0};
@@ -88,7 +88,7 @@ export async function prepareRuntime({root=project,target=path.join(root,'runtim
     manifest.marketPublication={protocolVersion:1,accountBound:true,mode:'conversation-native-tools'};
     manifest.commerceSkills={protocolVersion:1,provider:'naumi-commerce',names:['naumi-taobao-ask-everyone','naumi-tmall-review-monitor'],browser:'native',storage:'account-local'};
     manifest.operationsSkills={protocolVersion:1,provider:'naumi-operations',names:['naumi-shipping-watch','naumi-keyword-opportunities','naumi-operations-daily','naumi-product-preflight','naumi-support-drafts','naumi-table-files'],storage:'account-local',python:'3.12.9'};
-    if(bundledModels)manifest.modelControl.transport='direct';
+    if(bundledModels){manifest.modelControl.transport='direct';manifest.modelRecovery={version:1,retiredSelection:'explicit-map',failureMessages:'classified',diagnostics:'account-local-no-content'};}
     if(modelPolicy)manifest.modelPolicy=modelPolicy;
     manifest.modelPicker=MODEL_PICKER_POLICY;
     fs.writeFileSync(path.join(staged,'runtime-manifest.json'),JSON.stringify(manifest,null,2)+'\n');

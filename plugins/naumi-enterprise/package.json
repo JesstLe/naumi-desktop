@@ -125,7 +125,9 @@
     "operations-python-pin.json",
     "operations-core",
     "operations-skills",
-    "browser-capabilities.js"
+    "browser-capabilities.js",
+    "model-failure.js",
+    "model-request-trace.js"
   ],
   "dsh": {
     "bundle": {
