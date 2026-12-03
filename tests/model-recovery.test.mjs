@@ -57,3 +57,8 @@ test('packaged privacy gate accepts native structured public error envelope, rej
  const {assertPublicModelTerminal}=await import('../scripts/model-recovery-distribution.mjs'),terminal={data:{reason:{kind:'error',error:{message:'友好提示 诊断编号：reference',code:'MODEL_UPSTREAM_UNAVAILABLE',status:502,requestId:'reference'}}}};
  assertPublicModelTerminal(terminal,'reference');assert.throws(()=>assertPublicModelTerminal({...terminal,data:{reason:{error:{...terminal.data.reason.error,message:'PRIVATE_FAILURE_WIRE reference'}}}},'reference'),/LEAK/);assert.throws(()=>assertPublicModelTerminal({...terminal,data:{reason:{error:{...terminal.data.reason.error,cause:'raw'}}}},'reference'),/FIELDS/);
 });
+
+
+test('real model-picker EXE gate reuses native backend readiness barrier, not renderer arrival alone',()=>{
+ const source=fs.readFileSync('scripts/verify-model-picker-distribution.mjs','utf8');assert(source.includes("import {waitForPackagedBackend} from './market-publication-distribution.mjs'"));assert(source.includes('worker=await waitForPackagedBackend(app);const state='));
+});
