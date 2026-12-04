@@ -1,9 +1,10 @@
 import fs from 'node:fs';
+import {bundledModelCapacity} from './bundled-model-capacity.js';
 import {appendPluginRecord} from '@deepseek-ai/dsh-session';
 import {ModelRequestTrace} from './model-request-trace.js';
 import {installModelClient} from './account-models.js';
 export class BundledModels{
- constructor(value,{home}={}){this.mode='bundled';this.revision=value.revision;this.recovery=value.recovery;this.retired=value.recovery?.retired??[];this.keys=new Map();this.value={revision:1,routes:Object.entries(value.providers).map(([provider,p])=>{this.keys.set(provider,value.refs[p.apiKeyEnv]);return {id:p.models[0].id,provider,group:'Naumi',api:p.api,baseURL:p.baseURL,wireModel:value.wireModels[provider],model:p.models[0]};})};this.trace=new ModelRequestTrace({home,client:this});}
+ constructor(value,{home}={}){value=bundledModelCapacity(value);this.mode='bundled';this.revision=value.revision;this.recovery=value.recovery;this.retired=value.recovery?.retired??[];this.keys=new Map();this.value={revision:1,routes:Object.entries(value.providers).map(([provider,p])=>{this.keys.set(provider,value.refs[p.apiKeyEnv]);return {id:p.models[0].id,provider,group:'Naumi',api:p.api,baseURL:p.baseURL,wireModel:value.wireModels[provider],model:p.models[0]};})};this.trace=new ModelRequestTrace({home,client:this});}
  async refresh(){return this.value;}
  allowed(v){return !!v&&this.value.routes.some(r=>r.provider===v.provider&&r.model.id===v.model);}
  resolveSelection(v){if(this.allowed(v))return v;const retired=this.retired.find(r=>r.provider===v?.provider&&r.model===v?.model),same=this.value.routes.find(r=>r.model.id===v?.model),fallback=this.recovery?.fallback;if(retired)return {...retired.replacement};if(same)return{provider:same.provider,model:same.model.id};if(fallback)return{...fallback};const first=this.value.routes[0];return{provider:first.provider,model:first.model.id};}

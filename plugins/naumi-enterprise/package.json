@@ -13,6 +13,7 @@
   "files": [
     "agent-presentation.js",
     "bundled-models.js",
+    "bundled-model-capacity.js",
     "managed-compaction.js",
     "context-recovery.js",
     "host.js",
