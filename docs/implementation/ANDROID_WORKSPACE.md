@@ -23,7 +23,7 @@
 
 ## 实现与迁移状态
 
-功能实现完成，迭代计数3（组件、运行时/Agent、原生界面）。2026-12-04再次fetch，origin/main仍为`308eb2ff`，未涉及并行主线变更。未发布；原用户profile及47/NAS不变。
+功能实现完成，迭代计数3（组件、运行时/Agent、原生界面）。2026-12-04再次fetch，origin/main仍为`308eb2ff`，未涉及并行主线变更。已于2026-12-04正式发布0.4.26；原用户profile及47/NAS不变。
 
 ### 真实验收修正
 
@@ -42,7 +42,7 @@
 
 ## 未完成与下一步
 
-真实模块已通过12项安卓/8项Harness原生/11项UI；集中专项48/48。全仓最后复验1387/1387通过；main整合和0.4.26正式包/升级/feed验收进行中。
+真实模块已通过12项安卓/8项Harness原生/11项UI；原集中专项48/48，清理边界新增3项后安卓专项29/29，全仓最终1390/1390通过。main整合、最终标准包、GitHub更新源发布及真实旧0.4.25默认feed下载ready均完成。
 
 未验：真实USB手机、无线配对、商业App登录/淘宝/千牛、ARM-only/Play服务App；首版不声称这些业务已兼容。Google大包下载会受用户网络影响，产品保留固定官方域名/TLS/hash与显式断点重试，不硬编码开发机器临时DoH IP。
 
@@ -53,3 +53,14 @@
 修正仅涉及发布验收：标记独立fixture，按其Android home SHA重新核ADB_OWNERS归属，要求实际devices表为空，然后精确指定本fixture端口关闭其ADB server，再等真实EXE及host自然退出。缺marker/错namespace/任何device或offline均拒绝关闭；不操作全局5037或用户设备，不改产品运行时。PASS回执移至完整清理后，且发布guard新增cleanShutdown=true门禁。新增三项边界测试，随后重跑实际包安卓门禁。首包本身和原失败证据保留。
 
 包门禁清理修正结果：29/29安卓边界专项通过；旧首包用修正后的完整安卓门禁真实复验14项并自然exit0，结果包含cleanShutdown=true；0供应商调用。最终将从新固定main重新标准构建，不将这次窄复验当新主线正式发版。
+
+## 0.4.26正式交付（2026-12-04）
+
+- 功能提交61073aa，首main a603922；发布验收窄修cb7b85f普通合main，固定构建源码e4cca08347f2f4019a5c6a058a9484569347d2bb，tag v0.4.26精确指向同SHA。发布后的本节仅文档收口，不重建已发布安装器。
+- 标准命令`npm --prefix desktop run build`最终exit0，46299 runtime文件闭包通过；mandatory previous真实0.4.25、四配置原生会话/模型/历史、浏览器插件、市场/运营Skills及新增安卓实际EXE14项（含cleanShutdown）全部通过，0真实供应商请求。
+- 正式安装器530207238B / SHA256 `143ae82687de7e2e3bf84ef6c5d211dda7f888783b494f5280c4ee6f570c3435`；稳定交付`E:/NaumiReleases/0.4.26`。2026-12-04T09:10:02Z发布非draft/非prerelease，Release/CHANGELOG/latest.yml更新说明一致。
+- 匿名默认TLS完整GET安装器SHA256/SHA512/bytes及latest.yml全字节相等。真实旧0.4.25合法账号隔离副本默认feed发现0.4.26并下载校验ready，未install或重启用户原客户端。真实新EXE客户端/服务0.4.26、14目录项和安卓入口通过。
+- 证据`C:/NaumiDiagnostics/android-workspace-20261204/{BUILD_FINAL.log,PACKAGE_SECRET_SCAN.json,PUBLIC_DOWNLOAD.json,ACTUAL_0426_PUBLIC.json,ACTUAL_PREVIOUS_UPDATER.json}`；最终实际包安卓回执及PNG另保存在稳定目录evidence。
+- 测试副本首次移动触发home绑定拒绝，保留ACTUAL_FINAL/R2失败；仅对独立副本显式重绑两homeHash，UUID/key保持，原源文件SHA不变。额外hidden页面截图超时保留原记录，不冒充新PASS；正式包中文画面截图已真正打开核验。
+- rollback在另一隔离副本执行，41条CAS恢复到308eb2f基线后43/43通过，原modified源文件与制品保留；这是开发副本回滚证明，不是回滚用户数据或撤回正式版本。
+- 普通登录/会话/模型直连/浏览器保留；没有47/NAS、真实付费调用、原profile、原程序安装/重启操作。首次许可、16GiB空间及WHPX/硬件虚拟化门禁保留。
