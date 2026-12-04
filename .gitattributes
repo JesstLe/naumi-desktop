@@ -460,3 +460,6 @@ plugins/naumi-enterprise/third-party/ds-bot-im/** -text
 # Real supplier evidence is exact; rollback is isolated-copy only.
 /evidence/account-models-real/** -text whitespace=-blank-at-eol,-blank-at-eof,-space-before-tab,cr-at-eol
 /evidence/account-models-real/ROLLBACK.sh text eol=lf
+
+# Preserve the official SDK license bytes bound by android-runtime-pin.json.
+plugins/naumi-enterprise/assets/android-sdk-license.txt -text whitespace=cr-at-eol

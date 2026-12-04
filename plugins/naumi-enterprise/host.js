@@ -4,6 +4,7 @@ import {installAgentPresentation} from './agent-presentation.js';
 import {installCreation} from './creation.js';
 import {installBusiness} from './business.js';
 import {installBlender} from './blender.js';
+import {installAndroid} from './android.js';
 import {installPluginMarket} from './plugin-market.js';
 import {PRODUCT_VERSION} from './product-version.js';
 import {installModelConnections} from './model-connections.js';
@@ -37,6 +38,7 @@ export function apply(ctx,config) {
   installPluginMarket(ctx);
   installCua(ctx);
   installBlender(ctx);
+  installAndroid(ctx);
   let creation;
   installCreation(ctx,{onReady:manager=>{creation=manager;}});
   installEgoBrowser(ctx);
@@ -63,6 +65,9 @@ export function apply(ctx,config) {
   assets.set('desktop-updates.css','text/css; charset=utf-8');
   assets.set('product-identity.css','text/css; charset=utf-8');
   assets.set('creation-settings.js','text/javascript; charset=utf-8');
+  assets.set('android-workspace.js','text/javascript; charset=utf-8');
+  assets.set('android-workspace.css','text/css; charset=utf-8');
+  assets.set('android-sdk-license.txt','text/plain; charset=utf-8');
   assets.set('blender-settings.js','text/javascript; charset=utf-8');
   assets.set('blender-settings.css','text/css; charset=utf-8');
   assets.set('model-settings-view.js','text/javascript; charset=utf-8');
@@ -118,7 +123,7 @@ export function apply(ctx,config) {
   ctx.on('webserver/index-inject',table=>{
     table.push({kind:'global',name:'__NAUMI__',value:{collaborationOrigin,designOrigin,version:'0.3.0',product:'Naumi',productVersion:PRODUCT_VERSION}});
     table.push({kind:'html',placement:'head',html:'<link rel="stylesheet" href="/naumi/assets/bot-groups.css"><link rel="stylesheet" href="/naumi/assets/primary-bot.css"><link rel="stylesheet" href="/naumi/assets/bot-overview.css"><link rel="stylesheet" href="/naumi/assets/session-import.css"><link rel="stylesheet" href="/naumi/assets/plugin-market.css"><link rel="stylesheet" href="/naumi/assets/desktop-updates.css"><link rel="stylesheet" href="/naumi/assets/delivery-center.css">'});
-    table.push({kind:'html',placement:'head',html:'<link rel="stylesheet" href="/naumi/assets/style.css"><link rel="stylesheet" href="/naumi/assets/weixin.css"><link rel="stylesheet" href="/naumi/assets/product-identity.css"><link rel="stylesheet" href="/naumi/assets/model-connections.css"><link rel="stylesheet" href="/naumi/assets/im-settings.css"><link rel="stylesheet" href="/naumi/assets/blender-settings.css"><link rel="stylesheet" href="/naumi/assets/employee-center.css"><link rel="stylesheet" href="/naumi/assets/employee-experience.css"><link rel="stylesheet" href="/naumi/assets/browser.css"><link rel="stylesheet" href="/naumi/assets/browser-native.css"><link rel="stylesheet" href="/naumi/assets/team-panel.css"><link rel="stylesheet" href="/naumi/assets/bot-sidebar.css"><link rel="stylesheet" href="/naumi/assets/bot-task.css"><link rel="stylesheet" href="/naumi/assets/bot-avatar.css"><link rel="icon" type="image/svg+xml" href="/naumi/assets/symbol.svg">'});
+    table.push({kind:'html',placement:'head',html:'<link rel="stylesheet" href="/naumi/assets/style.css"><link rel="stylesheet" href="/naumi/assets/weixin.css"><link rel="stylesheet" href="/naumi/assets/product-identity.css"><link rel="stylesheet" href="/naumi/assets/model-connections.css"><link rel="stylesheet" href="/naumi/assets/im-settings.css"><link rel="stylesheet" href="/naumi/assets/blender-settings.css"><link rel="stylesheet" href="/naumi/assets/android-workspace.css"><link rel="stylesheet" href="/naumi/assets/employee-center.css"><link rel="stylesheet" href="/naumi/assets/employee-experience.css"><link rel="stylesheet" href="/naumi/assets/browser.css"><link rel="stylesheet" href="/naumi/assets/browser-native.css"><link rel="stylesheet" href="/naumi/assets/team-panel.css"><link rel="stylesheet" href="/naumi/assets/bot-sidebar.css"><link rel="stylesheet" href="/naumi/assets/bot-task.css"><link rel="stylesheet" href="/naumi/assets/bot-avatar.css"><link rel="icon" type="image/svg+xml" href="/naumi/assets/symbol.svg">'});
   });
   ctx.effect(()=>ctx.webServer.tapIndex(html=>html.replace(/<title>[^<]*<\/title>/i,'<title>Naumi</title>').replace(/<link[^>]+rel="(?:shortcut )?icon"[^>]*href="(?!\/naumi\/)[^"]*"[^>]*>/g,'')));
 }

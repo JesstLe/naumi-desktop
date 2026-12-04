@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "platform": "win32-x64",
+  "androidApi": 35,
+  "androidVersion": 15,
+  "emulatorVersion": "37.3.10",
+  "platformToolsVersion": "37.0.3",
+  "licenseSHA256": "00eceefbf21af958ba76722fdf3330143d7176e4626f341c3d8925a6e40726ea",
+  "minimumFreeBytes": 17179869184,
+  "archives": [
+    {
+      "id": "platform-tools",
+      "url": "https://dl.google.com/android/repository/platform-tools_r37.0.3-win.zip",
+      "name": "platform-tools_r37.0.3-win.zip",
+      "bytes": 8188601,
+      "sha1": "7fea85bc18d0480bc81d3603952d666f49496e5a",
+      "destination": "platform-tools",
+      "prefix": "platform-tools",
+      "sha256": "89d108360a3bf2924d3bea837239edaccc22fd6ff5befd3787c4348a9fe4f09d",
+      "maxExtractedBytes": 83886080
+    },
+    {
+      "id": "emulator",
+      "url": "https://dl.google.com/android/repository/emulator-windows_x64-16970787.zip",
+      "name": "emulator-windows_x64-16970787.zip",
+      "bytes": 456613348,
+      "sha1": "7599293267e61ce67423f87848ff8219da09258b",
+      "destination": "emulator",
+      "prefix": "emulator",
+      "sha256": "d069eab462ea1da4a18e21b0887c4f95ea240ffba26a1760db056a6f1b0c0338",
+      "maxExtractedBytes": 2147483648
+    },
+    {
+      "id": "system-images",
+      "url": "https://dl.google.com/android/repository/sys-img/android/x86_64-35_r02.zip",
+      "name": "x86_64-35_r02.zip",
+      "bytes": 782404023,
+      "sha1": "2d857d170c0d1b827149565da34b3383e5306f7f",
+      "destination": "system-images/android-35/default/x86_64",
+      "prefix": "x86_64",
+      "sha256": "6dd7de33e63ef105cf2fabea6badda1dbe7665c96d8908e5f6e1407e63ff4556",
+      "maxExtractedBytes": 4294967296
+    }
+  ],
+  "inventorySHA256": "3427ddc8cd4e6548b3da194911b971c8a7c8f6a4a4897229794ac0c72ecf2d28"
+}

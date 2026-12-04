@@ -62,3 +62,6 @@ test('packaged privacy gate accepts native structured public error envelope, rej
 test('real model-picker EXE gate reuses native backend readiness barrier, not renderer arrival alone',()=>{
  const source=fs.readFileSync('scripts/verify-model-picker-distribution.mjs','utf8');assert(source.includes("import {waitForPackagedBackend} from './market-publication-distribution.mjs'"));assert(source.includes('worker=await waitForPackagedBackend(app);const state='));
 });
+
+
+test('mandatory previous EXE fixture recognizes an already-recovered catalog without inventing a second migration',async()=>{const {recoveryFixture}=await import('../scripts/model-recovery-distribution.mjs'),v=payload(),calls=[];let n=0;const fixture=recoveryFixture(v,v,[]),rpc=async(_p,method,args)=>{calls.push({method,args});return{sessionId:'s'+(++n)};};await fixture.warm(null,rpc,'work',async()=>{});const selections=calls.filter(c=>c.method==='session/selectModel').map(c=>c.args.request);assert(selections.some(s=>s.provider===v.recovery.fallback.provider));assert(!selections.some(s=>s.provider===v.recovery.retired[0].provider));const invalid=structuredClone(v);delete invalid.recovery;await assert.rejects(recoveryFixture(v,invalid,[]).warm(null,rpc,'work',async()=>{}),/PREVIOUS_RETIREMENT_POLICY_REQUIRED/);});

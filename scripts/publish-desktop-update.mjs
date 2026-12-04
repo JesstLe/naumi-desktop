@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {assertAndroidRelease} from './android-distribution.mjs';
 import {assertMarketPublicationRelease} from './market-publication-distribution.mjs';
 import {assertBrowserExtensionRelease} from './browser-extension-distribution.mjs';
 import {assertModelPickerRelease} from './native-model-picker-extension.mjs';
@@ -96,6 +97,7 @@ function main() {
   assertModelProxyRelease(output,resource);
   assertBrowserExtensionRelease(output,resource);
   assertMarketPublicationRelease(output,resource);
+  assertAndroidRelease(output,resource);
   for (const file of [manifest, installer]) if (!fs.existsSync(file)) throw Error('RELEASE_ARTIFACT_MISSING ' + file);
   if (fs.readFileSync(manifest, 'utf8').includes('Naumi-Test-Setup-')) throw Error('INTERNAL_TRIAL_PUBLICATION_FORBIDDEN');
 

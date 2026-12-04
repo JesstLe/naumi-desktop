@@ -21,14 +21,15 @@ export function assertPublicModelTerminal(terminal,id){
 export function recoveryFixture(catalog,previousCatalog,seen){
  const retired=catalog.recovery?.retired?.[0],failureSessions=[],proofs=[];let currentCase;
  const fallback=catalog.recovery?.fallback;
+ const previousHasRetired=!!previousCatalog.providers[retired?.provider]?.models.some(m=>m.id===retired.model),previousRecovered=!!retired&&!previousHasRetired&&previousCatalog.recovery?.version===1&&previousCatalog.recovery.retired?.some(r=>r.provider===retired.provider&&r.model===retired.model&&r.replacement.provider===fallback.provider&&r.replacement.model===fallback.model);
  const valid=Object.entries(catalog.providers).find(([id])=>catalog.wireModels[id]==='gpt-6.2-astra')??Object.entries(catalog.providers).find(([id])=>id!==fallback?.provider);
  return {
   enabled:!!retired,
   async warm(page,rpc,workspaceId,prompt){
    if(!retired)return null;
-   assert(previousCatalog.providers[retired.provider]?.models.some(m=>m.id===retired.model),'PREVIOUS_RETIRED_ROUTE_REQUIRED');
+   assert(previousHasRetired||previousRecovered,'PREVIOUS_RETIREMENT_POLICY_REQUIRED');
    const id=(await rpc(page,'session/create',{request:{workspaceId}})).sessionId;
-   await rpc(page,'session/selectModel',{request:{sessionId:id,provider:retired.provider,model:retired.model}});
+   await rpc(page,'session/selectModel',{request:{sessionId:id,...(previousHasRetired?{provider:retired.provider,model:retired.model}:fallback)}});
    await prompt(page,rpc,id,'OUTPUT_POLICY_OLD_FIXTURE');
    const validId=(await rpc(page,'session/create',{request:{workspaceId}})).sessionId;
    await rpc(page,'session/selectModel',{request:{sessionId:validId,provider:valid[0],model:valid[1].models[0].id}});
@@ -72,11 +73,11 @@ export function recoveryFixture(catalog,previousCatalog,seen){
    if(currentCase?.home===home){
     const events=persistedSession(home,currentCase.id),headers=events.filter(e=>e.type==='request/header');
     assert.deepEqual(headers.slice(0,currentCase.original.length),currentCase.original,'ORIGINAL_HEADERS_CHANGED');
-    assert.equal(events.filter(e=>e.type==='plugin:naumi/model-retirement').length,1,'ONE_NATIVE_RETIREMENT_RECORD_REQUIRED');
+    assert.equal(events.filter(e=>e.type==='plugin:naumi/model-retirement').length,previousHasRetired?1:0,'EXACT_NATIVE_RETIREMENT_RECORD_REQUIRED');
     assert.equal(headers.at(-1).data.header.config.model,fallback.model);
     const validEvents=persistedSession(home,currentCase.validId);assert.deepEqual(validEvents.filter(e=>e.type==='request/header').slice(0,currentCase.validOriginal.length),currentCase.validOriginal);
     assert(!validEvents.some(e=>e.type==='plugin:naumi/model-retirement'),'VALID_SELECTION_MUST_NOT_MIGRATE');
-    proofs.push({retiredMigrated:true,originalHeadersSHA256:sha(JSON.stringify(currentCase.original)),originalHeadersPreserved:true,validModelPreserved:true,historyPreserved:true});
+    proofs.push({retiredMigrated:previousHasRetired,previousRecoveredSelectionRetained:previousRecovered,originalHeadersSHA256:sha(JSON.stringify(currentCase.original)),originalHeadersPreserved:true,validModelPreserved:true,historyPreserved:true});
    }
    const file=path.join(home,'naumi/model-requests.sqlite'),db=new DatabaseSync(file,{readOnly:true});
    try{const rows=db.prepare('SELECT metadata FROM requests').all().map(r=>JSON.parse(r.metadata));
@@ -91,14 +92,14 @@ export function recoveryFixture(catalog,previousCatalog,seen){
   },
   result(){
    if(!retired)return undefined;assert.equal(proofs.length,3,'THREE_ACTUAL_PREVIOUS_EXE_UPGRADES_REQUIRED');assert.equal(failureSessions.length,4);assert(failureSessions.every(f=>f.verified));
-   return{retiredSessionUpgrades:proofs.length,originalHeadersPreserved:true,validSelectionsPreserved:true,classifiedNativeFailures:4,traceCorrelated:true,automaticRetries:0,realSupplierInference:0,proofs};
+   return{retiredSessionUpgrades:previousHasRetired?proofs.length:0,previousRecoveredSessionUpgrades:previousRecovered?proofs.length:0,originalHeadersPreserved:true,validSelectionsPreserved:true,classifiedNativeFailures:4,traceCorrelated:true,automaticRetries:0,realSupplierInference:0,proofs};
   }
  };
 }
 export function assertModelRecoveryRelease(release,resource){
  if(!resource.modelRecovery)return;
  const backend=path.join(release,'win-unpacked/resources/backend'),receipt=JSON.parse(fs.readFileSync(path.join(release,'MODEL_PICKER_GATE.json'))),proof=receipt.modelTransportVerified?.modelRecovery;
- assert(resource.modelRecovery.version===1&&proof?.retiredSessionUpgrades===3&&proof.originalHeadersPreserved&&proof.validSelectionsPreserved&&proof.classifiedNativeFailures===4&&proof.traceCorrelated&&proof.automaticRetries===0&&proof.realSupplierInference===0,'MODEL_RECOVERY_GATE_REQUIRED');
+ assert(resource.modelRecovery.version===1&&(proof?.retiredSessionUpgrades===3||proof?.previousRecoveredSessionUpgrades===3&&proof.proofs?.length===3&&proof.proofs.every(p=>p.previousRecoveredSelectionRetained&&p.retiredMigrated===false))&&proof.originalHeadersPreserved&&proof.validSelectionsPreserved&&proof.classifiedNativeFailures===4&&proof.traceCorrelated&&proof.automaticRetries===0&&proof.realSupplierInference===0,'MODEL_RECOVERY_GATE_REQUIRED');
  const hashes=Object.fromEntries(['bundled-models.js','model-failure.js','model-request-trace.js','account-models.js'].map(n=>[n,sha(fs.readFileSync(path.join(backend,'plugins/naumi-enterprise',n)))]));
  assert.deepEqual(receipt.modelRecoverySHA256,hashes,'MODEL_RECOVERY_SOURCE_PIN_REQUIRED');assert.equal(receipt.installerSHA256,sha(fs.readFileSync(path.join(release,'Naumi-Setup-'+resource.version+'-x64.exe'))));
 }

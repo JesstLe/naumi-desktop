@@ -127,7 +127,14 @@
     "operations-skills",
     "browser-capabilities.js",
     "model-failure.js",
-    "model-request-trace.js"
+    "model-request-trace.js",
+    "android.js",
+    "android-runtime.js",
+    "android-components.js",
+    "android-runtime-pin.json",
+    "android-archive.py",
+    "android-input",
+    "android-skills"
   ],
   "dsh": {
     "bundle": {

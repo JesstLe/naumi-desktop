@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "bytes": 12755,
+  "sha256": "af7f45eb1d7df1c71fb1193b2425c5bad49a806c047e9fc6d07b430c2bbcddb9",
+  "sourceFiles": {
+    "src/com/naumi/android/input/NaumiIME.java": "16fa3e0eae0972586864e5c957abee06b4b23bdba316c6a0ee742486d85764b1",
+    "AndroidManifest.xml": "8c4bdb639c5ae75696b065a0e8e9d13fee334711278dcdffb5e37f850acce578",
+    "res/xml/method.xml": "1ae38540cbc10c275a5e6087460731cdd9ac79a9164aa960a8f5d2728dd08c10"
+  },
+  "networkPermission": false,
+  "minimumApi": 33
+}
