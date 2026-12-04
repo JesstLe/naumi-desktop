@@ -1,11 +1,12 @@
 // Real shipped EXE + official emulator. Only local synthetic identity/model fixtures.
 import fs from 'node:fs';import path from 'node:path';import http from 'node:http';import assert from 'node:assert/strict';import {randomUUID} from 'node:crypto';import {createRequire} from 'node:module';
-import {androidFiles,hashFile} from './android-distribution.mjs';
+import {androidFiles,hashFile,closeIsolatedAndroidAdb} from './android-distribution.mjs';
 import {waitForPackagedBackend} from './market-publication-distribution.mjs';
 const root=process.cwd(),release=process.env.NAUMI_ANDROID_RELEASE,components=process.env.NAUMI_ANDROID_COMPONENTS,fixtureAPK=process.env.NAUMI_ANDROID_FIXTURE_APK;
 assert(release&&components&&fixtureAPK,'ANDROID_REAL_GATE_INPUTS_REQUIRED');
 const inputs=path.join(release,'win-unpacked/resources/backend'),manifest=JSON.parse(fs.readFileSync(path.join(inputs,'runtime-manifest.json'))),out=path.join(release,'android');fs.mkdirSync(out,{recursive:true});
-const temp=fs.mkdtempSync(path.join(out,'isolated-')),home=path.join(temp,'home'),runtime=path.join(temp,'runtime'),profile=path.join(home,'profiles/web'),links=[],checks=[],calls=[];let app,worker,device,phase=0;
+const temp=fs.mkdtempSync(path.join(out,'isolated-')),home=path.join(temp,'home'),runtime=path.join(temp,'runtime'),profile=path.join(home,'profiles/web'),links=[],checks=[],calls=[];let app,worker,device,adbPort,result,phase=0;
+fs.writeFileSync(path.join(temp,'.naumi-android-package-gate'),'isolated-android-package-v1');
 const check=(name,value)=>{assert(value,name);checks.push(name);console.log('ANDROID_PACKAGE_PASS '+name);};
 const identity='android-package@example.test';
 const fixture=http.createServer(async(q,r)=>{
@@ -33,7 +34,7 @@ try{
  const rpc=(method,args)=>page.evaluate(async({method,args})=>{const r=await fetch('/api/'+method,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({type:'client-request',rpcId:crypto.randomUUID(),method,payload:{args}})});const v=(await r.json()).result;if(!v?.ok)throw Error(JSON.stringify(v));return v.value;},{method,args});
  const api=async body=>page.evaluate(async body=>{const r=await fetch('/naumi/android',{...body?{method:'POST',headers:{'content-type':'application/json','x-naumi-android':'1'},body:JSON.stringify(body)}:{}});const v=await r.json();if(!r.ok)throw Error(JSON.stringify(v));return v;},body);
  const state=await app.evaluate(({app})=>({packaged:app.isPackaged,version:app.getVersion()}));check('actual_shipped_executable',state.packaged&&state.version===manifest.version);
- check('official_components_ready_no_download',(await api()).components.installed);
+ const initial=await api();adbPort=initial.adbServerPort;check('official_components_ready_no_download',initial.components.installed);
  check('anonymous_denied',(await fetch('http://127.0.0.1:'+port+'/naumi/android')).status===401);
  await page.keyboard.press('Control+Alt+,');await page.getByRole('button',{name:'安卓',exact:true}).click();await page.getByRole('button',{name:'启动模拟器',exact:true}).click();await page.getByAltText('安卓设备实时画面').waitFor({timeout:180000});check('native_settings_start_and_real_screen',true);
  device=(await api()).managed.serial;
@@ -47,6 +48,8 @@ try{
  await rpc('session/selectModel',{request:{sessionId:sid,provider:picked[0],model:picked[1].models[0].id}});await rpc('session/prompt',{request:{sessionId:sid,requestId:randomUUID(),mode:'queue',content:[{type:'text',text:'Use the Android workspace tool to inspect the synthetic device, press home, then release. No other tools.'}]}});const end=await rpc('session/wait',{request:{sessionId:sid,timeoutMs:60000,maxMessages:1}});check('native_agent_loop_finishes',JSON.stringify(end).includes('ANDROID_LOCAL_DONE'));
  const events=await rpc('session/events',{request:{address:{kind:'session',sessionId:sid},maxMessages:200}}),toolCalls=events.records.filter(r=>r.event?.type==='tool/call'&&r.event.data.name==='naumi_android'),ids=new Set(toolCalls.map(r=>r.event.data.callId)),results=events.records.filter(r=>r.event?.type==='tool/result'&&ids.has(r.event.data.message?.toolCallId)).map(r=>r.event.data.message);check('five_real_native_android_tool_receipts',toolCalls.length===5&&results.length===5&&results.every(r=>r.isError===false));check('native_image_attachment',results.some(r=>r.content.some(c=>c.type==='image')));
  await api({action:'acquire',sessionId:'@android-settings',device});await command({action:'stop'});await api({action:'release',sessionId:'@android-settings'});check('final_device_stopped',(await api()).managed.state==='stopped');check('local_fixture_only_no_supplier',calls.length>=6);
- fs.writeFileSync(path.join(out,'RESULT.json'),JSON.stringify({status:'PASS',packaged:true,version:manifest.version,realOfficialEmulator:true,coldRestartDataPreserved:true,nativeToolImage:true,permissionRejected:true,realSupplierRequests:0,localFixtureRequests:calls.length,originalProfilesModified:0,checks,installerSHA256:hashFile(path.join(release,`Naumi-Setup-${manifest.version}-x64.exe`)),appSHA256:hashFile(path.join(release,'win-unpacked/resources/app.asar')),files:Object.fromEntries(androidFiles.map(f=>[f,hashFile(path.join(inputs,'plugins/naumi-enterprise',f))]))},null,2)+'\n');
+ result={status:'PASS',packaged:true,version:manifest.version,realOfficialEmulator:true,coldRestartDataPreserved:true,nativeToolImage:true,permissionRejected:true,realSupplierRequests:0,localFixtureRequests:calls.length,originalProfilesModified:0,checks,installerSHA256:hashFile(path.join(release,`Naumi-Setup-${manifest.version}-x64.exe`)),appSHA256:hashFile(path.join(release,'win-unpacked/resources/app.asar')),files:Object.fromEntries(androidFiles.map(f=>[f,hashFile(path.join(inputs,'plugins/naumi-enterprise',f))]))};
 }catch(e){fs.writeFileSync(path.join(out,'FAILED.json'),JSON.stringify({error:e.stack,checks},null,2));throw e;}
-finally{await app?.close();if(worker)for(let i=0;i<100;i++){try{process.kill(worker,0);}catch{worker=null;break;}await new Promise(r=>setTimeout(r,100));}assert(!worker,'ANDROID_PACKAGE_HOST_REMAINS');fixture.closeAllConnections();await new Promise(r=>fixture.close(r));for(const l of links)if(fs.existsSync(l))fs.unlinkSync(l);}
+finally{if(adbPort)closeIsolatedAndroidAdb({fixtureRoot:temp,components,port:adbPort});await app?.close();if(worker)for(let i=0;i<100;i++){try{process.kill(worker,0);}catch{worker=null;break;}await new Promise(r=>setTimeout(r,100));}assert(!worker,'ANDROID_PACKAGE_HOST_REMAINS');fixture.closeAllConnections();await new Promise(r=>fixture.close(r));for(const l of links)if(fs.existsSync(l))fs.unlinkSync(l);}
+
+check('isolated_adb_and_host_closed_without_force',true);result.cleanShutdown=true;fs.writeFileSync(path.join(out,'RESULT.json'),JSON.stringify(result,null,2)+'\n');

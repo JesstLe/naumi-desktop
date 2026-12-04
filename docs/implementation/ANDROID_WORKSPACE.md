@@ -45,3 +45,11 @@
 真实模块已通过12项安卓/8项Harness原生/11项UI；集中专项48/48。全仓最后复验1387/1387通过；main整合和0.4.26正式包/升级/feed验收进行中。
 
 未验：真实USB手机、无线配对、商业App登录/淘宝/千牛、ARM-only/Play服务App；首版不声称这些业务已兼容。Google大包下载会受用户网络影响，产品保留固定官方域名/TLS/hash与显式断点重试，不硬编码开发机器临时DoH IP。
+
+### 正式包门禁退出修正（2026-12-04）
+
+首包13项安卓功能均通过，但整次标准构建因验收清理ETIMEDOUT退出1，原日志及RESULT封存于私有PACKAGE_FIRST，未发布。实际诊断确认Windows上本fixture独立ADB守护进程继承Electron调试连接；Electron已exit0，但Playwright等待连接关闭。仅关闭stdout/stderr不足，已保留该失败诊断。
+
+修正仅涉及发布验收：标记独立fixture，按其Android home SHA重新核ADB_OWNERS归属，要求实际devices表为空，然后精确指定本fixture端口关闭其ADB server，再等真实EXE及host自然退出。缺marker/错namespace/任何device或offline均拒绝关闭；不操作全局5037或用户设备，不改产品运行时。PASS回执移至完整清理后，且发布guard新增cleanShutdown=true门禁。新增三项边界测试，随后重跑实际包安卓门禁。首包本身和原失败证据保留。
+
+包门禁清理修正结果：29/29安卓边界专项通过；旧首包用修正后的完整安卓门禁真实复验14项并自然exit0，结果包含cleanShutdown=true；0供应商调用。最终将从新固定main重新标准构建，不将这次窄复验当新主线正式发版。
