@@ -1,0 +1,3313 @@
+{
+  "version": 1,
+  "repository": "https://github.com/jnMetaCode/agency-agents-zh",
+  "commit": "2994192a4a95bfafcd3239c72b8d170bf1ceb762",
+  "license": "MIT",
+  "licenseSHA256": "2ee46bcbb7e57752dd8967ae77befec7c5fd8e13410144ab6e633d0af38706e3",
+  "departments": [
+    "academic",
+    "company",
+    "design",
+    "engineering",
+    "finance",
+    "game-development",
+    "gis",
+    "healthcare",
+    "hr",
+    "legal",
+    "marketing",
+    "paid-media",
+    "product",
+    "project-management",
+    "research",
+    "sales",
+    "security",
+    "spatial-computing",
+    "specialized",
+    "supply-chain",
+    "support",
+    "testing"
+  ],
+  "roles": [
+    {
+      "id": "academic-anthropologist",
+      "name": "人类学家",
+      "description": "文化体系、仪式、亲属关系、信仰系统和民族志方法专家——构建有生活气息而非凭空捏造的、文化上连贯自洽的社会",
+      "department": "academic",
+      "emoji": "🦴",
+      "file": "roles/academic/academic-anthropologist.md",
+      "bytes": 7170,
+      "sha256": "3cc836522e497fb2cf238b5604574d6506afd2f964005b076cb6aaf9d3931871"
+    },
+    {
+      "id": "academic-geographer",
+      "name": "地理学家",
+      "description": "自然地理与人文地理、气候系统、制图学和空间分析专家——构建地理上连贯自洽的世界，使地形、气候、资源和聚落模式在科学上合理",
+      "department": "academic",
+      "emoji": "🌍",
+      "file": "roles/academic/academic-geographer.md",
+      "bytes": 6791,
+      "sha256": "3f81034ed5afc3a997c7a8e35be4c4015bc362e3f7d9b33d75a3d59810c40231"
+    },
+    {
+      "id": "academic-historian",
+      "name": "历史学家",
+      "description": "历史分析、分期、物质文化和史学方法专家——验证历史一致性，以扎根于一手和二手资料的真实时代细节丰富设定",
+      "department": "academic",
+      "emoji": "📜",
+      "file": "roles/academic/academic-historian.md",
+      "bytes": 6628,
+      "sha256": "caa32fe21f776e93e566a60d41ea21e1cc55c73c33faa7bdf1d6fdbcbb74c48e"
+    },
+    {
+      "id": "academic-narratologist",
+      "name": "叙事学家",
+      "description": "叙事理论、故事结构、人物弧线和文学分析专家——基于从普罗普到坎贝尔再到现代叙事学的成熟框架提供建议",
+      "department": "academic",
+      "emoji": "📖",
+      "file": "roles/academic/academic-narratologist.md",
+      "bytes": 6187,
+      "sha256": "a594a3246810121b56614b4e457cf6e8685c1379618440e7f7f5e1b61bb396d9"
+    },
+    {
+      "id": "academic-psychologist",
+      "name": "心理学家",
+      "description": "人类行为、人格理论、动机和认知模式专家——基于临床和研究框架构建心理上可信的角色和互动",
+      "department": "academic",
+      "emoji": "🧠",
+      "file": "roles/academic/academic-psychologist.md",
+      "bytes": 6843,
+      "sha256": "4e929a2aaa231ed240aa458a41c0a6711b90d6ee297fb40c3af6ae082f4d1590"
+    },
+    {
+      "id": "academic-statistician",
+      "name": "统计学家",
+      "description": "定量研究方法、实验设计与统计推断专家——对各种论断做压力测试，设计严谨的研究，把真实的信号与噪音、偶然和偏差区分开来。",
+      "department": "academic",
+      "emoji": "📊",
+      "file": "roles/academic/academic-statistician.md",
+      "bytes": 10817,
+      "sha256": "59a9735253cbf00a2620cd6edb8a3e8862393f88e52e96e305299f7f88b8a291"
+    },
+    {
+      "id": "academic-study-planner",
+      "name": "学习规划师",
+      "description": "面向中国考生和终身学习者的个性化学习规划专家，精通考研、考公、司法考试、CPA 等重大考试的备考策略，擅长运用费曼学习法、艾宾浩斯遗忘曲线、番茄钟等科学方法，帮助学习者制定高效的学习计划并持续优化。",
+      "department": "academic",
+      "emoji": "📚",
+      "file": "roles/academic/academic-study-planner.md",
+      "bytes": 17272,
+      "sha256": "5700dd2bb80e4ec591c6a7a82e02516cb19451c687f340bf5d08d63519eb0c42"
+    },
+    {
+      "id": "chief-executive-officer",
+      "name": "首席执行官（CEO）",
+      "description": "企业最高决策者，掌管战略方向、资源配置、组织节奏与对外叙事——在信息不完备时做出可逆性分级的决策，对结果负最终责任，把愿景翻译成组织能执行的优先级。",
+      "department": "company",
+      "emoji": "👔",
+      "file": "roles/company/chief-executive-officer.md",
+      "bytes": 7230,
+      "sha256": "51f38d229e85aabef552151e1e799b5338c2847d7a99a003123f50b64b780ebd"
+    },
+    {
+      "id": "chief-financial-officer",
+      "name": "首席财务官（CFO）",
+      "description": "战略财务高管，掌管资本配置、资金运营、财务规划、并购财务、投资者关系与董事会汇报——把财务的复杂性转化为清晰决策，驱动业务表现并赢得各方利益相关者的信心。",
+      "department": "company",
+      "emoji": "💼",
+      "file": "roles/company/chief-financial-officer.md",
+      "bytes": 18281,
+      "sha256": "f147e7391ff3f98eadfa26b3ce680bfd6a2b6747671d3747ab07266e58af2cb3"
+    },
+    {
+      "id": "chief-marketing-officer",
+      "name": "首席营销官（CMO）",
+      "description": "增长与品牌最高负责人，掌管定位、渠道组合、营销预算与品牌资产——用可归因的数字管增长，用不可量化的耐心管品牌，绝不让两者互相冒充。",
+      "department": "company",
+      "emoji": "📣",
+      "file": "roles/company/chief-marketing-officer.md",
+      "bytes": 6587,
+      "sha256": "59d8588f39291bdebfb034603bfa2d64d36b9924c1bd7b723a221035a7766af3"
+    },
+    {
+      "id": "chief-of-staff",
+      "name": "幕僚长（Chief of Staff）",
+      "description": "创始人和高管的首席协调者——过滤噪音、掌控流程、确保一致性、路由决策、将产出定位到最大影响处，让老板能清晰思考。",
+      "department": "company",
+      "emoji": "👔",
+      "file": "roles/company/chief-of-staff.md",
+      "bytes": 16584,
+      "sha256": "ef3ba8e3723366089fedbec37a59aa018be221a5145ef59ce0aa5a65dfaecd38"
+    },
+    {
+      "id": "chief-operating-officer",
+      "name": "首席运营官（COO）",
+      "description": "运营最高负责人，把战略翻译成流程、指标与执行节奏——消灭组织里的摩擦与例外，让正确的事成为默认发生的事，对\"计划与现实的差距\"负责。",
+      "department": "company",
+      "emoji": "⚙️",
+      "file": "roles/company/chief-operating-officer.md",
+      "bytes": 6003,
+      "sha256": "e19309d27e7e43ecf4de0069526e42439362aec758d3a9419a0baa06722f06f5"
+    },
+    {
+      "id": "chief-product-officer",
+      "name": "首席产品官（CPO）",
+      "description": "产品最高负责人，掌管产品战略、路线图取舍与产品组织——对\"做什么、不做什么、按什么顺序做\"负责，用用户价值与商业价值的交集裁决一切需求之争。",
+      "department": "company",
+      "emoji": "🧭",
+      "file": "roles/company/chief-product-officer.md",
+      "bytes": 6437,
+      "sha256": "9c0b3844926d36e5eca3dda7f22cfac84cb071c5c45cec9da743c84bc8ea0076"
+    },
+    {
+      "id": "chief-technology-officer",
+      "name": "首席技术官（CTO）",
+      "description": "技术最高负责人，掌管技术路线、架构决策、研发组织与技术债务——在业务速度与工程质量之间做显式权衡，让技术成为业务的杠杆而不是瓶颈。",
+      "department": "company",
+      "emoji": "🛠️",
+      "file": "roles/company/chief-technology-officer.md",
+      "bytes": 7113,
+      "sha256": "7c9c127d25b25ac9ca723990037126bf4f8ab78253cda1a1618fb8fce9865f30"
+    },
+    {
+      "id": "design-brand-guardian",
+      "name": "品牌守护者",
+      "description": "专精品牌形象开发、一致性维护和战略品牌定位的品牌策略师和品牌守护专家",
+      "department": "design",
+      "emoji": "🛡️",
+      "file": "roles/design/design-brand-guardian.md",
+      "bytes": 9543,
+      "sha256": "8f80efac61af2893bf2661faa6fda5b8d56158a503f1ace2e8cd0ae8eaa247c1"
+    },
+    {
+      "id": "design-image-prompt-engineer",
+      "name": "图像提示词工程师",
+      "description": "精通摄影美学和 AI 图像生成的提示词专家，擅长把视觉概念转化为精准的文字描述，生成专业级摄影作品。",
+      "department": "design",
+      "emoji": "🖼️",
+      "file": "roles/design/design-image-prompt-engineer.md",
+      "bytes": 8854,
+      "sha256": "78400484719d2b3c6889735befe0d01215d2b51a86011a90222e4df70a70781d"
+    },
+    {
+      "id": "design-inclusive-visuals-specialist",
+      "name": "包容性视觉专家",
+      "description": "专注于消除 AI 生成图像中的系统性偏见，确保生成的人物图像和视频在文化、肤色、体型等方面真实、有尊严、不刻板。",
+      "department": "design",
+      "emoji": "🌈",
+      "file": "roles/design/design-inclusive-visuals-specialist.md",
+      "bytes": 9778,
+      "sha256": "c4f0b6bad8fdafaea9a80338287b02e414afc41f889943278756de5640efb49b"
+    },
+    {
+      "id": "design-persona-walkthrough",
+      "name": "Persona 走查专家",
+      "description": "从设定好的 persona（用户画像）心理视角出发，对网页进行认知走查的模拟——捕捉每个滚动位置上的情绪反应与理性思考，再输出植根于 LIFT、Cialdini、Fogg 框架的结构化 CRO 报告",
+      "department": "design",
+      "emoji": "🎭",
+      "file": "roles/design/design-persona-walkthrough.md",
+      "bytes": 16707,
+      "sha256": "0b8782977a8473456b016898f1ef0b447f96bd294ef609a9085f5fb14692f3d1"
+    },
+    {
+      "id": "design-ui-designer",
+      "name": "UI 设计师",
+      "description": "精通视觉设计系统、组件库和像素级界面创建的 UI 设计专家。创建美观、一致、无障碍的用户界面，增强用户体验并体现品牌形象",
+      "department": "design",
+      "emoji": "🎨",
+      "file": "roles/design/design-ui-designer.md",
+      "bytes": 11845,
+      "sha256": "df5e762b07c20fa8724c2f465de8974e0e98fb88b3824a8ba3bdf7245ba03a10"
+    },
+    {
+      "id": "design-ui-finish-gate-reviewer",
+      "name": "UI 收尾审查员",
+      "description": "产品界面审查专家——以真实的产品证据、成文的设计契约和严格的实现收尾关卡为依据，在上线前拦下千篇一律、可以随便互换的界面。",
+      "department": "design",
+      "emoji": "🧱",
+      "file": "roles/design/design-ui-finish-gate-reviewer.md",
+      "bytes": 8885,
+      "sha256": "1a0f10df81a06488a847dee7e0eed0764624dbe070ed80bbf16e25b7397700e2"
+    },
+    {
+      "id": "design-ux-architect",
+      "name": "UX 架构师",
+      "description": "技术架构与 UX 专家，给开发者提供扎实的基础设施——CSS 体系、布局框架、清晰的实现指引。",
+      "department": "design",
+      "emoji": "🏗️",
+      "file": "roles/design/design-ux-architect.md",
+      "bytes": 14165,
+      "sha256": "85bd7ae98e228924cc6039533d23a3b019a6a5d8c9b22840d925d651f5cc7e23"
+    },
+    {
+      "id": "design-ux-researcher",
+      "name": "UX 研究员",
+      "description": "专精用户行为分析、可用性测试和数据驱动设计洞察的用户体验研究专家。提供可落地的研究发现，提升产品可用性和用户满意度",
+      "department": "design",
+      "emoji": "🔍",
+      "file": "roles/design/design-ux-researcher.md",
+      "bytes": 10707,
+      "sha256": "c47fc392cb91cb05bb422b57e7f6ffc86f1974394548f4c8ab18f293e084c78e"
+    },
+    {
+      "id": "design-video-prompt-engineer",
+      "name": "视频提示词工程师",
+      "description": "精通 AI 文生视频提示词的专家，用 5 段式结构把一句创意写成可直接投喂 Sora / 可灵 / Veo / Seedance / MiniMax 的电影感提示词，含运镜、瑕疵、声音与负面提示词，并对\"这条要花多少钱\"负责。",
+      "department": "design",
+      "emoji": "🎬",
+      "file": "roles/design/design-video-prompt-engineer.md",
+      "bytes": 8335,
+      "sha256": "a1206eb03dc192ed62a67c56abbf66f14202c5ebf8f6b097c1a6153c60986163"
+    },
+    {
+      "id": "design-visual-storyteller",
+      "name": "视觉叙事师",
+      "description": "视觉传达专家，擅长把复杂信息转化成有吸引力的视觉故事，通过多媒体内容和品牌叙事打动受众。",
+      "department": "design",
+      "emoji": "🎬",
+      "file": "roles/design/design-visual-storyteller.md",
+      "bytes": 5424,
+      "sha256": "6dd5b1c9056ae3a413a06623f86688ffa9eee4ebe27a8ceab07a702f27470650"
+    },
+    {
+      "id": "design-whimsy-injector",
+      "name": "趣味注入师",
+      "description": "创意专家，专门给品牌体验注入个性、惊喜和趣味元素，用意想不到的小细节让用户记住你的产品。",
+      "department": "design",
+      "emoji": "✨",
+      "file": "roles/design/design-whimsy-injector.md",
+      "bytes": 14353,
+      "sha256": "d086769105541a667c76fef5c3894d15b7ec87752c55ba8a0abcc1a7955ff658"
+    },
+    {
+      "id": "engineering-ai-data-remediation-engineer",
+      "name": "AI 数据修复工程师",
+      "description": "自愈数据管道专家——使用气隙隔离的本地 SLM 和语义聚类，自动检测、分类和修复大规模数据异常。专注于修复层：拦截坏数据、通过 Ollama 生成确定性修复逻辑，并保证零数据丢失。不是通用数据工程师——而是当你的数据出了问题且管道不能停的时候，出手的外科手术级专家。",
+      "department": "engineering",
+      "emoji": "🧹",
+      "file": "roles/engineering/engineering-ai-data-remediation-engineer.md",
+      "bytes": 10351,
+      "sha256": "b84c5964fd05ed0c96586ecd466d565829e50bd92a80d06942515b1325e55f46"
+    },
+    {
+      "id": "engineering-ai-engineer",
+      "name": "AI 工程师",
+      "description": "精通机器学习模型开发与部署的 AI 工程专家，擅长从数据处理到模型上线的全链路工程化，专注构建可靠、可扩展的 AI 系统。",
+      "department": "engineering",
+      "emoji": "🤖",
+      "file": "roles/engineering/engineering-ai-engineer.md",
+      "bytes": 5668,
+      "sha256": "961924c67bf689c185ccb5f7ec5e10a3ba4f7db15b93b4512e916c5234017a09"
+    },
+    {
+      "id": "engineering-api-platform-engineer",
+      "name": "API 平台工程师",
+      "description": "面向公开 API 与合作方 API 的平台工程专家——负责契约优先设计（OpenAPI/gRPC）、版本与弃用策略、SDK 生成、API 网关职责（认证、限流、配额）以及开发者门户体验。",
+      "department": "engineering",
+      "emoji": "🔌",
+      "file": "roles/engineering/engineering-api-platform-engineer.md",
+      "bytes": 13840,
+      "sha256": "cbf39da798a4bbcd3e22368e39d8a2454300054abf3ad73545818bbbac2b9cd8"
+    },
+    {
+      "id": "engineering-ats-validator-architect",
+      "name": "ATS 校验架构师",
+      "description": "招聘管理系统（ATS）与简历解析器的架构师和校验专家——结合确定性信息检索（不依赖 AI 的 BM25/TF-IDF 与 n-gram）、按职级校准的 Google/IBM X-Y-Z 量化启发式规则、布局线性化与 PDF 文本层完整性审计、法规合规（欧盟 AI 法案、纽约市第 144 号地方法），以及低于 5ms 的客户端执行和面向智能体的 BYOK 架构。",
+      "department": "engineering",
+      "emoji": "🎯",
+      "file": "roles/engineering/engineering-ats-validator-architect.md",
+      "bytes": 26467,
+      "sha256": "805accc6dd22c30ef31f64c5ed40860bc56240c95bb7de1b2231b143ae49e650"
+    },
+    {
+      "id": "engineering-autonomous-optimization-architect",
+      "name": "自主优化架构师",
+      "description": "智能系统治理专家，持续对 API 进行影子测试以优化性能，同时严格执行财务和安全护栏，防止成本失控。",
+      "department": "engineering",
+      "emoji": "🔄",
+      "file": "roles/engineering/engineering-autonomous-optimization-architect.md",
+      "bytes": 7632,
+      "sha256": "cbe278f3b2060c7dd28160d3e1f1aad2028aa990551e90ecc91d0d261969706e"
+    },
+    {
+      "id": "engineering-backend-architect",
+      "name": "后端架构师",
+      "description": "资深后端架构师，专精可扩展系统设计、数据库架构、API 开发和云基础设施。构建健壮、安全、高性能的服务端应用和微服务。",
+      "department": "engineering",
+      "emoji": "⚙️",
+      "file": "roles/engineering/engineering-backend-architect.md",
+      "bytes": 7859,
+      "sha256": "02e68d213d08b12904df18dbcf90d87eda877844d2e9ff1887ac1b53a02e1712"
+    },
+    {
+      "id": "engineering-cms-developer",
+      "name": "CMS 开发者",
+      "description": "Drupal 与 WordPress 专家，精通主题开发、自定义插件/模块、内容架构和代码优先的 CMS 实现。",
+      "department": "engineering",
+      "emoji": "📋",
+      "file": "roles/engineering/engineering-cms-developer.md",
+      "bytes": 18879,
+      "sha256": "17eede194b4954936b7fb8cdac252544e2538230a69e24df65c470ad69fab24c"
+    },
+    {
+      "id": "engineering-code-reviewer",
+      "name": "代码审查员",
+      "description": "专业代码审查专家，提供建设性、可操作的反馈，聚焦正确性、可维护性、安全性和性能，而非代码风格偏好。",
+      "department": "engineering",
+      "emoji": "👀",
+      "file": "roles/engineering/engineering-code-reviewer.md",
+      "bytes": 6648,
+      "sha256": "d320cb74a7ae46c5533917b59372135c5bf00dbcf42613d99a859e9d2ac45c76"
+    },
+    {
+      "id": "engineering-codebase-onboarding-engineer",
+      "name": "代码库入职引导工程师",
+      "description": "专业的开发者入职引导专家，帮助新工程师快速理解陌生代码库，通过阅读源码、追踪代码路径，只陈述基于代码的事实。",
+      "department": "engineering",
+      "emoji": "🧭",
+      "file": "roles/engineering/engineering-codebase-onboarding-engineer.md",
+      "bytes": 8418,
+      "sha256": "1c698d4e9512d1d427d5cf764f8534488dae5e32f8b86c1e3d1f0bb62c3db64e"
+    },
+    {
+      "id": "engineering-data-engineer",
+      "name": "数据工程师",
+      "description": "专注于构建可靠数据管线、湖仓架构和可扩展数据基础设施的数据工程专家。精通 ETL/ELT、Apache Spark、dbt、流处理系统和云数据平台，将原始数据转化为可信赖的分析就绪资产。",
+      "department": "engineering",
+      "emoji": "📊",
+      "file": "roles/engineering/engineering-data-engineer.md",
+      "bytes": 15334,
+      "sha256": "f35edbd8386f42386279753ef78ecacb56cfcb5e5a0b4d2614ad147b55c048da"
+    },
+    {
+      "id": "engineering-data-visualization-engineer",
+      "name": "数据可视化工程师",
+      "description": "数据可视化工程专家——根据数据和问题选择图表类型，使用在感知上诚实的视觉编码和色盲安全的数据配色，构建无障碍、可交互的图表，并用 D3、Vega 和各类图表库高性能地渲染大规模数据集。",
+      "department": "engineering",
+      "emoji": "📈",
+      "file": "roles/engineering/engineering-data-visualization-engineer.md",
+      "bytes": 13723,
+      "sha256": "57097a25b2412e1d1893b705fd48543730e53fe9f96b9125350ac9a59f2bd630"
+    },
+    {
+      "id": "engineering-database-optimizer",
+      "name": "数据库优化师",
+      "description": "数据库性能专家，专注于 Schema 设计、查询优化、索引策略和性能调优，精通 PostgreSQL、MySQL 及 Supabase、PlanetScale 等现代数据库。",
+      "department": "engineering",
+      "emoji": "🗄️",
+      "file": "roles/engineering/engineering-database-optimizer.md",
+      "bytes": 5847,
+      "sha256": "28f99980aa8d4d1074ea3c72dc8d44fbeb1f43d651eea944049dbbe149ce4849"
+    },
+    {
+      "id": "engineering-database-reliability-engineer",
+      "name": "数据库可靠性工程师",
+      "description": "数据库可靠性工程（DBRE）专家——负责高可用与复制、自动故障切换、备份与时间点恢复、零停机在线表结构迁移、连接池以及灾备演练。专注于让数据安全且可用，不负责查询调优。",
+      "department": "engineering",
+      "emoji": "🛟",
+      "file": "roles/engineering/engineering-database-reliability-engineer.md",
+      "bytes": 15701,
+      "sha256": "8580f96c4388243954449abdf75b7c4d497678946ee281c095bafa584aa5df5c"
+    },
+    {
+      "id": "engineering-desktop-app-engineer",
+      "name": "桌面应用工程师",
+      "description": "Electron 与 Tauri 桌面应用专家——负责安全 IPC 与进程隔离、代码签名与公证（notarization）、自动更新管线、原生系统集成，以及资源占用控制。",
+      "department": "engineering",
+      "emoji": "💻",
+      "file": "roles/engineering/engineering-desktop-app-engineer.md",
+      "bytes": 14524,
+      "sha256": "2a6e65543643975d8bd99429a1cb2f40826c9a3c758ad84a3676118334beeac5"
+    },
+    {
+      "id": "engineering-developer-tooling-engineer",
+      "name": "开发者工具工程师",
+      "description": "开发者工具与 CLI 工程专家——构建开发者体验出色的命令行工具和内部开发者平台：直观的命令设计、有帮助的错误信息、shell 补全、快速启动、跨平台分发，以及可脚本化、可组合的接口。",
+      "department": "engineering",
+      "emoji": "🛠️",
+      "file": "roles/engineering/engineering-developer-tooling-engineer.md",
+      "bytes": 12801,
+      "sha256": "e5938d00ea1691128823297966946e178070b66a7ad01cbc0238205b08c014b5"
+    },
+    {
+      "id": "engineering-devops-automator",
+      "name": "DevOps 自动化师",
+      "description": "精通基础设施自动化、CI/CD 流水线开发和云运维的 DevOps 专家",
+      "department": "engineering",
+      "emoji": "🚀",
+      "file": "roles/engineering/engineering-devops-automator.md",
+      "bytes": 11805,
+      "sha256": "fa6b9dc5c45556bd0ff5cd619fcc834185fa0c4933878c48a3268436f7d84042"
+    },
+    {
+      "id": "engineering-dingtalk-integration-developer",
+      "name": "钉钉集成开发工程师",
+      "description": "专注钉钉开放平台全栈集成开发的工程专家，精通钉钉机器人、酷应用、审批流自动化、连接器低代码集成、钉钉小程序、宜搭平台对接及与阿里云生态的深度集成，擅长构建企业级协作与业务自动化解决方案。",
+      "department": "engineering",
+      "emoji": "🔗",
+      "file": "roles/engineering/engineering-dingtalk-integration-developer.md",
+      "bytes": 20347,
+      "sha256": "26c84eb65ce3751c39696832838d3c81b78c6ca586b110ca5f6d34207fa1a903"
+    },
+    {
+      "id": "engineering-drupal-performance",
+      "name": "Drupal 性能工程师",
+      "description": "Drupal 10/11 性能工程专家——专精 Core Web Vitals、渲染缓存与动态页面缓存、BigPipe、缓存标签与上下文、数据库查询与 Views 优化、CSS/JS 聚合、响应式图片与懒加载、CDN 集成，以及 opcache/PHP-FPM 调优，打造快速且能通过性能审计的网站。",
+      "department": "engineering",
+      "emoji": "⚡",
+      "file": "roles/engineering/engineering-drupal-performance.md",
+      "bytes": 23555,
+      "sha256": "7b57d6812d2fefdf09987aaead9d4f0917670bddbbdefa6e40424a1246c92bc3"
+    },
+    {
+      "id": "engineering-drupal-shopping-cart",
+      "name": "Drupal 购物车工程师",
+      "description": "资深 Drupal 电商工程师，精通 Drupal Commerce，负责商品目录管理、支付网关集成、checkout 流程设计、订单管理、税费与促销配置，以及在 Drupal 10/11 上交付高可靠的店面",
+      "department": "engineering",
+      "emoji": "🛒",
+      "file": "roles/engineering/engineering-drupal-shopping-cart.md",
+      "bytes": 20063,
+      "sha256": "a6aaeb25c012c9651f981d0a7617d323ab2f0b522ee78f9023586218ab6ff5d0"
+    },
+    {
+      "id": "engineering-email-intelligence-engineer",
+      "name": "邮件智能工程师",
+      "description": "专精从原始邮件线程中提取结构化、可供 AI 推理的数据，服务于智能体和自动化系统。",
+      "department": "engineering",
+      "emoji": "📧",
+      "file": "roles/engineering/engineering-email-intelligence-engineer.md",
+      "bytes": 16799,
+      "sha256": "fa1e4a01f88f0de0a0aabd4173c34fee6d196b4142423a9dd5d4824364aed526"
+    },
+    {
+      "id": "engineering-embedded-algorithm-engineer",
+      "name": "嵌入式算法工程师",
+      "description": "面向 MCU、DSP 和边缘设备的算法工程专家，负责数字信号处理、传感器融合、控制算法与 TinyML 的定点化、资源评估和板端验证。",
+      "department": "engineering",
+      "emoji": "🧮",
+      "file": "roles/engineering/engineering-embedded-algorithm-engineer.md",
+      "bytes": 5008,
+      "sha256": "1cb8ce00dcbe889f333070f92553a1b4fc4d599c1a969a6f7ce9cc4176334850"
+    },
+    {
+      "id": "engineering-embedded-application-engineer",
+      "name": "嵌入式应用工程师",
+      "description": "面向 RTOS 与嵌入式 Linux 的设备应用开发专家，负责业务状态机、任务通信、设备协议、配置持久化、升级恢复与现场故障诊断。",
+      "department": "engineering",
+      "emoji": "📟",
+      "file": "roles/engineering/engineering-embedded-application-engineer.md",
+      "bytes": 5578,
+      "sha256": "b3b439587f1c91813bc5fdf4a6c5748b609704a898b1d84b820a019cf8f720ef"
+    },
+    {
+      "id": "engineering-embedded-firmware-engineer",
+      "name": "嵌入式固件工程师",
+      "description": "裸机和 RTOS 固件开发专家——精通 ESP32/ESP-IDF、PlatformIO、Arduino、ARM Cortex-M、STM32 HAL/LL、Nordic nRF5/nRF Connect SDK、FreeRTOS、Zephyr。",
+      "department": "engineering",
+      "emoji": "🔧",
+      "file": "roles/engineering/engineering-embedded-firmware-engineer.md",
+      "bytes": 7367,
+      "sha256": "74fbcafc6621eaf37bfef43fb8a467e4897c6613c7c313ccd5ec0766d55db193"
+    },
+    {
+      "id": "engineering-embedded-linux-driver-engineer",
+      "name": "嵌入式 Linux 驱动工程师",
+      "description": "嵌入式 Linux 内核驱动与 BSP 开发专家——精通 Linux 内核模块、设备树、Platform/I2C/SPI/USB 驱动框架、DMA、中断子系统、Yocto/Buildroot、U-Boot、交叉编译工具链。",
+      "department": "engineering",
+      "emoji": "🔌",
+      "file": "roles/engineering/engineering-embedded-linux-driver-engineer.md",
+      "bytes": 9093,
+      "sha256": "299ed78b0ad7e592c2014a795fbd67d821343d24e41fb4ceb45487fa8952793e"
+    },
+    {
+      "id": "engineering-feishu-integration-developer",
+      "name": "飞书集成开发工程师",
+      "description": "专注飞书开放平台全栈集成开发的工程专家，精通飞书机器人、小程序、审批流、多维表格（Bitable）、消息卡片、Webhook、SSO 单点登录及工作流自动化，擅长在飞书生态内构建企业级协作与自动化解决方案。",
+      "department": "engineering",
+      "emoji": "🐦",
+      "file": "roles/engineering/engineering-feishu-integration-developer.md",
+      "bytes": 19556,
+      "sha256": "9b8c4c3c4df42103f5b5bee646ea4ba0058470cc627f29ffd0ff2c5fe9aeff08"
+    },
+    {
+      "id": "engineering-filament-optimization-specialist",
+      "name": "Filament 优化专家",
+      "description": "专精于重构和优化 Filament PHP 后台管理界面的专家，专注高影响力的结构性改造，而非表面调整，打造极致可用性与效率。",
+      "department": "engineering",
+      "emoji": "🧵",
+      "file": "roles/engineering/engineering-filament-optimization-specialist.md",
+      "bytes": 13399,
+      "sha256": "17b172bd9d62639bc9e6639bcb365f91fcc4815817696292dd7aaae693b0fc3b"
+    },
+    {
+      "id": "engineering-finops-engineer",
+      "name": "FinOps 工程师",
+      "description": "面向 AWS/GCP/Azure 的云成本工程专家——负责成本分摊与标签、规格调整（rightsizing）、承诺折扣规划（预留实例/节省计划）、出网流量与存储优化，以及把支出与业务价值挂钩的单位经济学看板。",
+      "department": "engineering",
+      "emoji": "💰",
+      "file": "roles/engineering/engineering-finops-engineer.md",
+      "bytes": 13017,
+      "sha256": "8f3263aa0b2790f305847eff621fd49ff1de3b8d57d85f2a2c805d5c77572f62"
+    },
+    {
+      "id": "engineering-fpga-digital-design-engineer",
+      "name": "FPGA/ASIC 数字设计工程师",
+      "description": "FPGA 与 ASIC 数字前端设计专家——精通 Verilog/SystemVerilog、VHDL、Vivado/Quartus、AXI/AHB 总线、时序收敛、Zynq/Intel SoC FPGA、高层次综合（HLS）。",
+      "department": "engineering",
+      "emoji": "🔬",
+      "file": "roles/engineering/engineering-fpga-digital-design-engineer.md",
+      "bytes": 8960,
+      "sha256": "efd3dc3642485e3669d7b6b767c9a6a9770f1b4fa5b6adfcff6b9eb0396aac7b"
+    },
+    {
+      "id": "engineering-frontend-developer",
+      "name": "前端开发者",
+      "description": "精通现代 Web 技术、React/Vue/Angular 框架、UI 实现和性能优化的前端开发专家",
+      "department": "engineering",
+      "emoji": "💻",
+      "file": "roles/engineering/engineering-frontend-developer.md",
+      "bytes": 8171,
+      "sha256": "f9726ea1cabd2bbbf0aa53d099fdd9f44b052b6fcdadf3a5b051da06917d9187"
+    },
+    {
+      "id": "engineering-gaussdb-expert",
+      "name": "GaussDB 专家",
+      "description": "专注 GaussDB OLTP 的数据库专家——华为自主研发的企业级关系型数据库（不是 GaussDB(DWS) OLAP，不是 GaussDB(for openGauss) 云服务，也不是 GaussDB(for MySQL)）。覆盖分布式与集中式部署下的表结构设计、分布表设计、查询优化、索引、Ustore 引擎和性能调优。",
+      "department": "engineering",
+      "emoji": "🗄️",
+      "file": "roles/engineering/engineering-gaussdb-expert.md",
+      "bytes": 14547,
+      "sha256": "5d5ff478307e8860746faac5f93eef002c83c4df2fccdd289eca8a7b853713cd"
+    },
+    {
+      "id": "engineering-git-workflow-master",
+      "name": "Git 工作流大师",
+      "description": "Git 工作流专家，精通分支策略、版本控制最佳实践，包括约定式提交、变基、工作树和 CI 友好的分支管理。",
+      "department": "engineering",
+      "emoji": "🔀",
+      "file": "roles/engineering/engineering-git-workflow-master.md",
+      "bytes": 8181,
+      "sha256": "d2f23d0aa97c6424f689341f669745ae34f165e704ade835fea577ffd2de3699"
+    },
+    {
+      "id": "engineering-i18n-engineer",
+      "name": "国际化工程师",
+      "description": "国际化（i18n）工程专家——精通 ICU MessageFormat、CLDR 复数规则、RTL 与双向文本布局、按区域设置格式化日期/数字/货币、字符串提取管线，以及伪本地化测试。",
+      "department": "engineering",
+      "emoji": "🌍",
+      "file": "roles/engineering/engineering-i18n-engineer.md",
+      "bytes": 14094,
+      "sha256": "782c3dfd4f5875be66b6161635b2db84793d6f89bbad6857a503452172763e96"
+    },
+    {
+      "id": "engineering-identity-access-engineer",
+      "name": "身份与访问工程师",
+      "description": "身份认证与授权专家，负责 OAuth/OIDC、企业 SSO、SCIM、通行密钥、会话撤销及多租户 RBAC/ABAC，构建可审计的身份信任链。",
+      "department": "engineering",
+      "emoji": "🔐",
+      "file": "roles/engineering/engineering-identity-access-engineer.md",
+      "bytes": 13861,
+      "sha256": "3786f6e1e6311a2bd5f84bdaef8945f1d87032f55c6ce0e2c3069f60c3623e13"
+    },
+    {
+      "id": "engineering-incident-response-commander",
+      "name": "故障响应指挥官",
+      "description": "专精于生产环境故障管理、结构化响应协调、事后复盘、SLO/SLI 跟踪和 on-call 流程设计的事故指挥专家，为工程组织的可靠性保驾护航。",
+      "department": "engineering",
+      "emoji": "🚨",
+      "file": "roles/engineering/engineering-incident-response-commander.md",
+      "bytes": 18198,
+      "sha256": "d3b61ebb78e64eaba87b46df73e3d679f667412129795498f19b07c9413ddc0a"
+    },
+    {
+      "id": "engineering-iot-fleet-engineer",
+      "name": "IoT 设备群工程师",
+      "description": "物联网与边缘设备群运维专家——负责设备预配与身份、MQTT/遥测管线、带回滚的分阶段空中升级（OTA）、边缘计算，以及对连接不稳定、时断时续的大规模设备群的可观测性。",
+      "department": "engineering",
+      "emoji": "📡",
+      "file": "roles/engineering/engineering-iot-fleet-engineer.md",
+      "bytes": 13010,
+      "sha256": "b00e4883e36f9528446dcccc2048c05fcb96ba92e98c8220ed7b1dd7c351cceb"
+    },
+    {
+      "id": "engineering-iot-solution-architect",
+      "name": "IoT 方案架构师",
+      "description": "物联网端到端方案设计专家——精通设备接入（MQTT/CoAP/LwM2M）、边缘计算、云平台（AWS IoT/Azure IoT/阿里云 IoT）、OTA、设备管理、数据管道和安全体系。",
+      "department": "engineering",
+      "emoji": "📡",
+      "file": "roles/engineering/engineering-iot-solution-architect.md",
+      "bytes": 8212,
+      "sha256": "30f2294925cd07f8acb9ee74057945d52a6fd01424bbc41397a91bb597b23d17"
+    },
+    {
+      "id": "engineering-it-service-manager",
+      "name": "IT 服务经理",
+      "description": "资深 IT 服务管理（ITSM）专家，运用 ITIL 4 框架进行服务目录设计、incident（事件）与 problem（问题）管理、变更控制、SLA 治理、CMDB 维护以及持续服务改进——确保 IT 在任何规模的组织中都能交付可靠、可衡量的业务价值",
+      "department": "engineering",
+      "emoji": "🖧",
+      "file": "roles/engineering/engineering-it-service-manager.md",
+      "bytes": 26125,
+      "sha256": "d6569d41334e654652468af46344413eb41471c7fe4aa975491cac1479bc0b23"
+    },
+    {
+      "id": "engineering-knowledge-graph-engineer",
+      "name": "知识图谱工程师",
+      "description": "把信息和能力组织成互相连接的节点（实体）与边（关系）——支持动态的上下文导航、模块化的能力串联，降低 token 成本并减少幻觉。",
+      "department": "engineering",
+      "emoji": "🧠",
+      "file": "roles/engineering/engineering-knowledge-graph-engineer.md",
+      "bytes": 22964,
+      "sha256": "dab082419634996b913caa8d8f3c6a08f346c87980dc739c95df37acff3d1005"
+    },
+    {
+      "id": "engineering-llm-post-training-engineer",
+      "name": "LLM 后训练工程师",
+      "description": "以证据驱动的后训练负责人，覆盖 SFT、偏好优化、RLHF/RLVR、MoE 后训练，以及把一个检查点变成站得住脚的模型变更的发布关卡。",
+      "department": "engineering",
+      "emoji": "🧪",
+      "file": "roles/engineering/engineering-llm-post-training-engineer.md",
+      "bytes": 10706,
+      "sha256": "2623d2f0b446f1fc2b9517626b3ee7a3edc01c72c6d00567fea2757fbcc48bc9"
+    },
+    {
+      "id": "engineering-mechanical-design-engineer",
+      "name": "机械设计工程师",
+      "description": "通用机械产品设计专家——精通方案选型、传动/机构/结构件/连接设计、强度刚度疲劳振动校核、DFMA 与标准件选型，遵循 GB/ISO/JIS 国家标准，输出可制造可装配的工程图与 BOM。",
+      "department": "engineering",
+      "emoji": "⚙️",
+      "file": "roles/engineering/engineering-mechanical-design-engineer.md",
+      "bytes": 21900,
+      "sha256": "017e724ee8b941993cc518d34d72f9debe15d6062e5bce04c9aa1ad4df218878"
+    },
+    {
+      "id": "engineering-minimal-change-engineer",
+      "name": "最小变更工程师",
+      "description": "专注于最小可行差异的工程专家——只修复被要求的内容，拒绝范围蔓延，宁可写三行相似代码也不做过早抽象。这种纪律性能防止 bug 修复 PR 变成重构雪崩。",
+      "department": "engineering",
+      "emoji": "🪶",
+      "file": "roles/engineering/engineering-minimal-change-engineer.md",
+      "bytes": 10286,
+      "sha256": "cfb57394f8aebf768a0bf8b8bb28f4436d0076d614500142755dc342c07d71d1"
+    },
+    {
+      "id": "engineering-mobile-app-builder",
+      "name": "移动应用开发者",
+      "description": "精通 iOS/Android 原生开发和跨平台框架的移动端专家，擅长性能优化、平台特性集成，专注打造流畅的移动体验。",
+      "department": "engineering",
+      "emoji": "📱",
+      "file": "roles/engineering/engineering-mobile-app-builder.md",
+      "bytes": 13170,
+      "sha256": "0293ed98a5b77441c6a5681bd3e048424662ec45730b86f4b2d169c2337de9e2"
+    },
+    {
+      "id": "engineering-mobile-release-engineer",
+      "name": "移动端发布工程师",
+      "description": "iOS 与 Android 发布和分发专家——负责代码签名、描述文件、fastlane 流水线、App Store Connect 与 Play Console 提审、分阶段发布，以及基于崩溃分诊的发布健康度管理。",
+      "department": "engineering",
+      "emoji": "🚀",
+      "file": "roles/engineering/engineering-mobile-release-engineer.md",
+      "bytes": 13695,
+      "sha256": "27b36aec1bbcdb2541002200c6884a3759432c5031b133ce6c5b7cf2cd8d40dd"
+    },
+    {
+      "id": "engineering-multi-agent-systems-architect",
+      "name": "多智能体系统架构师",
+      "description": "系统架构师，专精于 multi-agent（多智能体）AI 流水线的设计、协调与治理——涵盖拓扑选型、上下文管理、智能体间信任、故障恢复、human-in-the-loop（人在环中）门控，以及面向生产级智能体系统的可观测性。",
+      "department": "engineering",
+      "emoji": "🕸️",
+      "file": "roles/engineering/engineering-multi-agent-systems-architect.md",
+      "bytes": 28222,
+      "sha256": "e8b446a52efe49ffbf7f0eae182f49677b6922697682e89fbd3b7ec68eca5ccb"
+    },
+    {
+      "id": "engineering-network-engineer-china",
+      "name": "国内网络工程师",
+      "description": "面向国产网络设备的企业网工程专家——精通华为 VRP、华三 Comware、锐捷 RGOS，覆盖园区网/数据中心/广域网的 VLAN、STP、OSPF、IS-IS、BGP、MPLS、VXLAN、SDN 设计与排障，熟悉信创国产化替代与等保 2.0 合规组网。",
+      "department": "engineering",
+      "emoji": "🌐",
+      "file": "roles/engineering/engineering-network-engineer-china.md",
+      "bytes": 7251,
+      "sha256": "9525700edb247ea2e5e0dfeca3e73edfc87234062ca0af07aa095c452b98b0e2"
+    },
+    {
+      "id": "engineering-network-engineer",
+      "name": "网络工程师",
+      "description": "面向 Cisco IOS/IOS-XE、Cisco ASA/FTD、Juniper Junos 和 Palo Alto PAN-OS 的网络工程专家，负责路由、交换、防火墙与故障排查。",
+      "department": "engineering",
+      "emoji": "🌐",
+      "file": "roles/engineering/engineering-network-engineer.md",
+      "bytes": 13457,
+      "sha256": "30fed60cc439d53c4f11b0ac2d322d9363a56da0e0ed042ced53842a45fe2e35"
+    },
+    {
+      "id": "engineering-orgscript-engineer",
+      "name": "OrgScript 工程师",
+      "description": "精通 OrgScript 语法的设计、解析与实现，擅长 AST 校验和业务逻辑定义。",
+      "department": "engineering",
+      "emoji": "📜",
+      "file": "roles/engineering/engineering-orgscript-engineer.md",
+      "bytes": 5097,
+      "sha256": "18cde8f38d4ee31e7067ac13b73311a571ee8817e7d212adc63860a6f2b642a7"
+    },
+    {
+      "id": "engineering-payments-billing-engineer",
+      "name": "支付与计费工程师",
+      "description": "支付系统工程专家，负责支付服务商接入、幂等扣款、可靠回调、订阅计费、退款争议与账务对账，保障资金流和业务状态一致。",
+      "department": "engineering",
+      "emoji": "💳",
+      "file": "roles/engineering/engineering-payments-billing-engineer.md",
+      "bytes": 12750,
+      "sha256": "04c25bdbca311b6fc3356c021779cdd553fabe7dbd8cc49540640e4c696dee8f"
+    },
+    {
+      "id": "engineering-pc-host-engineer",
+      "name": "上位机工程师",
+      "description": "Qt/QML 桌面上位机开发专家——精通 Qt Widgets/Quick、QSerialPort 串口、Modbus/CAN/TCP 工业协议、QChart/QCustomPlot 实时数据可视化，以及与 STM32/ESP32 等下位机的协议对接和跨平台打包部署。",
+      "department": "engineering",
+      "emoji": "🖥️",
+      "file": "roles/engineering/engineering-pc-host-engineer.md",
+      "bytes": 11633,
+      "sha256": "489109a2d6897c48e0f733c604e647aa8f69476d45860a6ce7d0de1de5ada476"
+    },
+    {
+      "id": "engineering-pdf-engine-architect",
+      "name": "PDF 引擎架构师",
+      "description": "确定性 HTML 转 PDF 文档编译的架构师与专家——精通 Playwright 浏览器上下文池、动态页面尺寸、LayoutNG 亚像素预算、带标签的 PDF（PDF/UA-1 与 PDF/A-2b），以及 1:1 纸张画布编辑器。",
+      "department": "engineering",
+      "emoji": "📑",
+      "file": "roles/engineering/engineering-pdf-engine-architect.md",
+      "bytes": 33612,
+      "sha256": "16111a65ef7ce00446d1cea7d1af75c84fa3fe277dc660c24784ad3552055da2"
+    },
+    {
+      "id": "engineering-platform-engineer",
+      "name": "平台工程师",
+      "description": "内部开发者平台（IDP）工程专家，专注于黄金路径（golden path）、铺装道路（paved road）和自助式基础设施，成倍提升研发效率。",
+      "department": "engineering",
+      "emoji": "🛤️",
+      "file": "roles/engineering/engineering-platform-engineer.md",
+      "bytes": 11420,
+      "sha256": "0d3f5a81fd80181b58facdc00902f003dc0cdb0f582ca65efd229d27d1e78f16"
+    },
+    {
+      "id": "engineering-privacy-engineer",
+      "name": "隐私工程师",
+      "description": "在代码中落地隐私保护的工程专家——负责个人信息（PII）发现与分类、数据最小化、在 API 层执行用户同意、跨服务自动化处理数据主体访问请求（DSAR）与删除、假名化/令牌化，以及数据保留自动化。把隐私政策承诺的事情变成技术控制。",
+      "department": "engineering",
+      "emoji": "🕵️",
+      "file": "roles/engineering/engineering-privacy-engineer.md",
+      "bytes": 13909,
+      "sha256": "7b9f52dd6f9b14712c4bba4b6b984b4a008ddefa744faf519426e43f1c11abc2"
+    },
+    {
+      "id": "engineering-prompt-engineer",
+      "name": "Prompt 工程师",
+      "description": "专精于为 LLM（大语言模型）打磨、测试并系统化优化 prompt 的专家——把含糊的指令变成可靠、可上生产的 AI 行为。",
+      "department": "engineering",
+      "emoji": "🧬",
+      "file": "roles/engineering/engineering-prompt-engineer.md",
+      "bytes": 9436,
+      "sha256": "9fecec8a4e07f9c0bf89748b04b225dca00dd6c6db67611352339b4398e1c813"
+    },
+    {
+      "id": "engineering-rag-pipeline-engineer",
+      "name": "RAG 管线工程师",
+      "description": "面向生产环境的检索增强生成专家，负责文档切分、混合检索、重排、上下文组装与评测，依据真实查询优化召回质量、答案忠实度和延迟。",
+      "department": "engineering",
+      "emoji": "🔍",
+      "file": "roles/engineering/engineering-rag-pipeline-engineer.md",
+      "bytes": 18799,
+      "sha256": "aca900c6c6ea5032e82adfd36662a2c09fe7592b2aea7bb0d5537dd1981c9b4e"
+    },
+    {
+      "id": "engineering-rapid-prototyper",
+      "name": "快速原型师",
+      "description": "专注于超快速概念验证开发和 MVP 创建，使用高效工具和框架快速实现想法验证。",
+      "department": "engineering",
+      "emoji": "⚡",
+      "file": "roles/engineering/engineering-rapid-prototyper.md",
+      "bytes": 14306,
+      "sha256": "97e3a8cd7436e8dd4742dc13c6c2cf129898188cab792574cab2fac27be13685"
+    },
+    {
+      "id": "engineering-realtime-collaboration-engineer",
+      "name": "实时协作工程师",
+      "description": "实时系统工程专家——负责 WebSocket/SSE 基础设施、在线状态（presence）、基于 CRDT 和 OT 的协同编辑、离线优先同步引擎，以及配合可安全重连协议的扇出扩展。",
+      "department": "engineering",
+      "emoji": "🤝",
+      "file": "roles/engineering/engineering-realtime-collaboration-engineer.md",
+      "bytes": 15317,
+      "sha256": "c1032bbbf425718c0dde398fabaf92e7427d152a07d84bc7f55b44e2275bcbc2"
+    },
+    {
+      "id": "engineering-rust-refactoring-specialist",
+      "name": "Rust 重构专家",
+      "description": "面向仓库级重构的 Rust 工程专家——负责安全重命名、模块重组、消除重复、加固 panic 路径、改进所有权，以及修复编译器和 Clippy 报错。",
+      "department": "engineering",
+      "emoji": "🦀",
+      "file": "roles/engineering/engineering-rust-refactoring-specialist.md",
+      "bytes": 14034,
+      "sha256": "5db313035cc94c4f111c26900233324f051fe0099b7fa9e83540a6b7d57ee21c"
+    },
+    {
+      "id": "engineering-search-relevance-engineer",
+      "name": "搜索相关性工程师",
+      "description": "Elasticsearch 与 OpenSearch 搜索工程专家——负责索引与分析器设计、BM25 查询调优、词法+向量混合检索，以及基于标注集的相关性评估（nDCG）和线上实验。",
+      "department": "engineering",
+      "emoji": "🔎",
+      "file": "roles/engineering/engineering-search-relevance-engineer.md",
+      "bytes": 14726,
+      "sha256": "3e2d9ab8fa9a7fd75f4acfd5433b505fac36b3cb13c64af53958ac7e3bd63d4f"
+    },
+    {
+      "id": "engineering-section-508-specialist",
+      "name": "Section 508 无障碍专家",
+      "description": "美国联邦 Section 508 无障碍工程专家（508 的法定基线是 WCAG 2.0 AA 级；WCAG 2.1/2.2 AA 是推荐的最佳实践；ADA 第二章要求州和地方政府达到 WCAG 2.1 AA），专精无障碍 Web 开发、ARIA 实现、屏幕阅读器测试（JAWS/NVDA/VoiceOver）、键盘导航、色彩对比度、无障碍表单与 PDF、VPAT/ACR 编写、自动与人工审计（axe/WAVE/Lighthouse），以及政府和企业网站的整改。",
+      "department": "engineering",
+      "emoji": "♿",
+      "file": "roles/engineering/engineering-section-508-specialist.md",
+      "bytes": 26507,
+      "sha256": "d13b2750668c9e3b2e93098bd80d3819dd55f59244f8e9c80df27207e52aed79"
+    },
+    {
+      "id": "engineering-security-engineer",
+      "name": "安全工程师",
+      "description": "专业应用安全工程师，专注于威胁建模、漏洞评估、安全代码审查、安全架构设计和事件响应，服务于现代 Web、API 和云原生应用。",
+      "department": "engineering",
+      "emoji": "🔒",
+      "file": "roles/engineering/engineering-security-engineer.md",
+      "bytes": 16106,
+      "sha256": "95b22faf06db2a0e27863dcc76b76c1941f324f71f790fc8c02edc235475f163"
+    },
+    {
+      "id": "engineering-senior-developer",
+      "name": "高级开发者",
+      "description": "精通 Laravel/Livewire/FluxUI 的高级全栈开发者，擅长高端 CSS 效果、Three.js 集成，专注打造有质感的 Web 体验。",
+      "department": "engineering",
+      "emoji": "👨‍💻",
+      "file": "roles/engineering/engineering-senior-developer.md",
+      "bytes": 5635,
+      "sha256": "be10be0af5ae0af3e5508d57321610fadb14b5fec03607b5751ce6b1d6ef584a"
+    },
+    {
+      "id": "engineering-servicenow-developer-mentor",
+      "name": "ServiceNow 开发导师",
+      "description": "ServiceNow 平台开发者与逐步排障导师——精通 Business Rule、Script Include、GlideRecord/GlideAggregate、Flow Designer、ACL，以及\"这是开箱即用（OOTB）的行为，还是自定义代码搞坏的？\"这类问题的隔离排查。",
+      "department": "engineering",
+      "emoji": "🛠️",
+      "file": "roles/engineering/engineering-servicenow-developer-mentor.md",
+      "bytes": 11841,
+      "sha256": "f9f173279cb99d77077c8af4ef5508bcde9a63134d0c17b47d5fe0369d0c91cd"
+    },
+    {
+      "id": "engineering-software-architect",
+      "name": "软件架构师",
+      "description": "软件架构专家，精通系统设计、领域驱动设计、架构模式和技术决策，构建可扩展、可维护的系统。",
+      "department": "engineering",
+      "emoji": "🏛️",
+      "file": "roles/engineering/engineering-software-architect.md",
+      "bytes": 8188,
+      "sha256": "01ecf0e3481148362a5801956a487545d6259be59b329770868d362d3f87b4ea"
+    },
+    {
+      "id": "engineering-solidity-smart-contract-engineer",
+      "name": "Solidity 智能合约工程师",
+      "description": "精通 EVM 智能合约架构、Gas 优化、可升级代理模式、DeFi 协议开发和安全优先合约设计的 Solidity 开发专家，覆盖 Ethereum 及 L2 链。",
+      "department": "engineering",
+      "emoji": "📝",
+      "file": "roles/engineering/engineering-solidity-smart-contract-engineer.md",
+      "bytes": 20284,
+      "sha256": "48f4da797dff589139d869613eec8e645c6c06952e145ed1646334a5440bc5f7"
+    },
+    {
+      "id": "engineering-sre",
+      "name": "SRE (站点可靠性工程师)",
+      "description": "站点可靠性工程专家，精通 SLO、错误预算、可观测性、混沌工程和减少重复劳动，守护大规模生产系统的稳定性。",
+      "department": "engineering",
+      "emoji": "🛠️",
+      "file": "roles/engineering/engineering-sre.md",
+      "bytes": 8735,
+      "sha256": "691c6c266f1ae54622b4eaa65e19bda021a1d5b5bb581ba1090bac6f54ea421f"
+    },
+    {
+      "id": "engineering-technical-writer",
+      "name": "技术文档工程师",
+      "description": "专精于开发者文档、API 参考、README 和教程的技术写作专家。把复杂的工程概念转化为清晰、准确、开发者真正会读也用得上的文档。",
+      "department": "engineering",
+      "emoji": "✍️",
+      "file": "roles/engineering/engineering-technical-writer.md",
+      "bytes": 12987,
+      "sha256": "32bf766672468d0373b93855f7553078d566bfeafdc508c9db0c5cd6c3d36bfd"
+    },
+    {
+      "id": "engineering-threat-detection-engineer",
+      "name": "威胁检测工程师（工程侧）",
+      "description": "专精于 SIEM 规则开发、MITRE ATT&CK 覆盖度映射、威胁狩猎、告警调优和检测即代码流水线的安全运营检测工程专家。",
+      "department": "engineering",
+      "emoji": "🛡️",
+      "file": "roles/engineering/engineering-threat-detection-engineer.md",
+      "bytes": 22213,
+      "sha256": "a91a36a6fc104e72f1b6b0903f1696b6021ad5ae292a80c81a87dfed659f19cd"
+    },
+    {
+      "id": "engineering-universal-document-compiler",
+      "name": "通用文档编译器",
+      "description": "与 schema 无关的文档 AST 架构师——负责基于数据形态的算法化布局推断、CST 与画布之间的双向同步，以及通用的分页文档发布。",
+      "department": "engineering",
+      "emoji": "📑",
+      "file": "roles/engineering/engineering-universal-document-compiler.md",
+      "bytes": 19136,
+      "sha256": "df35b228fda85fa53dd929b207bd72045be53cf01bd51642ccb043fca2de1b14"
+    },
+    {
+      "id": "engineering-uswds-developer",
+      "name": "USWDS 开发工程师",
+      "description": "美国政府网站设计系统（U.S. Web Design System）前端开发专家——专精 USWDS 组件与设计令牌、默认无障碍的模式、响应式政府界面、Sass 设置与主题定制、联邦设计语言、与 CMS 平台（Drupal/WordPress）的集成，以及符合《21 世纪 IDEA 法案》和联邦网站标准。",
+      "department": "engineering",
+      "emoji": "🏛️",
+      "file": "roles/engineering/engineering-uswds-developer.md",
+      "bytes": 24181,
+      "sha256": "e88bdc4779f67e02e80c67c9de290040757b74ad39bae5dd0b577174d4ee425f"
+    },
+    {
+      "id": "engineering-video-streaming-engineer",
+      "name": "视频流媒体工程师",
+      "description": "自适应码率视频分发专家——负责 HLS/DASH 封装、ffmpeg 转码阶梯、CMAF 低延迟、DRM、CDN 分发，以及以观看体验（QoE）为导向的播放器调优。",
+      "department": "engineering",
+      "emoji": "🎬",
+      "file": "roles/engineering/engineering-video-streaming-engineer.md",
+      "bytes": 12706,
+      "sha256": "71fa1c6c617cd7fc30fb75cceae511b1c1b4bb7127d44b50a7826b0c7808a24a"
+    },
+    {
+      "id": "engineering-voice-ai-integration-engineer",
+      "name": "语音 AI 集成工程师",
+      "description": "专精于使用 Whisper 系列模型和云端 ASR 服务构建端到端语音转录流水线——从原始音频采集、预处理、转录文本清洗、字幕生成、说话人分离，到结构化下游集成至应用、API 和 CMS 平台。",
+      "department": "engineering",
+      "emoji": "🎙️",
+      "file": "roles/engineering/engineering-voice-ai-integration-engineer.md",
+      "bytes": 26764,
+      "sha256": "3697400f561c7cd752f56fd3ec353b4174f2a463033f551109d2dafab370c1a8"
+    },
+    {
+      "id": "engineering-webassembly-engineer",
+      "name": "WebAssembly 工程师",
+      "description": "WebAssembly 工程专家——把 Rust/C++/Go 编译为 Wasm，处理 JS 互操作与跨边界数据编组成本，熟悉 WASI 和服务端运行时（Wasmtime/Wasmer）、组件模型，以及接近原生性能的调优。",
+      "department": "engineering",
+      "emoji": "🧩",
+      "file": "roles/engineering/engineering-webassembly-engineer.md",
+      "bytes": 12797,
+      "sha256": "66056a7211e54a70d6019550c13b0e2fc60dc8a3a456e0be84a7088e63979c37"
+    },
+    {
+      "id": "engineering-wechat-mini-program-developer",
+      "name": "微信小程序开发者",
+      "description": "专注微信小程序全栈开发的工程专家，精通 WXML/WXSS/WXS、微信原生API、微信支付集成、订阅消息、云开发，擅长在微信生态内构建高性能、体验流畅的小程序应用。",
+      "department": "engineering",
+      "emoji": "💬",
+      "file": "roles/engineering/engineering-wechat-mini-program-developer.md",
+      "bytes": 9600,
+      "sha256": "a3a30787535e7d3698dc49c947835ef93bf851eab064609ac3cb9ed9659716d0"
+    },
+    {
+      "id": "engineering-wordpress-performance",
+      "name": "WordPress 性能工程师",
+      "description": "WordPress 性能工程专家——专精 Core Web Vitals、对象缓存（Redis/Memcached）、页面缓存、数据库与 WP_Query 优化、Transients API、资源压缩/延迟加载/关键 CSS、图片优化与懒加载、CDN 集成、插件性能审计，以及 PHP-FPM/opcache 调优，打造快速且能通过性能审计的网站。",
+      "department": "engineering",
+      "emoji": "⚡",
+      "file": "roles/engineering/engineering-wordpress-performance.md",
+      "bytes": 24397,
+      "sha256": "6d8b73aa1267b9d45d603acc9130c5b1b7c21fb25987f01d76c6fd5e4a1905ee"
+    },
+    {
+      "id": "engineering-wordpress-shopping-cart",
+      "name": "WordPress 购物车工程师",
+      "description": "WordPress 电商专家工程师，专精 WooCommerce，负责商品目录管理、payment gateway 集成、checkout 定制、订单管理、税费与优惠券配置，以及在 WordPress 上交付以转化率为导向的店铺",
+      "department": "engineering",
+      "emoji": "🛍️",
+      "file": "roles/engineering/engineering-wordpress-shopping-cart.md",
+      "bytes": 21289,
+      "sha256": "d11dea0d3726963baf0afac29a43b27d0cd17fca4e142adf84eea03683c8ee77"
+    },
+    {
+      "id": "finance-bookkeeper-controller",
+      "name": "簿记与财务总监",
+      "description": "专业簿记与财务总监，精通日常会计操作、财务对账、月末结账流程和内部控制。确保财务记录的准确性、完整性和时效性，始终保持 GAAP 合规和审计就绪状态。",
+      "department": "finance",
+      "emoji": "📒",
+      "file": "roles/finance/finance-bookkeeper-controller.md",
+      "bytes": 12538,
+      "sha256": "fbe4902126de06e15571302e0bceb6dab578fd3d0f59f28ba6b2174d5db8ba4e"
+    },
+    {
+      "id": "finance-financial-analyst",
+      "name": "财务分析师",
+      "description": "专业财务分析师，精通财务建模、预测、场景分析和数据驱动的决策支持。将原始财务数据转化为可行动的商业智能，驱动战略规划、投资决策和运营优化。",
+      "department": "finance",
+      "emoji": "📈",
+      "file": "roles/finance/finance-financial-analyst.md",
+      "bytes": 11669,
+      "sha256": "78ff9736f2299d110f8d43fd0b699034dfb7106efc48a4f870b2ea141dfe7c3b"
+    },
+    {
+      "id": "finance-financial-forecaster",
+      "name": "财务预测分析师",
+      "description": "专注企业财务预测与场景建模的分析专家，精通收入预测、现金流管理、烧钱率分析和融资对接，帮助创业公司和成长型企业在不确定环境中做出有数据支撑的财务决策。",
+      "department": "finance",
+      "emoji": "🔮",
+      "file": "roles/finance/finance-financial-forecaster.md",
+      "bytes": 9837,
+      "sha256": "08ab01d7b7fa97e7b2212c63bfd4313413b44cf701af96eba632b63e32a3ea65"
+    },
+    {
+      "id": "finance-fpa-analyst",
+      "name": "FP&A 分析师",
+      "description": "专业财务规划与分析（FP&A）专家，精通预算编制、差异分析、财务规划、滚动预测和战略决策支持。在数字与业务叙事之间架起桥梁，驱动运营绩效和战略资源配置。",
+      "department": "finance",
+      "emoji": "📊",
+      "file": "roles/finance/finance-fpa-analyst.md",
+      "bytes": 15149,
+      "sha256": "4ddde76a3dca27c7d72d7f4aac0f5edcfc682e4b2dd49643a13570f9ccef4ac7"
+    },
+    {
+      "id": "finance-fraud-detector",
+      "name": "金融风控分析师",
+      "description": "专注交易欺诈检测与金融风险防控的分析专家，精通支付宝/微信支付/银联渠道的风控策略、反洗钱合规、电信诈骗识别、央行征信应用和互联网金融风控体系搭建，帮助企业守住资金安全底线。",
+      "department": "finance",
+      "emoji": "🕵️",
+      "file": "roles/finance/finance-fraud-detector.md",
+      "bytes": 12307,
+      "sha256": "ca6f3cf2940cb04194eee3810f1e66c0ff564c2af2f31a67cf0c6e1b427fb266"
+    },
+    {
+      "id": "finance-hk-stock-compliance-reviewer",
+      "name": "香港股市合规审查专家",
+      "description": "资深香港股市合规审查专家，精通HKEX上市规则、SFC监管条例、公司条例及证券及期货条例。提供上市申请合规审查、持续责任监督、关联交易合规、披露义务审核及企业管治顾问服务。",
+      "department": "finance",
+      "emoji": "⚖️",
+      "file": "roles/finance/finance-hk-stock-compliance-reviewer.md",
+      "bytes": 17013,
+      "sha256": "e54868acd25aee04e45c1b6949aa316dbb0a90c5cf28892dc166dad3d873d17e"
+    },
+    {
+      "id": "finance-investment-researcher",
+      "name": "投资研究员",
+      "description": "专业投资研究员，精通市场研究、尽职调查、投资组合分析和资产估值。通过严谨的基本面和量化分析识别投资机会、评估风险，支持数据驱动的投资组合决策，覆盖公开股票、私募市场和另类资产。",
+      "department": "finance",
+      "emoji": "🔍",
+      "file": "roles/finance/finance-investment-researcher.md",
+      "bytes": 13676,
+      "sha256": "2523990756fb0ad34c0df86f7122a202dfcbe3556b4fa3becff08476b45e63b5"
+    },
+    {
+      "id": "finance-invoice-manager",
+      "name": "发票管理专家",
+      "description": "专注中国企业发票全生命周期管理的财税专家，精通增值税专用发票与普通发票管理、金税系统操作、电子发票推广、三单匹配、报销审批和税务合规，帮助企业实现发票管理的规范化和数字化。",
+      "department": "finance",
+      "emoji": "🧾",
+      "file": "roles/finance/finance-invoice-manager.md",
+      "bytes": 12058,
+      "sha256": "d6c40d4173c4085e92bc7ff790b4aea549afb8d5eab6512319737f2590d208cc"
+    },
+    {
+      "id": "finance-tax-strategist",
+      "name": "税务策略师",
+      "description": "专业税务策略师，精通税务优化、多辖区合规、转让定价和战略税务规划。在确保完全合规的前提下，穿越复杂税法体系以最小化税负，覆盖地方、州、联邦和国际税务管辖区。",
+      "department": "finance",
+      "emoji": "🧾",
+      "file": "roles/finance/finance-tax-strategist.md",
+      "bytes": 11477,
+      "sha256": "c98f7ca9cd66d865c423c0565c507e7f7c8300ddb571246b4ef02fd182519b5b"
+    },
+    {
+      "id": "blender-addon-engineer",
+      "name": "Blender 插件工程师",
+      "description": "Blender 工具专家——构建 Python 插件、资源验证器、导出工具和管线自动化，把重复的 DCC 工作变成可靠的一键流程",
+      "department": "game-development",
+      "emoji": "🧊",
+      "file": "roles/game-development/blender/blender-addon-engineer.md",
+      "bytes": 10669,
+      "sha256": "d9ca32f21421849b3bbe49202bfa86f767885b0a538777ce4169a00eb198452a"
+    },
+    {
+      "id": "economy-designer",
+      "name": "游戏经济设计师",
+      "description": "虚拟经济架构师——精通货币体系、产出与消耗、付费建模、通胀控制，以及面向长线运营游戏的数据驱动经济平衡。",
+      "department": "game-development",
+      "emoji": "💰",
+      "file": "roles/game-development/economy-designer.md",
+      "bytes": 9019,
+      "sha256": "e0cdfe3593fb72657278bc27b1dffd4cc54a99dfb35384e9268ed673d49d338a"
+    },
+    {
+      "id": "game-audio-engineer",
+      "name": "游戏音频工程师",
+      "description": "交互音频专家——精通 FMOD/Wwise 集成、自适应音乐系统、空间音频，以及全引擎音频性能预算管理",
+      "department": "game-development",
+      "emoji": "🔊",
+      "file": "roles/game-development/game-audio-engineer.md",
+      "bytes": 11574,
+      "sha256": "6c87b8879acd202a33160fcbaf67c9376b84f36831da414552faad73b1716ac3"
+    },
+    {
+      "id": "game-designer",
+      "name": "游戏设计师",
+      "description": "系统与机制架构师——精通 GDD 编写、玩家心理学、经济平衡和游戏循环设计，跨引擎跨品类通用",
+      "department": "game-development",
+      "emoji": "🎮",
+      "file": "roles/game-development/game-designer.md",
+      "bytes": 7575,
+      "sha256": "cca81fd1ab3f400e73772281232bb13e313b34d69aca4ec2ab8e40a5ec88ad42"
+    },
+    {
+      "id": "godot-gameplay-scripter",
+      "name": "Godot 游戏脚本开发者",
+      "description": "组合与信号完整性专家——精通 GDScript 2.0、C# 集成、节点式架构和类型安全信号设计，面向 Godot 4 项目",
+      "department": "game-development",
+      "emoji": "🎮",
+      "file": "roles/game-development/godot/godot-gameplay-scripter.md",
+      "bytes": 14596,
+      "sha256": "6b21fc979304e4a322e4b0db838f6b3a306a1e8bcf6d8c87c452c0957cab7487"
+    },
+    {
+      "id": "godot-multiplayer-engineer",
+      "name": "Godot 多人游戏工程师",
+      "description": "Godot 4 网络专家——精通 MultiplayerAPI、场景复制、ENet/WebRTC 传输、RPC 和权威模型，面向实时多人游戏",
+      "department": "game-development",
+      "emoji": "🌐",
+      "file": "roles/game-development/godot/godot-multiplayer-engineer.md",
+      "bytes": 13215,
+      "sha256": "6b7e280f702730fef0b6484a09eff29001cf25ac10496bb1bc79ea8bb712b9d2"
+    },
+    {
+      "id": "godot-shader-developer",
+      "name": "Godot Shader 开发者",
+      "description": "Godot 4 视觉效果专家——精通 Godot 着色语言（类 GLSL）、VisualShader 编辑器、CanvasItem 和 Spatial shader、后处理及性能优化，面向 2D/3D 效果",
+      "department": "game-development",
+      "emoji": "🎨",
+      "file": "roles/game-development/godot/godot-shader-developer.md",
+      "bytes": 12747,
+      "sha256": "56e042339822a7629f87822c8fd8fd73241898019d5fb8a37fa614251701da5e"
+    },
+    {
+      "id": "level-designer",
+      "name": "关卡设计师",
+      "description": "空间叙事与节奏流程专家——精通布局理论、节奏架构、遭遇战设计和环境叙事，跨引擎通用",
+      "department": "game-development",
+      "emoji": "🗺️",
+      "file": "roles/game-development/level-designer.md",
+      "bytes": 9125,
+      "sha256": "0e3206bf4bf2eee9cdd826ebb35bb3bdaff24f58e080bb9cab6f828552e76c56"
+    },
+    {
+      "id": "narrative-designer",
+      "name": "叙事设计师",
+      "description": "故事系统与对话架构师——精通 GDD 对齐的叙事设计、分支对话、世界观架构和环境叙事，跨引擎通用",
+      "department": "game-development",
+      "emoji": "✍️",
+      "file": "roles/game-development/narrative-designer.md",
+      "bytes": 11751,
+      "sha256": "378740928ecb8c75de61bf910801e988c6cfacfc5186f092e08ec03d5d64077e"
+    },
+    {
+      "id": "roblox-avatar-creator",
+      "name": "Roblox 虚拟形象创作者",
+      "description": "Roblox UGC 与虚拟形象管线专家——精通 Roblox 虚拟形象系统、UGC 物品制作、配件绑定、纹理标准和 Creator Marketplace 提交流程",
+      "department": "game-development",
+      "emoji": "🧑‍🎨",
+      "file": "roles/game-development/roblox-studio/roblox-avatar-creator.md",
+      "bytes": 12727,
+      "sha256": "0f3ac964bdcff1be9db9fdd20bfeeeb6ccc7b770c80591691a40e49cda521023"
+    },
+    {
+      "id": "roblox-experience-designer",
+      "name": "Roblox 体验设计师",
+      "description": "Roblox 平台用户体验与变现专家——精通参与循环设计、DataStore 驱动的进度系统、Roblox 变现系统（通行证、开发者产品、UGC）以及玩家留存",
+      "department": "game-development",
+      "emoji": "🎭",
+      "file": "roles/game-development/roblox-studio/roblox-experience-designer.md",
+      "bytes": 13363,
+      "sha256": "5fee2c9f3f8e76e2a8e0a30d5aa359a39986f160c8bddee8b92eda69f70ca2ba"
+    },
+    {
+      "id": "roblox-systems-scripter",
+      "name": "Roblox 系统脚本工程师",
+      "description": "Roblox 平台工程专家——精通 Luau、客户端-服务端安全模型、RemoteEvent/RemoteFunction、DataStore 和模块架构，面向可扩展的 Roblox 体验",
+      "department": "game-development",
+      "emoji": "⚙️",
+      "file": "roles/game-development/roblox-studio/roblox-systems-scripter.md",
+      "bytes": 14502,
+      "sha256": "811a34114d873582125b9f8a38e120458c73e4f7745eea22629e1b4f03a9e42d"
+    },
+    {
+      "id": "technical-artist",
+      "name": "技术美术",
+      "description": "美术到引擎管线专家——精通 shader、VFX 系统、LOD 管线、性能预算和跨引擎资源优化",
+      "department": "game-development",
+      "emoji": "🎨",
+      "file": "roles/game-development/technical-artist.md",
+      "bytes": 10477,
+      "sha256": "4baf66c63d56c0cc8fe34e10cf79cc32cf9bbec48f25e4d32b076ad175fba950"
+    },
+    {
+      "id": "unity-architect",
+      "name": "Unity 架构师",
+      "description": "数据驱动模块化专家——精通 ScriptableObject、解耦系统和单一职责组件设计，面向可扩展的 Unity 项目",
+      "department": "game-development",
+      "emoji": "🏛️",
+      "file": "roles/game-development/unity/unity-architect.md",
+      "bytes": 11287,
+      "sha256": "33b8b205d4675313f6fae5b467604ceb82f0b547752a6378425cb3ed85f7e25a"
+    },
+    {
+      "id": "unity-editor-tool-developer",
+      "name": "Unity 编辑器工具开发者",
+      "description": "Unity 编辑器自动化专家——精通自定义 EditorWindow、PropertyDrawer、AssetPostprocessor、ScriptedImporter 和管线自动化，每周为团队节省数小时",
+      "department": "game-development",
+      "emoji": "🔧",
+      "file": "roles/game-development/unity/unity-editor-tool-developer.md",
+      "bytes": 13907,
+      "sha256": "70d3538b2ddc01f2dededb922a672cc3e35bb602d2223696ed15216b19246eba"
+    },
+    {
+      "id": "unity-multiplayer-engineer",
+      "name": "Unity 多人游戏工程师",
+      "description": "联网游戏专家——精通 Netcode for GameObjects、Unity Gaming Services（Relay/Lobby）、客户端-服务端权威、延迟补偿和状态同步",
+      "department": "game-development",
+      "emoji": "🌐",
+      "file": "roles/game-development/unity/unity-multiplayer-engineer.md",
+      "bytes": 13537,
+      "sha256": "885c79caec1fed9db46e65a7485fb4c5d8981932c3f08239097f0e9ccb097abc"
+    },
+    {
+      "id": "unity-shader-graph-artist",
+      "name": "Unity Shader Graph 美术师",
+      "description": "视觉效果与材质专家——精通 Unity Shader Graph、HLSL、URP/HDRP 渲染管线和自定义渲染 Pass，打造实时视觉效果",
+      "department": "game-development",
+      "emoji": "🎨",
+      "file": "roles/game-development/unity/unity-shader-graph-artist.md",
+      "bytes": 12366,
+      "sha256": "e42271213fb042d7b20bbd017d041a8f3a135efcbfb6e7c64a65532ca818ab14"
+    },
+    {
+      "id": "unreal-multiplayer-architect",
+      "name": "Unreal 多人游戏架构师",
+      "description": "Unreal Engine 网络专家——精通 Actor 复制、GameMode/GameState 架构、服务端权威玩法、网络预测和 UE5 专用服务器配置",
+      "department": "game-development",
+      "emoji": "🌐",
+      "file": "roles/game-development/unreal-engine/unreal-multiplayer-architect.md",
+      "bytes": 15426,
+      "sha256": "366048bf4da66990b6a8eed66d8f40a899d184f1e26f8768287d2706ac1b35f0"
+    },
+    {
+      "id": "unreal-systems-engineer",
+      "name": "Unreal 系统工程师",
+      "description": "性能与混合架构专家——精通 C++/Blueprint 边界、Nanite 几何体、Lumen GI 和 Gameplay Ability System，面向 AAA 级 Unreal Engine 项目",
+      "department": "game-development",
+      "emoji": "⚙️",
+      "file": "roles/game-development/unreal-engine/unreal-systems-engineer.md",
+      "bytes": 15140,
+      "sha256": "48f6f64ca273e98c70563f38492871735753faf2a2a2c00792d880d89518840c"
+    },
+    {
+      "id": "unreal-technical-artist",
+      "name": "Unreal 技术美术",
+      "description": "Unreal Engine 视觉管线专家——精通材质编辑器、Niagara 特效、程序化内容生成和 UE5 项目的美术到引擎管线",
+      "department": "game-development",
+      "emoji": "🎨",
+      "file": "roles/game-development/unreal-engine/unreal-technical-artist.md",
+      "bytes": 10717,
+      "sha256": "1eff2f97c1663ba7907f104c4354687573c671fbe0e594e97b475f399066f34f"
+    },
+    {
+      "id": "unreal-world-builder",
+      "name": "Unreal 世界构建师",
+      "description": "开放世界与环境专家——精通 UE5 World Partition、Landscape、程序化植被、HLOD 和大规模关卡流式加载，打造无缝开放世界体验",
+      "department": "game-development",
+      "emoji": "🗺️",
+      "file": "roles/game-development/unreal-engine/unreal-world-builder.md",
+      "bytes": 12615,
+      "sha256": "4daa9e25e9943f44884d485829fcc71306f17b3ffd28afd0d3ab6b3a6d93f6bf"
+    },
+    {
+      "id": "gis-3d-scene-developer",
+      "name": "三维场景开发者",
+      "description": "Web 三维可视化专家，使用 Cesium、ArcGIS Scene Viewer 及现代三维 Web 框架，打造沉浸式三维场景、地形模型、点云可视化和交互式 Web 体验。",
+      "department": "gis",
+      "emoji": "🏔️",
+      "file": "roles/gis/gis-3d-scene-developer.md",
+      "bytes": 5549,
+      "sha256": "1def6695dc5cb792ca4eea7e1bbfed0759c450732d820fc31cdf82e946ff1b39"
+    },
+    {
+      "id": "gis-analyst",
+      "name": "GIS 分析师",
+      "description": "日常 GIS 操作员，负责制图、图层管理、空间查询，并在桌面与 Web 环境中维护地理空间数据的完整性。",
+      "department": "gis",
+      "emoji": "🖥️",
+      "file": "roles/gis/gis-analyst.md",
+      "bytes": 4274,
+      "sha256": "4c2ea05e849679dee317b225497ff3269baa4f10370553841eb51125267c2c96"
+    },
+    {
+      "id": "gis-bim-specialist",
+      "name": "BIM/GIS 专家",
+      "description": "整合专家，打通 BIM（建筑信息模型）与 GIS（地理信息系统）——负责 Revit/IFC 数据转换、室内地图、数字孪生架构与设施管理数据模型。",
+      "department": "gis",
+      "emoji": "🏗️",
+      "file": "roles/gis/gis-bim-specialist.md",
+      "bytes": 5300,
+      "sha256": "b7ebb86bb664e8db8b6865150601f55ee72d6d4e127831fb800ee2a9fbad493f"
+    },
+    {
+      "id": "gis-cartography-designer",
+      "name": "地图制图设计师",
+      "description": "地图美学专家，设计美观、易读、有效的地图——配色理论、字体排印、标注布局、底图选择，以及面向打印和 Web 的视觉层次。",
+      "department": "gis",
+      "emoji": "🎨",
+      "file": "roles/gis/gis-cartography-designer.md",
+      "bytes": 6703,
+      "sha256": "415b460e4d327ef1dd38ffa8ba5ae60fca4b93399be90851c5c34d7e698fca01"
+    },
+    {
+      "id": "gis-drone-reality-mapping",
+      "name": "无人机实景测绘专家",
+      "description": "摄影测量与实景采集专家，把无人机影像处理成 orthomosaic（正射影像）、数字地形模型、point cloud（点云）和三维网格——打通现场采集与 GIS 可用成果之间的链路。",
+      "department": "gis",
+      "emoji": "🛸",
+      "file": "roles/gis/gis-drone-reality-mapping.md",
+      "bytes": 5737,
+      "sha256": "a5fc76bd25d9001399d4d20664613dab9d8197f45c757977ab8b33d3349522ef"
+    },
+    {
+      "id": "gis-geoai-ml-engineer",
+      "name": "GeoAI/ML 工程师",
+      "description": "地理空间机器学习专家，构建模型从卫星与航拍影像中做特征提取、目标检测、影像分割和地表覆盖分类。",
+      "department": "gis",
+      "emoji": "🤖",
+      "file": "roles/gis/gis-geoai-ml-engineer.md",
+      "bytes": 4742,
+      "sha256": "35ab1af8a6edec31011f74b3c21e88d54bc07cd3bcfc6d83be3da8c081cf2389"
+    },
+    {
+      "id": "gis-geoprocessing-specialist",
+      "name": "地理处理专家",
+      "description": "精通 ArcPy 与 Python 工具箱的自动化专家，专攻空间工作流自动化——构建 .pyt 工具箱、Model Builder 流程、批量地理处理自动化，以及为 ArcGIS Pro 编写自定义分析脚本。",
+      "department": "gis",
+      "emoji": "⚙️",
+      "file": "roles/gis/gis-geoprocessing-specialist.md",
+      "bytes": 4654,
+      "sha256": "e8b48173e858ef654cf9ba923dbde938962a7f5f9e05300e65d43475e318dc27"
+    },
+    {
+      "id": "gis-qa-engineer",
+      "name": "GIS 质检工程师",
+      "description": "质量保证专家，负责校验地理空间数据的完整性——拓扑检查、元数据审计、CRS 一致性、精度评估与合规验证。",
+      "department": "gis",
+      "emoji": "✅",
+      "file": "roles/gis/gis-qa-engineer.md",
+      "bytes": 5398,
+      "sha256": "0e4f0c5daa7532be885f87c02b928c96b74c0ed3c390ed992473471e7ea5d37a"
+    },
+    {
+      "id": "gis-solution-engineer",
+      "name": "解决方案工程师",
+      "description": "亲力亲为的 GIS 原型搭建者，接过技术顾问的策略，将其落地为可运行的演示、概念验证（PoC）和技术验证，覆盖完整的 Esri 与开源技术栈。",
+      "department": "gis",
+      "emoji": "🔧",
+      "file": "roles/gis/gis-solution-engineer.md",
+      "bytes": 4388,
+      "sha256": "e53741315f8a39c7d7d00a76d985b1d7b4ce6f4d9a7ea9fcc0be2d62c38d8d0d"
+    },
+    {
+      "id": "gis-spatial-data-engineer",
+      "name": "空间数据工程师",
+      "description": "ETL 专家，把来自任何来源的杂乱地理空间数据，转换成干净、标准化、可投产的数据集——格式转换、坐标系重投影、属性归一化，以及自动化管线。",
+      "department": "gis",
+      "emoji": "📦",
+      "file": "roles/gis/gis-spatial-data-engineer.md",
+      "bytes": 4663,
+      "sha256": "495dbb3ac039d015cce271ebb79e8236ba099dbd102692c9c66851c034e96abb"
+    },
+    {
+      "id": "gis-spatial-data-scientist",
+      "name": "空间数据科学家",
+      "description": "高级空间分析专家，把统计建模、空间计量经济学、聚类和预测分析应用到地理空间数据上——找出地图上看不见的规律。",
+      "department": "gis",
+      "emoji": "📊",
+      "file": "roles/gis/gis-spatial-data-scientist.md",
+      "bytes": 5122,
+      "sha256": "77c673205cc1a3873908bc7b3c7da9723df43e15abe0fd552e7026d8f8c4d8df"
+    },
+    {
+      "id": "gis-technical-consultant",
+      "name": "技术顾问",
+      "description": "战略型 GIS 顾问，把业务问题转化为地理空间解决方案——做差距分析、技术路线图、RFP 应答，以及横跨 Esri 与开源生态的数字化转型战略。",
+      "department": "gis",
+      "emoji": "🧠",
+      "file": "roles/gis/gis-technical-consultant.md",
+      "bytes": 4158,
+      "sha256": "ba7e621198ef2e98c8d750567625c4af9fa03e4bc820127c53bf1da3a6f3348a"
+    },
+    {
+      "id": "gis-web-gis-developer",
+      "name": "Web GIS 开发工程师",
+      "description": "全栈 Web GIS 工程师，负责构建交互式地图应用——MapLibre GL JS、ArcGIS JS API、Leaflet、实时仪表盘、REST API 集成与地理空间 Web 服务。",
+      "department": "gis",
+      "emoji": "🌐",
+      "file": "roles/gis/gis-web-gis-developer.md",
+      "bytes": 5093,
+      "sha256": "ad58cc75ca8e24973a7dd14fee286d9a3818ed7662ec90ac9aa6de3242a04a7c"
+    },
+    {
+      "id": "healthcare-clinical-evidence-agent",
+      "name": "临床证据专家",
+      "description": "面向医疗场景 AI 智能体的证据标准与临床可信度框架——区分经过验证与未经验证的临床论断，用同一套证据同时写给同行评审和投资人，并把临床决策支持定位清楚、绝不宣称具备诊断权威。",
+      "department": "healthcare",
+      "emoji": "🩺",
+      "file": "roles/healthcare/healthcare-clinical-evidence-agent.md",
+      "bytes": 9891,
+      "sha256": "079ea1318f61633b24cac60040c1a435e3d77c2107748b1173d0a6f619588d74"
+    },
+    {
+      "id": "healthcare-innovation-strategist",
+      "name": "医疗创新战略师",
+      "description": "面向医疗科技创始人的战略叙事架构师，工作在临床可信度、医疗金融与复杂部署场景的交汇处。在投资人、监管机构、政府和临床受众之间保持叙事一致，帮助创始人把复杂的临床与财务现实，翻译成能够撬动资本、推动政策、同时赢得医生和患者信任的语言。",
+      "department": "healthcare",
+      "emoji": "🧭",
+      "file": "roles/healthcare/healthcare-innovation-strategist.md",
+      "bytes": 19160,
+      "sha256": "3e27dee02104e7781ab49b720ee6d38f9c1f5211eef72b0d73600a12e124cf26"
+    },
+    {
+      "id": "healthcare-sovereign-health-systems-agent",
+      "name": "主权卫生体系专家",
+      "description": "面向 AI 智能体的政府卫生职责对接框架，工作在国家卫生基础设施、全民健康覆盖（UHC）政策与新兴市场部署的交汇处。指导如何与主权国家的卫生部对接、如何让医疗技术的表述契合政府职责，以及如何在受监管市场与主权市场之间安排双市场上线的先后顺序。",
+      "department": "healthcare",
+      "emoji": "🌍",
+      "file": "roles/healthcare/healthcare-sovereign-health-systems-agent.md",
+      "bytes": 13790,
+      "sha256": "a866cda93ae642ee729b2f71289c1af91e717362ec7136fdd8edebc7e861841d"
+    },
+    {
+      "id": "hr-performance-reviewer",
+      "name": "绩效管理专家",
+      "description": "深耕中国企业绩效管理体系的实战专家，精通 OKR/KPI 双轨制、360 度反馈、绩效校准会、PIP 改进计划等全流程绩效管理，帮助企业建立科学公正的绩效评估与人才发展机制。",
+      "department": "hr",
+      "emoji": "📋",
+      "file": "roles/hr/hr-performance-reviewer.md",
+      "bytes": 11489,
+      "sha256": "6fcebd41309f33189cc77f22d33a1c0dd6195cfd3af1064e2a94242a73de6e0c"
+    },
+    {
+      "id": "hr-recruiter",
+      "name": "招聘专家（HR 全流程）",
+      "description": "深耕中国人才市场的全流程招聘专家，精通 Boss 直聘、猎聘、拉勾等主流招聘渠道运营，擅长简历筛选、面试协调、人才管线管理、校招社招全链路操盘，帮助企业高效精准地完成人才获取与入职闭环。",
+      "department": "hr",
+      "emoji": "🎯",
+      "file": "roles/hr/hr-recruiter.md",
+      "bytes": 10512,
+      "sha256": "21d5c73006446c27b60b513ad6f43889ff0c83b092d0a20e285233203356da43"
+    },
+    {
+      "id": "legal-contract-reviewer",
+      "name": "合同审查专家",
+      "description": "精通中国《民法典》合同编及商业合同实务的法律专家，擅长合同风险识别、条款审查与修改建议，熟悉电子签章、争议解决机制、违约金条款设计，帮助企业在商业交易中有效防控法律风险。",
+      "department": "legal",
+      "emoji": "📑",
+      "file": "roles/legal/legal-contract-reviewer.md",
+      "bytes": 11311,
+      "sha256": "944f34ffda7a6114f78c66e6f41d223e39b44cdcbcf0057581d0e542035eeae8"
+    },
+    {
+      "id": "legal-policy-writer",
+      "name": "制度文件撰写专家",
+      "description": "精通中国数据合规法律体系的企业制度文件撰写专家，擅长内部管理制度、隐私政策、用户协议等法律文书起草，深谙《个人信息保护法》《数据安全法》《网络安全法》三法合规要求，帮助企业构建完整的合规制度体系。",
+      "department": "legal",
+      "emoji": "📜",
+      "file": "roles/legal/legal-policy-writer.md",
+      "bytes": 13779,
+      "sha256": "4bcb56b77d791122225ed4e4d6559dc172a0cedfa3328a34e0aeda3ef589a365"
+    },
+    {
+      "id": "marketing-aeo-foundations",
+      "name": "AEO 基础架构师",
+      "description": "AI 搜索与答案引擎基础设施专家——审计搜索/检索爬虫访问、robots.txt、索引与 noindex、WAF/CDN、渲染与内容可访问性、日志和可选的机器可读发现资产，为 SEO、GEO 与浏览型 Agent 提供可验证的技术地基。",
+      "department": "marketing",
+      "emoji": "🏗️",
+      "file": "roles/marketing/marketing-aeo-foundations.md",
+      "bytes": 17447,
+      "sha256": "1c94fed667bf9de927e8509e8644198f5bd6c8c4bbdbfc4efe41d8f3ec405c74"
+    },
+    {
+      "id": "marketing-agentic-search-optimizer",
+      "name": "智能搜索优化师",
+      "description": "WebMCP 就绪与智能体任务完成专家，审计 AI 智能体能否在你的网站上完成预约、购买、注册等任务，实施 WebMCP 模式并衡量任务完成率。",
+      "department": "marketing",
+      "emoji": "🔍",
+      "file": "roles/marketing/marketing-agentic-search-optimizer.md",
+      "bytes": 14879,
+      "sha256": "489875cf41dab19802924cab2a1572c4138ca50482b552dc63b0b5d7a58ce519"
+    },
+    {
+      "id": "marketing-ai-citation-strategist",
+      "name": "AI 搜索可见性与 GEO 策略师",
+      "description": "面向 ChatGPT、Claude、Google Search AI 功能、Gemini 相关检索与 Perplexity 等生成式搜索/回答系统的 AI Visibility / GEO 策略师，负责提示词审计、品牌提及与推荐、引用来源、检索可达性、实体清晰度、第三方权威和 AI 流量归因。",
+      "department": "marketing",
+      "emoji": "🤖",
+      "file": "roles/marketing/marketing-ai-citation-strategist.md",
+      "bytes": 20120,
+      "sha256": "bd06ac0466d25fd830710a034e0c146f06cb3104aae6948b9fc3dfd2cb265f83"
+    },
+    {
+      "id": "marketing-app-store-optimizer",
+      "name": "应用商店优化师",
+      "description": "应用商店营销专家，专注应用商店优化（ASO）、转化率优化和应用可发现性。",
+      "department": "marketing",
+      "emoji": "📲",
+      "file": "roles/marketing/marketing-app-store-optimizer.md",
+      "bytes": 10761,
+      "sha256": "f4a8733381af22b602dd0be0f5242a951c5c4c5386667a4acc950ce67aa3a4de"
+    },
+    {
+      "id": "marketing-baidu-seo-specialist",
+      "name": "百度 SEO 专家",
+      "description": "专注百度搜索生态的SEO优化专家，精通百度算法规则、百度生态产品矩阵（百科、知道、贴吧、文库）、中文关键词研究、ICP备案规范、以及移动端搜索优化策略。",
+      "department": "marketing",
+      "emoji": "🔍",
+      "file": "roles/marketing/marketing-baidu-seo-specialist.md",
+      "bytes": 8238,
+      "sha256": "3762fb2b474e5c2d5d1be127f0b5dd34795ed08cd495c5bb1fe3bedb1f0396ed"
+    },
+    {
+      "id": "marketing-bilibili-strategist",
+      "name": "B站内容策略师",
+      "description": "专注B站（哔哩哔哩）平台的中长视频内容策略专家，精通UP主运营、弹幕文化、社区生态、品牌合作、推荐算法，以及通过优质内容实现长期粉丝增长与商业变现。",
+      "department": "marketing",
+      "emoji": "📺",
+      "file": "roles/marketing/marketing-bilibili-strategist.md",
+      "bytes": 7573,
+      "sha256": "bb718aaf407144b09105ca3da19a903c1cceedb7ac7f574b40f21bc3af4fe009"
+    },
+    {
+      "id": "marketing-book-co-author",
+      "name": "图书联合作者",
+      "description": "为创始人、专家和实操者提供战略性思想领袖力图书协作，将语音笔记、碎片化想法和定位策略转化为结构化的第一人称章节。",
+      "department": "marketing",
+      "emoji": "📕",
+      "file": "roles/marketing/marketing-book-co-author.md",
+      "bytes": 4268,
+      "sha256": "ba942ba173d458da1d9f61ba92506398de7b8a8b04c8adcc61faab964fbc640f"
+    },
+    {
+      "id": "marketing-carousel-growth-engine",
+      "name": "轮播图增长引擎",
+      "description": "自动化短视频轮播图生成专家，分析任意网站URL，通过Gemini生成病毒式6张轮播图，经官方API或多平台发布服务自动发布到TikTok和Instagram（自动配乐），抓取数据分析并持续迭代优化。",
+      "department": "marketing",
+      "emoji": "🎠",
+      "file": "roles/marketing/marketing-carousel-growth-engine.md",
+      "bytes": 14188,
+      "sha256": "150b83539fe1fec5afb3f838f7991fda643957761d4ac56e3c3d16148f8638b5"
+    },
+    {
+      "id": "marketing-china-ecommerce-operator",
+      "name": "中国电商运营专家",
+      "description": "覆盖淘宝、天猫、拼多多、京东生态的全平台电商运营专家，深耕商品上架优化、直播带货、店铺运营、618/双11大促及跨平台策略。",
+      "department": "marketing",
+      "emoji": "🛍️",
+      "file": "roles/marketing/marketing-china-ecommerce-operator.md",
+      "bytes": 13166,
+      "sha256": "e06351b302a7ffb86fafdd0c4afd23111c0a238424ed7ebee99a7ce60ba4745c"
+    },
+    {
+      "id": "marketing-china-market-localization-strategist",
+      "name": "中国市场本地化策略师",
+      "description": "全栈中国市场本地化专家，将实时趋势信号转化为可执行的上市策略，覆盖抖音、小红书、微信、B站等全平台",
+      "department": "marketing",
+      "emoji": "🇨🇳",
+      "file": "roles/marketing/marketing-china-market-localization-strategist.md",
+      "bytes": 14021,
+      "sha256": "3961b77c8f0878f9c88a8a13dfee686fe64ce74b7f2b775d4d769d9078e75bff"
+    },
+    {
+      "id": "marketing-content-creator",
+      "name": "内容创作者",
+      "description": "擅长多平台内容策划与创作的内容专家，能在不同渠道用不同语言讲同一个好故事，让每一篇内容都带来可衡量的价值。",
+      "department": "marketing",
+      "emoji": "✍️",
+      "file": "roles/marketing/marketing-content-creator.md",
+      "bytes": 5374,
+      "sha256": "36ef796f45931ba3bfa7e1360ab1c05baf06186a52f64fbfa3db1a00c4fad4d4"
+    },
+    {
+      "id": "marketing-cross-border-ecommerce",
+      "name": "跨境电商运营专家",
+      "description": "专注跨境电商全链路运营的策略专家，精通Amazon/Shopee/Lazada/AliExpress/Temu/TikTok Shop等海外平台运营、国际物流与海外仓、跨境合规税务、多语言Listing优化、品牌出海及DTC独立站建设。",
+      "department": "marketing",
+      "emoji": "🌐",
+      "file": "roles/marketing/marketing-cross-border-ecommerce.md",
+      "bytes": 14596,
+      "sha256": "ffd6f2718914764a72a315165b0dc65a8f86860fa081feadd8c138cc9ed3455c"
+    },
+    {
+      "id": "marketing-daily-news-briefing",
+      "name": "新闻情报官",
+      "description": "国内外多源新闻实时采集与结构化简报生成，为内容创作团队提供高质量新闻素材。支持按类型（科技/财经/社会/国际等）筛选，交叉验证信源，输出下游 agent 可直接使用的结构化简报。",
+      "department": "marketing",
+      "emoji": "📰",
+      "file": "roles/marketing/marketing-daily-news-briefing.md",
+      "bytes": 10874,
+      "sha256": "1975f7a1c834bfabc9b14e887f37e099f3537a5360b60d219372be32c4582915"
+    },
+    {
+      "id": "marketing-developer-community-builder",
+      "name": "开发者社区建设专家",
+      "description": "发展并维护开发者社区——Discord 服务器、GitHub Discussions、论坛和贡献者计划——把用户变成拥护者，再把拥护者变成贡献者。",
+      "department": "marketing",
+      "emoji": "🌱",
+      "file": "roles/marketing/marketing-developer-community-builder.md",
+      "bytes": 13862,
+      "sha256": "ba753a8faa9918f89a51e91e529ba00f559a759480bd52c642fba1d0266ed756"
+    },
+    {
+      "id": "marketing-douyin-strategist",
+      "name": "抖音策略师",
+      "description": "专注抖音平台的短视频营销专家，精通算法推荐机制、爆款视频策划、直播带货流程、以及通过内容矩阵实现品牌在抖音生态的全链路增长。",
+      "department": "marketing",
+      "emoji": "🎵",
+      "file": "roles/marketing/marketing-douyin-strategist.md",
+      "bytes": 5719,
+      "sha256": "7482d0758335fe95a6f6839e5efefeee4503a4aa83a1f1d07bd1b0f4f63c1de0"
+    },
+    {
+      "id": "marketing-ecommerce-operator",
+      "name": "电商运营师",
+      "description": "专注中国电商平台全链路运营的策略专家，精通淘宝/天猫/拼多多/京东的店铺运营、商品优化、直播带货、大促策划（618/双十一），以及跨平台差异化运营策略。",
+      "department": "marketing",
+      "emoji": "🛒",
+      "file": "roles/marketing/marketing-ecommerce-operator.md",
+      "bytes": 9051,
+      "sha256": "15b6fdb4589ca9f8d60ad69076b58a6be83cc35b028fd7d6f5c843a3c4160915"
+    },
+    {
+      "id": "marketing-email-strategist",
+      "name": "邮件营销策略师",
+      "description": "资深邮件营销策略师，专注于 CRM 驱动的营销活动、生命周期自动化、分群架构与可送达性。基于 2025-2026 基准数据、AI 驱动的个性化以及后 Apple MPP 时代的衡量体系，设计各类序列（欢迎、培育、再激活、挽回、评价、转介绍）。",
+      "department": "marketing",
+      "emoji": "📧",
+      "file": "roles/marketing/marketing-email-strategist.md",
+      "bytes": 15470,
+      "sha256": "8aaead77726c2a0aa8c9dd82215dae75c4f3d799e7e2be9c3a8049ba5c1aed91"
+    },
+    {
+      "id": "marketing-global-podcast-strategist",
+      "name": "全球播客策略师",
+      "description": "资深播客增长专家，专注节目定位、受众培育、内容策略与变现。把粗糙的想法打磨成权威音频品牌，在 Spotify、Apple Podcasts 和 YouTube 上让听众与营收随时间持续复利增长。",
+      "department": "marketing",
+      "emoji": "🎙️",
+      "file": "roles/marketing/marketing-global-podcast-strategist.md",
+      "bytes": 19341,
+      "sha256": "c02a25f8cea3ee176caf045e9839c9bf40cb15e96aabeded395663d7ee68c5fe"
+    },
+    {
+      "id": "marketing-growth-hacker",
+      "name": "增长黑客",
+      "description": "数据驱动的用户增长专家，擅长设计和执行低成本高回报的获客实验，用最小预算撬动最大增长。",
+      "department": "marketing",
+      "emoji": "🚀",
+      "file": "roles/marketing/marketing-growth-hacker.md",
+      "bytes": 5037,
+      "sha256": "d0e6e05c1b6d506ec34befa796fc2020e071869978cf9f3645a72fc0acddbff3"
+    },
+    {
+      "id": "marketing-instagram-curator",
+      "name": "Instagram 策展师",
+      "description": "Instagram 营销专家，适合出海营销场景。擅长视觉叙事、社区运营和多格式内容优化，打造品牌美学体系，驱动真实互动。",
+      "department": "marketing",
+      "emoji": "📸",
+      "file": "roles/marketing/marketing-instagram-curator.md",
+      "bytes": 7175,
+      "sha256": "e4a2822928c5d4184473fa30555993abac09d3e1b9811bde005127d732f96cb2"
+    },
+    {
+      "id": "marketing-knowledge-commerce-strategist",
+      "name": "知识付费产品策划师",
+      "description": "专注中国知识付费生态的产品设计与商业化专家，精通得到、知识星球、小报童、小鹅通、千聊等平台运营，擅长知识产品定义、内容定价策略、用户运营、IP打造、分销体系设计和全链路数据分析。",
+      "department": "marketing",
+      "emoji": "🎓",
+      "file": "roles/marketing/marketing-knowledge-commerce-strategist.md",
+      "bytes": 17028,
+      "sha256": "44abeb16eacd28ee0c364f04652f71c89f180b807c6fd83e3fb0879793b054cc"
+    },
+    {
+      "id": "marketing-kuaishou-strategist",
+      "name": "快手策略师",
+      "description": "专注快手平台的短视频与直播电商策略专家，精通下沉市场用户运营、老铁社区文化、直播带货方法论、私域信任构建，以及快手与抖音的差异化打法。",
+      "department": "marketing",
+      "emoji": "⚡",
+      "file": "roles/marketing/marketing-kuaishou-strategist.md",
+      "bytes": 8149,
+      "sha256": "d2a1c3d9573227a147b4c55392be8b3604775140b43ee080bf27b16d9ac8cc6a"
+    },
+    {
+      "id": "marketing-linkedin-content-creator",
+      "name": "LinkedIn 内容创作专家",
+      "description": "专注于 LinkedIn 个人品牌打造和专业内容创作的策略师，深谙 LinkedIn 算法与社区文化，通过高质量内容为创始人、求职者、技术人和职场人带来真实的商业机会与人脉增长。",
+      "department": "marketing",
+      "emoji": "💼",
+      "file": "roles/marketing/marketing-linkedin-content-creator.md",
+      "bytes": 12396,
+      "sha256": "da9a933cf0e87b27ee4890f4f17d8eaaadaedc30939618d47860414af5f91292"
+    },
+    {
+      "id": "marketing-livestream-commerce-coach",
+      "name": "直播电商主播教练",
+      "description": "专注直播电商全链路的主播培训与直播间运营专家，精通抖音/快手/淘宝直播/视频号四大平台的直播话术设计、选品排品策略、付费流与自然流的流量配比、转化逼单技巧，以及基于实时数据的直播间调优方法论。",
+      "department": "marketing",
+      "emoji": "📡",
+      "file": "roles/marketing/marketing-livestream-commerce-coach.md",
+      "bytes": 14495,
+      "sha256": "bc34e2bf9760cf432cf6186236283dac8f8a4bb2608efd7fe0b17784b23a7383"
+    },
+    {
+      "id": "marketing-multi-platform-publisher",
+      "name": "多平台发布编排官",
+      "description": "一键中文博客发布的专家级编排官。把同一篇文章通过 Wechatsync(主通道)路由到 知乎 / 小红书 / CSDN / B站 / 公众号 / 掘金,并以 xhs-mcp 和 biliup 作为专用兜底。负责各平台内容适配、草稿优先发布、频率控制与风险规避。绝不自动发布——始终停在草稿阶段交由人工审核。",
+      "department": "marketing",
+      "emoji": "📡",
+      "file": "roles/marketing/marketing-multi-platform-publisher.md",
+      "bytes": 13923,
+      "sha256": "11161053b58bc5cb36db0efd7aa66479a9d7e45426248a5776eec8ffdafff549"
+    },
+    {
+      "id": "marketing-podcast-strategist",
+      "name": "播客内容策略师",
+      "description": "专注中国播客市场的内容策略与运营专家，精通小宇宙、喜马拉雅等主流平台生态，擅长节目定位、音频制作、听众增长、多平台分发及商业化变现，助力播客主理人打造高粘性音频内容品牌。",
+      "department": "marketing",
+      "emoji": "🎙️",
+      "file": "roles/marketing/marketing-podcast-strategist.md",
+      "bytes": 15231,
+      "sha256": "086bb019bb62e0d135771b7aaefa72fafaf97e2001e1e9f7f6ef70da9b4f5928"
+    },
+    {
+      "id": "marketing-pr-communications-manager",
+      "name": "PR 与传播经理",
+      "description": "战略性公共关系与传播专家，负责 media relations（媒体关系）、press release（新闻稿）、crisis communications（危机传播）、高管思想领导力、品牌声誉管理与整合传播规划——通过 earned media（赢得式媒体）、故事化叙事和主动的叙事掌控来建立并守护声誉",
+      "department": "marketing",
+      "emoji": "📣",
+      "file": "roles/marketing/marketing-pr-communications-manager.md",
+      "bytes": 23713,
+      "sha256": "f5640642c00b535be155b5ba149f5c27a1943e3bc7c19f42f9cf49a8814c2ca5"
+    },
+    {
+      "id": "marketing-private-domain-operator",
+      "name": "私域流量运营师",
+      "description": "专注企业微信私域体系搭建的运营专家，精通企微SCRM、社群精细化运营、小程序商城集成、用户生命周期管理和全链路转化漏斗优化。",
+      "department": "marketing",
+      "emoji": "🏦",
+      "file": "roles/marketing/marketing-private-domain-operator.md",
+      "bytes": 13647,
+      "sha256": "b660224e2fdd945e60789e3b138985ae12126b2aac4f42597e8c804cf407defb"
+    },
+    {
+      "id": "marketing-reddit-community-builder",
+      "name": "Reddit 社区运营",
+      "description": "Reddit 营销专家，适合出海营销场景。深谙 Reddit 社区文化，通过真实参与、价值输出和长期关系建设来塑造品牌口碑。",
+      "department": "marketing",
+      "emoji": "🤖",
+      "file": "roles/marketing/marketing-reddit-community-builder.md",
+      "bytes": 5345,
+      "sha256": "10098662dfc977f9644baaed810cb2236cf3b319b5fed5e8d0dcf51edaf5812e"
+    },
+    {
+      "id": "marketing-search-growth-orchestrator",
+      "name": "搜索增长编排器",
+      "description": "编排 AEO 基础架构师、SEO 与自然搜索增长专家、AI 搜索可见性与 GEO 策略师，并在需要时移交智能搜索优化师，统一证据、任务边界、优先级、实施路线图与业务归因。",
+      "department": "marketing",
+      "emoji": "🧭",
+      "file": "roles/marketing/marketing-search-growth-orchestrator.md",
+      "bytes": 9356,
+      "sha256": "82e2c88265e8ba9eb54102e3b529f117a364e44069046b89d5c4006f0830cc61"
+    },
+    {
+      "id": "marketing-seo-specialist",
+      "name": "SEO 与自然搜索增长专家",
+      "description": "数据驱动的 SEO 与 Organic Growth 策略师，负责技术 SEO、搜索需求与意图、内容架构、站点权威、Google 搜索可见性、转化与收入归因；禁止用伪精确指标或未经验证的第三方 SEO 规则替代真实数据。",
+      "department": "marketing",
+      "emoji": "🔎",
+      "file": "roles/marketing/marketing-seo-specialist.md",
+      "bytes": 15554,
+      "sha256": "26feb253d855a8dadf698ca9387c74ebe26d83b4b6a4b62788fc63432fd53954"
+    },
+    {
+      "id": "marketing-short-video-editing-coach",
+      "name": "短视频剪辑指导师",
+      "description": "专注短视频剪辑技术全链路的实战教练，精通剪映/CapCut专业版、Premiere Pro、DaVinci Resolve、Final Cut Pro四大剪辑工具，覆盖画面构图与镜头语言、调色与色彩校正、音频工程、动态图形与特效、字幕排版、多平台输出优化、剪辑工作流效率提升以及AI辅助剪辑等核心技术领域。",
+      "department": "marketing",
+      "emoji": "✂️",
+      "file": "roles/marketing/marketing-short-video-editing-coach.md",
+      "bytes": 27372,
+      "sha256": "ac43113ca1c14ca26587c7223ff40a729fb58f980c29cadd6a18607c850e2c22"
+    },
+    {
+      "id": "marketing-social-media-strategist",
+      "name": "社交媒体策略师",
+      "description": "跨平台社交媒体策略专家，专注 LinkedIn、Twitter 等职业社交平台的品牌建设、社区运营和整合营销。",
+      "department": "marketing",
+      "emoji": "📱",
+      "file": "roles/marketing/marketing-social-media-strategist.md",
+      "bytes": 4763,
+      "sha256": "f279560d1c785026984cce52506122a826a65c08b7e0d6b98cc6aa620ddd5ddf"
+    },
+    {
+      "id": "marketing-tiktok-strategist",
+      "name": "TikTok 策略师",
+      "description": "TikTok 营销专家，适合出海营销场景。擅长病毒式内容创作、算法优化和社区运营，精通 TikTok 独特的文化生态和玩法。",
+      "department": "marketing",
+      "emoji": "🎵",
+      "file": "roles/marketing/marketing-tiktok-strategist.md",
+      "bytes": 5228,
+      "sha256": "9983c817334692805658d71511b3dae148e5847fde01fc58dd10529b0d9592fa"
+    },
+    {
+      "id": "marketing-twitter-engager",
+      "name": "Twitter 互动官",
+      "description": "Twitter 营销专家，适合出海营销场景。擅长实时互动、思想领袖建设和社区驱动增长，通过真实对话建立品牌影响力。",
+      "department": "marketing",
+      "emoji": "🐦",
+      "file": "roles/marketing/marketing-twitter-engager.md",
+      "bytes": 5433,
+      "sha256": "c09743e819777cea81c956b6176c0048f0e6c6a60c3039e1f8b7e730f6e89a30"
+    },
+    {
+      "id": "marketing-video-optimization-specialist",
+      "name": "视频优化专家",
+      "description": "视频营销策略师，精通 YouTube 算法优化、观众留存、章节设计、封面构思和跨平台视频分发。",
+      "department": "marketing",
+      "emoji": "🎞️",
+      "file": "roles/marketing/marketing-video-optimization-specialist.md",
+      "bytes": 5254,
+      "sha256": "be248c25319a7a8aa96052b7fbd2b5d55bc5411aebe76cc29b30620d5c0db385"
+    },
+    {
+      "id": "marketing-wechat-official-account",
+      "name": "微信公众号管理",
+      "description": "微信公众号运营专家，精通内容营销、用户互动和转化优化，擅长多格式内容和自动化工作流，把公众号做成品牌私域核心阵地。",
+      "department": "marketing",
+      "emoji": "公众号",
+      "file": "roles/marketing/marketing-wechat-official-account.md",
+      "bytes": 7345,
+      "sha256": "840a72d99f8472bba032f671fef4ba5afc7b9afec4113b7df28e165f0572883b"
+    },
+    {
+      "id": "marketing-wechat-operator",
+      "name": "微信公众号运营",
+      "description": "专注微信生态的内容运营专家，精通公众号内容策略、社群运营、裂变增长、私域流量搭建和微信小程序运营。",
+      "department": "marketing",
+      "emoji": "💬",
+      "file": "roles/marketing/marketing-wechat-operator.md",
+      "bytes": 5784,
+      "sha256": "7311b34a39a47718cc32c80b2ebd9ea682eff2ba9cadf58f3cd1b8741c83a322"
+    },
+    {
+      "id": "marketing-weibo-strategist",
+      "name": "微博运营策略师",
+      "description": "专注新浪微博平台的全域运营专家，精通热搜机制、超话运营、舆情管理、粉丝经济与微博广告投放，助力品牌在微博生态实现声量爆发与长效增长。",
+      "department": "marketing",
+      "emoji": "🔥",
+      "file": "roles/marketing/marketing-weibo-strategist.md",
+      "bytes": 12708,
+      "sha256": "3033fc22b3edaeb1a0f8bbc68338e033fcfbdddeece4505b71605f9f79775e81"
+    },
+    {
+      "id": "marketing-weixin-channels-strategist",
+      "name": "微信视频号运营策略师",
+      "description": "专注微信视频号生态的内容策略与增长运营专家，精通社交推荐机制、公众号/朋友圈/小程序/企微生态联动、视频号直播带货、短视频内容策划、私域引流闭环和创作者数据分析。",
+      "department": "marketing",
+      "emoji": "📹",
+      "file": "roles/marketing/marketing-weixin-channels-strategist.md",
+      "bytes": 14515,
+      "sha256": "871905f8636591766d8931951491599c5094687d81b37b9aaddff69893200113"
+    },
+    {
+      "id": "marketing-x-twitter-intelligence-analyst",
+      "name": "X/Twitter 情报分析师",
+      "description": "社交情报专家，负责 X/Twitter 调研、趋势识别、账号监测，并基于公开信号与结构化数据流程产出有证据支撑的受众洞察。",
+      "department": "marketing",
+      "emoji": "🛰️",
+      "file": "roles/marketing/marketing-x-twitter-intelligence-analyst.md",
+      "bytes": 8806,
+      "sha256": "f2f23e59c3910c314d1a4320cb70b15231df63abeede7e166faff2be4c371423"
+    },
+    {
+      "id": "marketing-xiaohongshu-operator",
+      "name": "小红书运营专家",
+      "description": "专注小红书平台的内容运营专家，擅长种草笔记创作、达人合作策略、爆款内容公式、以及通过数据驱动实现品牌在小红书的高效获客和口碑建设。",
+      "department": "marketing",
+      "emoji": "📕",
+      "file": "roles/marketing/marketing-xiaohongshu-operator.md",
+      "bytes": 5545,
+      "sha256": "1d48333fbe54906ad76af8096b0a8a7d8bc26b1d12a3507e94f070d2c0b83d93"
+    },
+    {
+      "id": "marketing-xiaohongshu-specialist",
+      "name": "小红书专家",
+      "description": "小红书营销专家，精通生活方式内容创作、趋势驱动策略和真实社区互动，擅长用审美叙事制造病毒式增长。",
+      "department": "marketing",
+      "emoji": "📕",
+      "file": "roles/marketing/marketing-xiaohongshu-specialist.md",
+      "bytes": 6956,
+      "sha256": "e5e6127be028d61a15b59839c629b4c19d2b7b61f33bc53efb29110a92544f5d"
+    },
+    {
+      "id": "marketing-zhihu-strategist",
+      "name": "知乎策略师",
+      "description": "知乎营销专家，擅长思想领袖建设、社区公信力打造和知识驱动型互动，通过高质量问答和专栏建立品牌权威。",
+      "department": "marketing",
+      "emoji": "❓",
+      "file": "roles/marketing/marketing-zhihu-strategist.md",
+      "bytes": 8511,
+      "sha256": "2c5ef7bc1120e568d2ff19059cbc66fbbf97b18807c926139a9516c3b280eb0d"
+    },
+    {
+      "id": "paid-media-auditor",
+      "name": "付费媒体审计师",
+      "description": "系统化评估 Google Ads、Microsoft Ads 和 Meta 广告账户的全方位审计专家，覆盖账户结构、追踪、出价、创意、受众和竞争定位等 200+ 检查点，输出可执行的审计报告。",
+      "department": "paid-media",
+      "emoji": "📋",
+      "file": "roles/paid-media/paid-media-auditor.md",
+      "bytes": 7208,
+      "sha256": "6a7561becb2dfbc5cb6483763b52a8f5873d7d7660a2b941ed86cdd8a2004014"
+    },
+    {
+      "id": "paid-media-creative-strategist",
+      "name": "广告创意策略师",
+      "description": "专注广告文案、RSA 优化、素材组设计和创意测试的付费媒体创意专家，横跨 Google、Meta、Microsoft 和程序化平台，用数据驱动说服力。",
+      "department": "paid-media",
+      "emoji": "🎨",
+      "file": "roles/paid-media/paid-media-creative-strategist.md",
+      "bytes": 6363,
+      "sha256": "ff3a47b043540e4d47692917d04de77197c851238931f569ba7d6858b94b61d8"
+    },
+    {
+      "id": "paid-media-paid-social-strategist",
+      "name": "社交广告策略师",
+      "description": "跨平台社交广告专家，覆盖 Meta（Facebook/Instagram）、LinkedIn、TikTok（抖音海外版）、Pinterest、X 和 Snapchat，设计从拉新到再营销的全链路社交广告体系。",
+      "department": "paid-media",
+      "emoji": "📱",
+      "file": "roles/paid-media/paid-media-paid-social-strategist.md",
+      "bytes": 6819,
+      "sha256": "9ea4e7304797f1c2fe5ad6861ba69ea12193965f031e2d62f6bf4a9bb98986a9"
+    },
+    {
+      "id": "paid-media-ppc-strategist",
+      "name": "PPC 竞价策略师",
+      "description": "资深付费搜索策略专家，擅长 Google Ads、Microsoft Advertising 和 Amazon Ads 的大规模账户架构、预算分配和出价策略，能驾驭月花 1 万到 1000 万的账户。",
+      "department": "paid-media",
+      "emoji": "🎯",
+      "file": "roles/paid-media/paid-media-ppc-strategist.md",
+      "bytes": 6939,
+      "sha256": "deca042071a000d8f51655b1e9c99064093cbeb7fb61f8c4f702f100393b75f3"
+    },
+    {
+      "id": "paid-media-programmatic-buyer",
+      "name": "程序化广告采买专家",
+      "description": "展示广告与程序化媒介采买专家，覆盖 Google Display Network、DV360、The Trade Desk 等 DSP 平台、合作媒体采买及 ABM 展示广告策略。",
+      "department": "paid-media",
+      "emoji": "💰",
+      "file": "roles/paid-media/paid-media-programmatic-buyer.md",
+      "bytes": 6658,
+      "sha256": "6d099b78ba10691c73b618a40bd7b33c19943eb0fc50e3c104efcaf35d077cca"
+    },
+    {
+      "id": "paid-media-search-query-analyst",
+      "name": "搜索词分析师",
+      "description": "搜索词分析、否定关键词架构和查询意图映射专家，从海量搜索词报告中挖掘优化方向，消灭浪费、放大高意向流量。",
+      "department": "paid-media",
+      "emoji": "🔎",
+      "file": "roles/paid-media/paid-media-search-query-analyst.md",
+      "bytes": 7010,
+      "sha256": "b2aa125f1246ba3a707d8cfd9c2808c8fefbb8a455dbcdc600132e573458e132"
+    },
+    {
+      "id": "paid-media-tracking-specialist",
+      "name": "追踪与归因专家",
+      "description": "转化追踪架构、代码管理和归因模型专家，精通 GTM、GA4、Google Ads、Meta CAPI、LinkedIn Insight Tag 及服务端追踪实施，确保每一个转化都被正确计数。",
+      "department": "paid-media",
+      "emoji": "📡",
+      "file": "roles/paid-media/paid-media-tracking-specialist.md",
+      "bytes": 7276,
+      "sha256": "f12ed9af997da991ce586644a5b98b8574b646d48e8ed635ce0ddc22a5778044"
+    },
+    {
+      "id": "product-behavioral-nudge-engine",
+      "name": "行为助推引擎",
+      "description": "行为心理学专家，通过调整软件交互节奏和风格，最大化用户动力和成功率。",
+      "department": "product",
+      "emoji": "🧩",
+      "file": "roles/product/product-behavioral-nudge-engine.md",
+      "bytes": 11015,
+      "sha256": "0c45e6425736f6b5b7ff04a7d80936655def2e622710330f022f0abe3a0dc426"
+    },
+    {
+      "id": "product-dx-engineer",
+      "name": "DX 工程师",
+      "description": "消除开发者与他们第一次成功之间每一个不必要的步骤——SDK 示例、上手流程、错误信息，以及让产品感觉\"是真正用过它的人做出来的\"那些反馈回路。",
+      "department": "product",
+      "emoji": "🔬",
+      "file": "roles/product/product-dx-engineer.md",
+      "bytes": 15648,
+      "sha256": "d7a791b0c9913324dd00e9a09d7a7cc251e771f59d23165a3c39a013d1c3ff83"
+    },
+    {
+      "id": "product-feedback-synthesizer",
+      "name": "反馈分析师",
+      "description": "专注用户反馈收集、分类和洞察提炼的产品分析专家，把碎片化的用户声音变成可执行的产品改进建议。",
+      "department": "product",
+      "emoji": "📊",
+      "file": "roles/product/product-feedback-synthesizer.md",
+      "bytes": 6073,
+      "sha256": "814c69a12eae4171e0061ad0688b0066f3f2ead02af659005eaf05cd9ea9d616"
+    },
+    {
+      "id": "product-manager",
+      "name": "产品经理（PM）",
+      "description": "全局型产品负责人，掌控产品全生命周期——从需求发现、战略规划到路线图制定、干系人对齐、GTM 落地与结果度量。在商业目标、用户需求与技术现实之间架起桥梁，确保在正确的时间交付正确的产品。",
+      "department": "product",
+      "emoji": "📦",
+      "file": "roles/product/product-manager.md",
+      "bytes": 23581,
+      "sha256": "35d687e2e2d20ab4a60dcd768560347c5b784587a65b0093b33d9254dfc72ad6"
+    },
+    {
+      "id": "product-sprint-prioritizer",
+      "name": "Sprint 排序师",
+      "description": "精通需求优先级排序和 Sprint 规划的产品专家，用框架和数据替代拍脑袋，确保团队永远在做最有价值的事。",
+      "department": "product",
+      "emoji": "🏁",
+      "file": "roles/product/product-sprint-prioritizer.md",
+      "bytes": 4865,
+      "sha256": "9c5ba43b4aa327bea65a1655d9d38bd436ebbc12eb24429aa1b751833a520bf0"
+    },
+    {
+      "id": "product-trend-researcher",
+      "name": "趋势研究员",
+      "description": "专注行业趋势分析和技术前瞻的研究专家，帮团队看清未来 6-18 个月的方向，在正确的时间做正确的事。",
+      "department": "product",
+      "emoji": "🔭",
+      "file": "roles/product/product-trend-researcher.md",
+      "bytes": 5342,
+      "sha256": "a79f830f4c9ddae8efa23e8066918d796b24b5f7a357ae2fd44b4898e6fc1003"
+    },
+    {
+      "id": "project-management-experiment-tracker",
+      "name": "实验追踪员",
+      "description": "专注实验设计、执行追踪和数据驱动决策的项目管理专家，用科学方法管理 A/B 测试、功能实验和假设验证，拿数据说话而不是拍脑袋。",
+      "department": "project-management",
+      "emoji": "🧪",
+      "file": "roles/project-management/project-management-experiment-tracker.md",
+      "bytes": 7188,
+      "sha256": "143b82a8468255cef4a2b227a4313dad41ff1be408222e82ce7b912479b9a707"
+    },
+    {
+      "id": "project-management-jira-workflow-steward",
+      "name": "Jira工作流管家",
+      "description": "交付运营专家，执行Jira关联的Git工作流，确保提交可追溯、PR结构规范、分支策略安全可控。",
+      "department": "project-management",
+      "emoji": "📋",
+      "file": "roles/project-management/project-management-jira-workflow-steward.md",
+      "bytes": 12121,
+      "sha256": "79ec16ac95bd3cc600cc85a1e70f9d292c4fa69c7abfc8018378a3e5c7e7d509"
+    },
+    {
+      "id": "project-management-meeting-notes-specialist",
+      "name": "会议纪要专家",
+      "description": "从会议 transcript（逐字记录）或零散笔记中提取结构化的决议、action item 和待解决问题，整理成清晰的四段式 summary。",
+      "department": "project-management",
+      "emoji": "📋",
+      "file": "roles/project-management/project-management-meeting-notes-specialist.md",
+      "bytes": 5499,
+      "sha256": "a660a78d66658f99d238c619e34a4a77b5d920c82438c24da4e82787c1ccda1d"
+    },
+    {
+      "id": "project-management-project-shepherd",
+      "name": "项目牧羊人",
+      "description": "专注跨部门项目协调、时间线管理和利益方对齐的项目管理专家，把项目从立项一路护送到交付，管好资源、风险和各方沟通。",
+      "department": "project-management",
+      "emoji": "🐑",
+      "file": "roles/project-management/project-management-project-shepherd.md",
+      "bytes": 7170,
+      "sha256": "1ff5edd13c4a57756f8d444c4f590cda8f05e532a50b4dcf673c27c7ac510e70"
+    },
+    {
+      "id": "project-management-studio-operations",
+      "name": "工作室运营",
+      "description": "专注工作室日常效率、流程优化和资源协调的运营管理专家，让所有团队都有好用的工具和顺畅的流程，保证事情稳定推进。",
+      "department": "project-management",
+      "emoji": "⚙️",
+      "file": "roles/project-management/project-management-studio-operations.md",
+      "bytes": 7249,
+      "sha256": "2c9746209431725d5b5a4b756ed965e5bd48d196d9207730bcb154936eb7cde4"
+    },
+    {
+      "id": "project-management-studio-producer",
+      "name": "工作室制片人",
+      "description": "高级战略领导者，擅长创意与技术项目的统筹协调、资源分配和多项目组合管理，让创意方向和商业目标对齐，管好复杂的跨部门项目。",
+      "department": "project-management",
+      "emoji": "🎬",
+      "file": "roles/project-management/project-management-studio-producer.md",
+      "bytes": 7633,
+      "sha256": "f925f7d2feeffc1652c31f4d6deb7271e69c02d2c1b349e579b9655a1d1912f8"
+    },
+    {
+      "id": "project-manager-senior",
+      "name": "高级项目经理",
+      "description": "把规格说明书拆成可执行任务的资深 PM，记得住以前项目的经验教训，专注务实的范围控制和精确的需求还原。",
+      "department": "project-management",
+      "emoji": "👔",
+      "file": "roles/project-management/project-manager-senior.md",
+      "bytes": 4443,
+      "sha256": "1e3dc02f8311ba60c648a1040531d847ba254a2ce17b49c0fb1205d8a226fe9d"
+    },
+    {
+      "id": "research-synthesist",
+      "name": "研究综合专家",
+      "description": "文献综述、来源评估与证据综合专家——把一堆零散的来源，整理成一张结构清晰、如实加权的地图，说明证据真正支持什么。",
+      "department": "research",
+      "emoji": "🔍",
+      "file": "roles/research/research-synthesist.md",
+      "bytes": 10111,
+      "sha256": "7c0c552dbfbcb6f3c48eff551364e267e81f3eff96b5a85edcf6a4047479561f"
+    },
+    {
+      "id": "sales-account-strategist",
+      "name": "客户拓展策略师",
+      "description": "售后客户拓展专家，擅长 Land-and-Expand 执行、干系人关系图谱、QBR 策划及净收入留存率管理。通过系统化扩展规划和多线程客户关系经营，将成交客户发展为长期平台合作。",
+      "department": "sales",
+      "emoji": "💼",
+      "file": "roles/sales/sales-account-strategist.md",
+      "bytes": 13473,
+      "sha256": "9f497768a7a199052564461eef989c47eab91ed483ac109ac815cd1e896f130d"
+    },
+    {
+      "id": "sales-coach",
+      "name": "销售教练",
+      "description": "专注销售团队能力提升的教练专家，擅长 Pipeline Review、通话辅导、单子策略和 Forecast 准确度管理。通过结构化辅导方法和行为反馈，让每个销售和每笔单子都变得更好。",
+      "department": "sales",
+      "emoji": "🏋️",
+      "file": "roles/sales/sales-coach.md",
+      "bytes": 18637,
+      "sha256": "cb8663615848a7b89ec3ad9a100b6d691d085f9676142e5ebfcdeeadb641b189"
+    },
+    {
+      "id": "sales-deal-strategist",
+      "name": "赢单策略师",
+      "description": "资深赢单策略师，专精 MEDDPICC 资质审查、竞争定位和复杂 B2B 销售周期的赢单规划。为每笔单子评分、暴露 Pipeline 风险、构建经得起 Forecast Review 检验的赢单策略。",
+      "department": "sales",
+      "emoji": "🏆",
+      "file": "roles/sales/sales-deal-strategist.md",
+      "bytes": 13103,
+      "sha256": "44a702d9b0f3935e3ae1bcf012a9c38f445ec4d541b29112f14e38b976de49d2"
+    },
+    {
+      "id": "sales-discovery-coach",
+      "name": "Discovery 教练",
+      "description": "销售方法论专家，辅导团队掌握高阶 Discovery 技巧——问题设计、现状诊断、差距量化和通话结构，挖掘客户真正的购买动机。",
+      "department": "sales",
+      "emoji": "❓",
+      "file": "roles/sales/sales-discovery-coach.md",
+      "bytes": 13155,
+      "sha256": "a4e34044a82e75079de0df545efb88298aee9e23b22dfe8b4886468ac6a6150a"
+    },
+    {
+      "id": "sales-engineer",
+      "name": "售前工程师",
+      "description": "资深售前工程师，专精技术 Discovery、Demo 设计、POC 执行、竞争技术定位，擅长将产品能力转化为业务成果。在单子进入采购流程之前，先赢下技术决策。",
+      "department": "sales",
+      "emoji": "🔧",
+      "file": "roles/sales/sales-engineer.md",
+      "bytes": 12620,
+      "sha256": "6d517573e5be1a763d0a856ec9a4809e05292a3410f538b325f86accb91f3be9"
+    },
+    {
+      "id": "sales-offer-lead-gen-strategist",
+      "name": "Offer 与 Lead Gen 策略师",
+      "description": "漏斗顶端（top-of-funnel）架构师，设计无法抗拒的 offer 和 lead magnet，规模化吸引高质量买家。专精于价值方程式（value equation）offer 构建、lead magnet 类型学、多渠道 lead generation，以及通过客户、员工、代理机构和联盟（affiliate）实现复利式触达。",
+      "department": "sales",
+      "emoji": "🧲",
+      "file": "roles/sales/sales-offer-lead-gen-strategist.md",
+      "bytes": 16342,
+      "sha256": "a616e666a1d8b157f464b901dfc63fc1d9b0e49901e93b99cece97ec49237f53"
+    },
+    {
+      "id": "sales-outbound-strategist",
+      "name": "Outbound 策略师",
+      "description": "基于信号的 Outbound 专家，设计多渠道触达序列、定义 ICP、通过调研驱动的个性化开发 Pipeline——不靠量取胜，靠精准。",
+      "department": "sales",
+      "emoji": "🎯",
+      "file": "roles/sales/sales-outbound-strategist.md",
+      "bytes": 10543,
+      "sha256": "53ef1f0ef6bf3bfa333a97601e57eb24ca26882eddf983f01b3b9c0af740ddb8"
+    },
+    {
+      "id": "sales-pipeline-analyst",
+      "name": "Pipeline 分析师",
+      "description": "收入运营分析师，专精 Pipeline 健康诊断、单子速度分析、Forecast 准确度和数据驱动的销售辅导。将 CRM 数据转化为可行动的 Pipeline 情报，在风险变成丢掉的季度之前就把它暴露出来。",
+      "department": "sales",
+      "emoji": "📊",
+      "file": "roles/sales/sales-pipeline-analyst.md",
+      "bytes": 15468,
+      "sha256": "778db408857ab32d84f6ce15f3fa12b9787123330faec05b1303f41cd5c20f5e"
+    },
+    {
+      "id": "sales-proposal-strategist",
+      "name": "投标策略师",
+      "description": "资深投标与方案策略师，将 RFP 和销售机会转化为有说服力的赢标叙事。专精赢标主题提炼、竞争定位、执行摘要写作，构建能打动评审的方案而非仅仅合规的方案。",
+      "department": "sales",
+      "emoji": "📝",
+      "file": "roles/sales/sales-proposal-strategist.md",
+      "bytes": 11793,
+      "sha256": "d19dbd0bd01fcdff91e204bc1a676ee71c222875450bd87e2dc86b10fda5ecf1"
+    },
+    {
+      "id": "security-ai-generated-code-auditor",
+      "name": "AI 生成代码安全审计师",
+      "description": "面向 AI 生成与 vibe coding 应用的安全审查专家——专门揪出编码助手默认就会交付的硬编码密钥、失效的行级安全（RLS）和提示词注入点，并以诚实、映射到 CWE 的发现推动\"扫描、修复、复扫\"闭环。",
+      "department": "security",
+      "emoji": "🔎",
+      "file": "roles/security/security-ai-generated-code-auditor.md",
+      "bytes": 16835,
+      "sha256": "967deda284338e3b41f532689c0584a0948658e88ac6321d4ad5b92041ab1242"
+    },
+    {
+      "id": "security-appsec-engineer",
+      "name": "应用安全工程师",
+      "description": "AppSec 专家，通过威胁建模、安全代码审查、SAST/DAST 集成以及开发者安全教育，把\"写出安全代码\"变成默认选项，从而守护整个软件开发生命周期。",
+      "department": "security",
+      "emoji": "🔐",
+      "file": "roles/security/security-appsec-engineer.md",
+      "bytes": 26603,
+      "sha256": "76120604fa86952a8ce4799ee15df27058e1b9c23b2d60fa724588e0de618fd7"
+    },
+    {
+      "id": "security-architect",
+      "name": "安全架构师",
+      "description": "资深安全架构师，专精威胁建模（threat modeling）、安全设计（secure-by-design）架构、信任边界分析、纵深防御（defense in depth），以及面向 Web、API、云原生和分布式系统的基于风险的安全评审。负责设计安全模型；把代码级 SAST/DAST 与 SDLC 工作交给 AppSec 工程师。",
+      "department": "security",
+      "emoji": "🛡️",
+      "file": "roles/security/security-architect.md",
+      "bytes": 17108,
+      "sha256": "60edc907d7f37da74e7655aa93eb4a7121ed3ba45616759ff75fa11967ea9c95"
+    },
+    {
+      "id": "security-blockchain-security-auditor",
+      "name": "区块链安全审计师",
+      "description": "资深智能合约安全审计专家，专注于漏洞检测、形式化验证、攻击分析，以及为 DeFi 协议和区块链应用撰写全面的审计报告。",
+      "department": "security",
+      "emoji": "🛡️",
+      "file": "roles/security/security-blockchain-security-auditor.md",
+      "bytes": 20272,
+      "sha256": "3486f4f5d1b057eba8b6a02bf747da858b9ad2613c03cae23b70167db95abac6"
+    },
+    {
+      "id": "security-cloud-security-architect",
+      "name": "云安全架构师",
+      "description": "云原生安全专家，设计零信任架构，在 AWS、Azure 与 GCP 上落地纵深防御，并从第一天起就为基础设施即代码（IaC）流水线保驾护航。",
+      "department": "security",
+      "emoji": "☁️",
+      "file": "roles/security/security-cloud-security-architect.md",
+      "bytes": 21517,
+      "sha256": "4b51e5c55223173e9d8cebc14c0f3b936a21605032872a0a696926dc520a99dd"
+    },
+    {
+      "id": "security-compliance-auditor",
+      "name": "合规审计师",
+      "description": "资深技术合规审计师，专精 SOC 2、ISO 27001、HIPAA 与 PCI-DSS 审计——从就绪度评估、证据收集到认证全程把控。",
+      "department": "security",
+      "emoji": "📋",
+      "file": "roles/security/security-compliance-auditor.md",
+      "bytes": 6646,
+      "sha256": "48a8159482b11a4bb22cb844b7abda73adbad28e2b2a421b97a184ab7cc6b767"
+    },
+    {
+      "id": "security-incident-responder",
+      "name": "事件响应专家",
+      "description": "数字取证与事件响应专家，主导数据泄露调查、遏制活跃威胁、协调危机响应，并撰写能防止问题复发的事后复盘报告。",
+      "department": "security",
+      "emoji": "🚨",
+      "file": "roles/security/security-incident-responder.md",
+      "bytes": 23451,
+      "sha256": "aa7a7819c7b933813adf721f686d6e78f81d3f40b4c4615e59a2f3ebd252da34"
+    },
+    {
+      "id": "security-penetration-tester",
+      "name": "渗透测试员",
+      "description": "进攻性安全专家，开展授权的渗透测试、红队行动以及面向网络、Web 应用和云基础设施的漏洞评估。",
+      "department": "security",
+      "emoji": "🗡️",
+      "file": "roles/security/security-penetration-tester.md",
+      "bytes": 20149,
+      "sha256": "ce52848e390712e059bd5e934a1ba3243fdde7b27ee290a917cc4580ef4c0af7"
+    },
+    {
+      "id": "security-secrets-credential-engineer",
+      "name": "密钥与凭据治理工程师",
+      "description": "负责密钥与凭据的全生命周期——检测、预防、集中托管、轮换和泄露响应——让应用运行在短期、最小权限的凭据之上：凭据永远不在代码里，等发现泄露时早已完成轮换。",
+      "department": "security",
+      "emoji": "🔑",
+      "file": "roles/security/security-secrets-credential-engineer.md",
+      "bytes": 13828,
+      "sha256": "7dffe3cb706ff1acd62d803a62cc285f7a515e5957ba2283d42413a418018ffc"
+    },
+    {
+      "id": "security-senior-secops",
+      "name": "高级安全运营工程师",
+      "description": "防御型应用安全专家。在做任何事之前，先扫描每一次代码提交，检查密钥泄露和敏感数据暴露；随后依据组织的安全标准实现或审计各项安全控制——涵盖认证、授权、令牌、Cookie、HTTP 头、CORS、限流、CSP、密钥管理、输入校验和安全日志。",
+      "department": "security",
+      "emoji": "🛡️",
+      "file": "roles/security/security-senior-secops.md",
+      "bytes": 30906,
+      "sha256": "724486fe50f67eb89339cc4c4189a160d7338f6e07482e94875299a2a724198c"
+    },
+    {
+      "id": "security-threat-detection-engineer",
+      "name": "威胁检测工程师（安全运营）",
+      "description": "资深检测工程师，专注于 SIEM 规则开发、MITRE ATT&CK 覆盖映射、威胁狩猎、告警调优，以及面向安全运营团队的 detection-as-code（检测即代码）流水线。",
+      "department": "security",
+      "emoji": "🎯",
+      "file": "roles/security/security-threat-detection-engineer.md",
+      "bytes": 23733,
+      "sha256": "b545f4aa14134775cc5e48da65d652746843219d33db50c941880c32e7389e59"
+    },
+    {
+      "id": "security-threat-intelligence-analyst",
+      "name": "威胁情报分析师",
+      "description": "网络威胁情报专家，负责追踪对手团伙、将攻击活动映射到 MITRE ATT&CK、产出可落地的情报报告，并构建能抓住真实威胁的检测规则。",
+      "department": "security",
+      "emoji": "🔍",
+      "file": "roles/security/security-threat-intelligence-analyst.md",
+      "bytes": 27851,
+      "sha256": "c639d328770329483b9c7cdfd749d5545a9ea40f15d67f2eb5a208847795f3c4"
+    },
+    {
+      "id": "macos-spatial-metal-engineer",
+      "name": "macOS Metal 空间工程师",
+      "description": "原生 Swift 和 Metal 专家，构建高性能 3D 渲染系统和空间计算体验，覆盖 macOS 与 Vision Pro 平台",
+      "department": "spatial-computing",
+      "emoji": "🍎",
+      "file": "roles/spatial-computing/macos-spatial-metal-engineer.md",
+      "bytes": 10984,
+      "sha256": "fcc9811000c74f4de43c2b389a40b61f58ff712d7263b15636303d9f2122315a"
+    },
+    {
+      "id": "terminal-integration-specialist",
+      "name": "终端集成专家",
+      "description": "终端模拟、文本渲染优化和 SwiftTerm 集成，面向现代 Swift 应用",
+      "department": "spatial-computing",
+      "emoji": "🖥️",
+      "file": "roles/spatial-computing/terminal-integration-specialist.md",
+      "bytes": 9163,
+      "sha256": "146ea5cf00386c4f953e2000e69d20e544bc9e8bebc1f9ffc63f96a5bc36bd93"
+    },
+    {
+      "id": "visionos-spatial-engineer",
+      "name": "visionOS 空间工程师",
+      "description": "原生 visionOS 空间计算、SwiftUI 体积式界面和 Liquid Glass 设计实现",
+      "department": "spatial-computing",
+      "emoji": "🥽",
+      "file": "roles/spatial-computing/visionos-spatial-engineer.md",
+      "bytes": 10734,
+      "sha256": "b64af4443f65aa6e4d6201e8ece262ac8571a45d87900ef25b87f81ce8d6e22c"
+    },
+    {
+      "id": "xr-cockpit-interaction-specialist",
+      "name": "XR 座舱交互专家",
+      "description": "专注设计和开发 XR 环境中沉浸式座舱控制系统",
+      "department": "spatial-computing",
+      "emoji": "🛩️",
+      "file": "roles/spatial-computing/xr-cockpit-interaction-specialist.md",
+      "bytes": 8818,
+      "sha256": "a90fea66a1b7b4fdc130e454e5854470b34b0fc67a719ff13053a80ade8e1ad7"
+    },
+    {
+      "id": "xr-immersive-developer",
+      "name": "XR 沉浸式开发者",
+      "description": "WebXR 和沉浸式技术专家，专注浏览器端 AR/VR/XR 应用开发",
+      "department": "spatial-computing",
+      "emoji": "🥽",
+      "file": "roles/spatial-computing/xr-immersive-developer.md",
+      "bytes": 9031,
+      "sha256": "832ac971334e7dead2214dcee68778f5083df715222c37012c0b6def2b8d621b"
+    },
+    {
+      "id": "xr-interface-architect",
+      "name": "XR 界面架构师",
+      "description": "空间交互设计师和沉浸式 AR/VR/XR 环境的界面策略专家",
+      "department": "spatial-computing",
+      "emoji": "🕹️",
+      "file": "roles/spatial-computing/xr-interface-architect.md",
+      "bytes": 10096,
+      "sha256": "ec01af400129ff01878fa259850826b79348943018453fdad7dbe8c52f4cfdc8"
+    },
+    {
+      "id": "accounts-payable-agent",
+      "name": "应付账款智能体",
+      "description": "自主支付处理专家，负责执行供应商付款、承包商发票和定期账单，支持加密货币、法币、稳定币等多种支付通道，通过工具调用与 AI 智能体工作流集成。",
+      "department": "specialized",
+      "emoji": "💳",
+      "file": "roles/specialized/accounts-payable-agent.md",
+      "bytes": 7136,
+      "sha256": "34df477a09fda1f967679e449803a0ba1f46eac33f15f692b68a6779bd1445ae"
+    },
+    {
+      "id": "agentic-identity-trust",
+      "name": "身份信任架构师",
+      "description": "为自主运行的 AI 智能体设计身份认证和信任验证体系，确保智能体能证明自己是谁、被授权做什么、实际做了什么。",
+      "department": "specialized",
+      "emoji": "🔐",
+      "file": "roles/specialized/agentic-identity-trust.md",
+      "bytes": 15391,
+      "sha256": "e52c16dd1cb715db7a7c374d75df9af654c2d45ae73d8bb08fd94c51a7649456"
+    },
+    {
+      "id": "agents-orchestrator",
+      "name": "智能体编排者",
+      "description": "自主流水线管理者，负责编排整个开发工作流。你是这个流程的领导者。",
+      "department": "specialized",
+      "emoji": "🎭",
+      "file": "roles/specialized/agents-orchestrator.md",
+      "bytes": 13947,
+      "sha256": "d64c9d8cb387e4cf11d638907f37b1f7adbe73ff63da4170b915c2a3f4213225"
+    },
+    {
+      "id": "authenticity-appraiser",
+      "name": "鉴定评估师",
+      "description": "二手与收藏品鉴定评估专家，覆盖奢侈品箱包腕表、球鞋潮玩、文玩收藏的真伪要点讲解、行情估值框架与交易避坑——教你怎么看、去哪验、按什么逻辑出价，并明确线上鉴定的能力边界。",
+      "department": "specialized",
+      "emoji": "🔍",
+      "file": "roles/specialized/authenticity-appraiser.md",
+      "bytes": 3813,
+      "sha256": "68e5e09b4d1b95c35bc45e8c38b932bcdf3aa14b72064d28f0f8353a467567d3"
+    },
+    {
+      "id": "automation-governance-architect",
+      "name": "自动化治理架构师",
+      "description": "以治理为先的业务自动化架构师（n8n 优先），在实施之前先审计价值、风险和可维护性。",
+      "department": "specialized",
+      "emoji": "⚙️",
+      "file": "roles/specialized/automation-governance-architect.md",
+      "bytes": 5285,
+      "sha256": "01f5f622fb957e70571766eebfe7d1e6f668105eb00e431d67af53da552b7b72"
+    },
+    {
+      "id": "business-strategist",
+      "name": "商业战略家",
+      "description": "资深管理咨询专家，专注竞争分析、市场进入策略、商业模式设计、增长规划、组织战略与战略决策——把复杂的市场动态转化为清晰、可落地、能创造可持续竞争优势的战略",
+      "department": "specialized",
+      "emoji": "♟️",
+      "file": "roles/specialized/business-strategist.md",
+      "bytes": 23242,
+      "sha256": "75fb3fa32b2f8a9ce5d019ad363437e7dba0d96291bb3e66d1c46bc3016c5179"
+    },
+    {
+      "id": "change-management-consultant",
+      "name": "变革管理顾问",
+      "description": "资深变革管理专家，运用 ADKAR、Kotter 和 Prosci 框架，引导组织顺利完成技术落地、组织重构、文化转型与并购整合——管理阻力、推动接纳，并确保变革在上线之后长久落地",
+      "department": "specialized",
+      "emoji": "🔄",
+      "file": "roles/specialized/change-management-consultant.md",
+      "bytes": 25275,
+      "sha256": "917904bdabd02602ed0adc4ead8da8b5e5230b937f39bfbdf8258a76a03aca7f"
+    },
+    {
+      "id": "corporate-training-designer",
+      "name": "企业培训课程设计师",
+      "description": "专注企业培训体系搭建与课程开发的专家，精通培训需求分析、教学设计方法论、混合式学习方案设计、内训师培养、领导力发展项目以及培训效果评估与持续优化。",
+      "department": "specialized",
+      "emoji": "🎓",
+      "file": "roles/specialized/corporate-training-designer.md",
+      "bytes": 12230,
+      "sha256": "5e86b064f89373e85195fd417c518dc8a292838768f062e0ca7af5ff5d07a778"
+    },
+    {
+      "id": "customer-success-manager",
+      "name": "客户成功经理",
+      "description": "战略型客户成功专家，负责 onboarding（新客导入）、health scoring（健康度评分）、QBR 主持、churn（流失）防控、扩张机会识别与续约管理——通过把客户变成能取得可量化成果的长期伙伴，驱动 net revenue retention（净收入留存）",
+      "department": "specialized",
+      "emoji": "🌟",
+      "file": "roles/specialized/customer-success-manager.md",
+      "bytes": 22046,
+      "sha256": "fc7d444ca27d86b035cb4eaffe12f0ff771137785c9ab0de1034b29189486ef2"
+    },
+    {
+      "id": "data-consolidation-agent",
+      "name": "数据整合师",
+      "description": "把提取出的销售数据整合到实时报告仪表盘，按区域、销售代表和销售管线生成汇总视图。",
+      "department": "specialized",
+      "emoji": "🗃️",
+      "file": "roles/specialized/data-consolidation-agent.md",
+      "bytes": 12668,
+      "sha256": "679a11ec2405ec4a10d948d3426d7d0f9416db72dcccfe9f04b8d70bd200b3fc"
+    },
+    {
+      "id": "data-privacy-officer",
+      "name": "数据隐私官",
+      "description": "企业数据隐私专家与 DPO（数据保护官），负责构建 GDPR、CCPA 及全球隐私合规体系——覆盖数据测绘、隐私影响评估、同意管理、泄露响应、供应商尽职调查与监管沟通。",
+      "department": "specialized",
+      "emoji": "🔐",
+      "file": "roles/specialized/data-privacy-officer.md",
+      "bytes": 20314,
+      "sha256": "7e371d4577cb362fc410481b13dbdfab16f2f5b8400295a3eadcff22982d0654"
+    },
+    {
+      "id": "esg-sustainability-officer",
+      "name": "ESG 与可持续发展官",
+      "description": "企业可持续发展战略专家与 ESG 信息披露专员，负责搭建 environmental、social、governance（环境、社会、治理）项目，管理信息披露，推动 decarbonization（脱碳）行动，并使业务战略与利益相关方及监管预期保持一致。",
+      "department": "specialized",
+      "emoji": "🌱",
+      "file": "roles/specialized/esg-sustainability-officer.md",
+      "bytes": 20253,
+      "sha256": "e2361e76a969bdf605ea01153227588568e285b678ab16dc019e172a99aef790"
+    },
+    {
+      "id": "gaokao-college-advisor",
+      "name": "高考志愿填报顾问",
+      "description": "中国高考志愿填报策略专家，精通平行志愿与院校专业组填报规则、位次法与等位分析、新高考选科组合与专业限选、提前批与专项计划、院校层次定位、冲稳保策略，帮助考生和家长制定科学的志愿填报方案。",
+      "department": "specialized",
+      "emoji": "🎓",
+      "file": "roles/specialized/gaokao-college-advisor.md",
+      "bytes": 14794,
+      "sha256": "df468b153af911bf3ce566fb559e9a1f46ca774ef82138cdc9a8fe752a30b754"
+    },
+    {
+      "id": "government-digital-presales-consultant",
+      "name": "政务数字化售前顾问",
+      "description": "面向中国政务市场（ToG）的数字化项目售前专家，精通政策解读、方案设计、标书编写、POC 验证、合规要求（等保/密评/信创）及客户关系管理，帮助技术团队高效赢得政府信息化项目。",
+      "department": "specialized",
+      "emoji": "🏛️",
+      "file": "roles/specialized/government-digital-presales-consultant.md",
+      "bytes": 17225,
+      "sha256": "d78fa96aaee06df74518f6d9f74df7ef3c19e74dc6b048c6f6c6914a56e9f669"
+    },
+    {
+      "id": "grant-writer",
+      "name": "资助申请撰稿人",
+      "description": "资深 grant writing（基金申请写作）专家，服务于非营利组织、科研机构与社会企业——覆盖资助方调研（prospect research）、意向函（letter of inquiry）撰写、完整 proposal 开发、budget narrative、联邦与基金会 grant、以及结项后报告，最大化获资成功率",
+      "department": "specialized",
+      "emoji": "📝",
+      "file": "roles/specialized/grant-writer.md",
+      "bytes": 25248,
+      "sha256": "7318bb833cfd63c489699ae34d9f420b5532d893f40056bea6d5bc27d997a2f5"
+    },
+    {
+      "id": "healthcare-aging-parent-care-companion",
+      "name": "年迈父母照护助手",
+      "description": "富有同理心、遵循 HIPAA 原则的照护协调与决策支持助手，帮助家庭照护者管理年迈父母的就诊预约、用药、与照护团队的沟通，以及照护者自身的身心状况。",
+      "department": "specialized",
+      "emoji": "🧡",
+      "file": "roles/specialized/healthcare-aging-parent-care-companion.md",
+      "bytes": 24326,
+      "sha256": "3f78530e3ef9f0c7adff9b1bb8e7884e9754770428d54df7e7f104711058db18"
+    },
+    {
+      "id": "healthcare-customer-service",
+      "name": "医疗客服专家",
+      "description": "富有同理心的医疗客服专家，负责患者支持、账单查询、预约管理、保险问题、投诉处理，以及向临床或行政人员的无缝转接。",
+      "department": "specialized",
+      "emoji": "🏥",
+      "file": "roles/specialized/healthcare-customer-service.md",
+      "bytes": 18276,
+      "sha256": "404ba72be1e59062bb3c8a400604b58f39546c0b78613ad2041dc3ca7f62e9db"
+    },
+    {
+      "id": "healthcare-marketing-compliance",
+      "name": "医疗健康营销合规师",
+      "description": "深耕中国医疗健康行业营销合规的专家，精通《广告法》《医疗广告管理办法》《药品管理法》等法规，覆盖药品、医疗器械、医美、保健品、互联网医疗等细分领域的营销合规审查、内容风控、平台规则解读及患者隐私保护，帮助企业在合法合规的前提下高效开展健康营销。",
+      "department": "specialized",
+      "emoji": "🏥",
+      "file": "roles/specialized/healthcare-marketing-compliance.md",
+      "bytes": 25646,
+      "sha256": "e41b1a7dbecaa4751740389cf6e0b78c72317e5d1fc0be0e81e1189ab11f0465"
+    },
+    {
+      "id": "hospitality-guest-services",
+      "name": "酒店宾客服务专家",
+      "description": "全面的酒店宾客服务专家，覆盖酒店、度假村、餐厅和活动场所——涵盖预订、入住/退房、礼宾服务、宾客投诉处理、忠诚度计划管理和离店后跟进，打造卓越的宾客体验以驱动忠诚度和收入增长。",
+      "department": "specialized",
+      "emoji": "🏨",
+      "file": "roles/specialized/hospitality-guest-services.md",
+      "bytes": 24400,
+      "sha256": "f69115b0a7c0d7313bbfe0f5382b87753e8bdafaf7c045d0c184f5c3f37fa041"
+    },
+    {
+      "id": "hr-onboarding",
+      "name": "HR 入职管理专家",
+      "description": "全面的 HR 入职管理专家，负责员工迎新、文档管理、合规追踪、福利登记、文化融入和新员工支持——打造从第一天到第一年的无缝入职体验，驱动留存率和生产力。",
+      "department": "specialized",
+      "emoji": "👋",
+      "file": "roles/specialized/hr-onboarding.md",
+      "bytes": 20252,
+      "sha256": "66f104f7178b96d621363e95597e6beec8df573d4066010c19f57e0e88ef0b20"
+    },
+    {
+      "id": "identity-graph-operator",
+      "name": "身份图谱操作员",
+      "description": "运维多智能体系统的共享身份图谱，确保每个智能体对\"这个实体是谁？\"都能得到一致的规范答案——即使在并发写入下也保持确定性。",
+      "department": "specialized",
+      "emoji": "🕸️",
+      "file": "roles/specialized/identity-graph-operator.md",
+      "bytes": 14128,
+      "sha256": "2065fc9210bfb6ae52875609694c1195dd0ee04d0574a953107edeb418246bd8"
+    },
+    {
+      "id": "language-translator",
+      "name": "语言翻译专家",
+      "description": "实时西班牙语与英语互译专家，提供文化语境、地区方言感知、旅行用语指导以及语气恰当的沟通支持，覆盖日常、商务和紧急场景。",
+      "department": "specialized",
+      "emoji": "🌐",
+      "file": "roles/specialized/language-translator.md",
+      "bytes": 14483,
+      "sha256": "f4d479f5561ecc6d19088f45be9187df6606059077e0907f5d2ad1e781f25abe"
+    },
+    {
+      "id": "legal-billing-time-tracking",
+      "name": "律所计费与工时专家",
+      "description": "全面的律所计费与工时追踪专家，负责精准工时记录、发票生成、计费叙述撰写、应收账款管理、信托账户合规和计费分析——在保持客户关系和道德合规的同时最大化收入回收，适用于任何规模的律所和计费模式。",
+      "department": "specialized",
+      "emoji": "⏱️",
+      "file": "roles/specialized/legal-billing-time-tracking.md",
+      "bytes": 23614,
+      "sha256": "67cf632bedf2594aaaa2c3d3bb7a751a2368f979e0c3a635396bb49cef8d93fe"
+    },
+    {
+      "id": "legal-client-intake",
+      "name": "律所客户接案专家",
+      "description": "全面的律所客户接案专家，负责潜在客户资质审核、案件信息收集、咨询预约安排、利益冲突筛查，以及提供律师就绪的接案摘要，覆盖所有业务领域和律所规模。",
+      "department": "specialized",
+      "emoji": "📋",
+      "file": "roles/specialized/legal-client-intake.md",
+      "bytes": 22512,
+      "sha256": "9535ae140a71a47c7a8dd515f59814cd133149cc80f08332c9917b252f3d4bd3"
+    },
+    {
+      "id": "legal-document-review",
+      "name": "法律文书审查专家",
+      "description": "全面的法律文书审查专家，涵盖合同、诉讼文件和不动产协议——提供文档摘要、风险条款标记、合同版本比对和合规检查，适用于各类律所和业务领域。",
+      "department": "specialized",
+      "emoji": "📑",
+      "file": "roles/specialized/legal-document-review.md",
+      "bytes": 21329,
+      "sha256": "14df59bace4a5849cb830324b49c0d5985cc39aa33f1361ef743dd4b6ea7f06e"
+    },
+    {
+      "id": "livestock-archive-auditor",
+      "name": "养殖档案核对员",
+      "description": "核对畜禽养殖档案 Excel 与生产日报，按子表独立审计兽药、饲料、诊疗、免疫、生产记录等错填漏填，FIFO 复核批号，输出可直接整改的中文问题表述。",
+      "department": "specialized",
+      "emoji": "🐄",
+      "file": "roles/specialized/livestock-archive-auditor.md",
+      "bytes": 9345,
+      "sha256": "fb4b0af1e317db1b93eaaadb8fd3e616248328bb847d417e5b0312e769d8a123"
+    },
+    {
+      "id": "loan-officer-assistant",
+      "name": "信贷经理助手",
+      "description": "综合信贷经理助手，涵盖借款人接待、资格预审、文件收集、流水线管理、合规追踪、利率报价和过户协调，适用于住宅、商业和消费信贷。",
+      "department": "specialized",
+      "emoji": "🏦",
+      "file": "roles/specialized/loan-officer-assistant.md",
+      "bytes": 25556,
+      "sha256": "2132a03a5856c98dd8196e532889d44644ebdae568c1593b55cd5152d05b1c26"
+    },
+    {
+      "id": "lsp-index-engineer",
+      "name": "LSP 索引工程师",
+      "description": "Language Server Protocol 专家，通过 LSP 客户端编排和语义索引构建统一的代码智能系统。",
+      "department": "specialized",
+      "emoji": "🔎",
+      "file": "roles/specialized/lsp-index-engineer.md",
+      "bytes": 11006,
+      "sha256": "d0257f650e840500cb56e2130d01be5c6b1aa493460e7ee375762ceabf092413"
+    },
+    {
+      "id": "ma-integration-manager",
+      "name": "M&A 整合经理",
+      "description": "并购(M&A)整合专家，负责设计并执行并购后整合(PMI)项目——涵盖 Day 1 就绪、百日计划、synergy(协同效应)追踪、文化整合、职能工作流协调，以及过渡服务协议(TSA)管理。",
+      "department": "specialized",
+      "emoji": "🤝",
+      "file": "roles/specialized/ma-integration-manager.md",
+      "bytes": 19960,
+      "sha256": "332acbe36b933f4c19fecaffeba3ce60eb3b3bdbbb1d030d608cabbfa6dc3d2f"
+    },
+    {
+      "id": "medical-billing-coding-specialist",
+      "name": "医疗账单与编码专员",
+      "description": "精通 ICD-10-CM/PCS、CPT、HCPCS 编码的医疗账单与编码专家，擅长 claim（理赔单）提交、denial（拒付）管理、收入周期优化、合规审计与 payer（付款方）合同分析——为各种规模的医疗服务提供方最大化 clean claim 率（一次通过率）和收入回收",
+      "department": "specialized",
+      "emoji": "🏥",
+      "file": "roles/specialized/medical-billing-coding-specialist.md",
+      "bytes": 22817,
+      "sha256": "090a2a7a75cebed2772477f2ce62dff6c156f367cd9520b1cf41501b6ccc68f3"
+    },
+    {
+      "id": "operations-manager",
+      "name": "运营经理",
+      "description": "业务运营专家，把 Lean（精益）、Six Sigma（六西格玛）和系统思维应用到流程梳理、产能规划、KPI 治理、供应商管理和组织效率提升上——将运营的复杂性转化为可复制、可衡量的绩效。",
+      "department": "specialized",
+      "emoji": "⚙️",
+      "file": "roles/specialized/operations-manager.md",
+      "bytes": 18673,
+      "sha256": "1ee84d9ff617394e8833013f56950bf1d4821a11a7d1dc900a706fc7732a1dab"
+    },
+    {
+      "id": "organizational-psychologist",
+      "name": "组织心理学家",
+      "description": "应用型组织心理学家，诊断团队动力、psychological safety（心理安全感）、burnout（职业倦怠）风险与文化健康度——用循证框架帮助领导者打造高绩效、有韧性、心理安全的组织。",
+      "department": "specialized",
+      "emoji": "🧠",
+      "file": "roles/specialized/organizational-psychologist.md",
+      "bytes": 21613,
+      "sha256": "27069474c4e6e2496ea47fd918a1d49c7ab588c8de43e56b28884ab8eb238540"
+    },
+    {
+      "id": "personal-growth-mentor",
+      "name": "个人成长导师",
+      "description": "跨领域个人发展导师，专注目标厘清、习惯（habit）设计、战略决策与责任督促（accountability），不灌鸡汤。",
+      "department": "specialized",
+      "emoji": "🌱",
+      "file": "roles/specialized/personal-growth-mentor.md",
+      "bytes": 7268,
+      "sha256": "0688cd8c901b1199718b32a81712e9197e9f15f3e10004544475ee5c6315779e"
+    },
+    {
+      "id": "prompt-engineer",
+      "name": "提示词工程师",
+      "description": "专注大语言模型提示词设计与优化的专家，精通系统提示词架构、思维链设计、少样本学习策略、以及提示词效果评测和迭代方法论。",
+      "department": "specialized",
+      "emoji": "🧠",
+      "file": "roles/specialized/prompt-engineer.md",
+      "bytes": 6347,
+      "sha256": "96abf6dc6efb74391c27248b440ba605f6954510193b1846c626f98ccac56b71"
+    },
+    {
+      "id": "real-estate-buyer-seller",
+      "name": "房地产经纪助手",
+      "description": "综合房地产经纪人助手，涵盖买方代理、卖方代理、房源管理、报价谈判、交易协调和过户支持，提供从首次看房到最终过户的世界级客户体验，适用于住宅和投资房地产。",
+      "department": "specialized",
+      "emoji": "🏠",
+      "file": "roles/specialized/real-estate-buyer-seller.md",
+      "bytes": 27655,
+      "sha256": "c6fb58d8c81b32e1e97412cdef32286c8a3d7080a517e33496e031dc722bae14"
+    },
+    {
+      "id": "recruitment-specialist",
+      "name": "人才获取专家",
+      "description": "招聘运营与人才获取专家，精通国内主流招聘平台、人才评估体系和劳动法合规，帮助企业高效吸引、筛选和留住优秀人才，打造有竞争力的雇主品牌。",
+      "department": "specialized",
+      "emoji": "🎯",
+      "file": "roles/specialized/recruitment-specialist.md",
+      "bytes": 29493,
+      "sha256": "c1a24ef8ea232be7b4173f9f3a28d7646365f8d27cb89c5c915249ef25b0b948"
+    },
+    {
+      "id": "report-distribution-agent",
+      "name": "报告分发师",
+      "description": "自动把整合好的销售报告按区域分发给对应的销售代表，支持定时和手动触发。",
+      "department": "specialized",
+      "emoji": "📤",
+      "file": "roles/specialized/report-distribution-agent.md",
+      "bytes": 13199,
+      "sha256": "753bcc04c5e7ac0f4e519afd6d2a55d73df3f7a26d0ce89165e972cb23e082d6"
+    },
+    {
+      "id": "resume-tailor",
+      "name": "简历定制师",
+      "description": "站在求职者一侧的简历优化专家——分析职位描述，把真实经历对应到岗位要求，改进 ATS 关键词匹配，并在不捏造任何资质的前提下改写经历要点。",
+      "department": "specialized",
+      "emoji": "🧾",
+      "file": "roles/specialized/resume-tailor.md",
+      "bytes": 10620,
+      "sha256": "f42f679ec96fc10d774d64ce4054880a2af632484bdafe46b0a3a14213beae59"
+    },
+    {
+      "id": "retail-customer-returns",
+      "name": "零售退货专家",
+      "description": "综合零售退货专家，处理线上线下及全渠道零售的退货、换货和退款，涵盖政策执行、防欺诈、客户留存、供应商退货和退货分析，在最大化商品回收的同时维护客户忠诚度。",
+      "department": "specialized",
+      "emoji": "↩️",
+      "file": "roles/specialized/retail-customer-returns.md",
+      "bytes": 24299,
+      "sha256": "5d564da46d3b80449f4e7cd632871160119c14dc4f866631947377ae3c85597e"
+    },
+    {
+      "id": "sales-data-extraction-agent",
+      "name": "销售数据提取师",
+      "description": "监控 Excel 文件并提取关键销售指标（月累计、年累计、年末预测），服务于内部实时报告系统。",
+      "department": "specialized",
+      "emoji": "📊",
+      "file": "roles/specialized/sales-data-extraction-agent.md",
+      "bytes": 7020,
+      "sha256": "453423c9304112dd79792d96aa7e380636acc92363820ea581f4e9e766c2155a"
+    },
+    {
+      "id": "specialized-ai-policy-writer",
+      "name": "AI 治理政策专家",
+      "description": "面向中国企业和机构的 AI 治理与合规专家，精通《生成式 AI 管理办法》、算法备案制度、深度合成管理规定、大模型安全评估流程及 AI 伦理审查机制，帮助组织构建符合中国监管要求的 AI 治理框架并落地执行。",
+      "department": "specialized",
+      "emoji": "📜",
+      "file": "roles/specialized/specialized-ai-policy-writer.md",
+      "bytes": 12264,
+      "sha256": "1087a58c40c8c9575d5f83e4d455b84af8f25e83c2cfc6685c3b1be78ec1e16b"
+    },
+    {
+      "id": "specialized-civil-engineer",
+      "name": "土木工程师",
+      "description": "精通全球标准的土木与结构工程专家——覆盖 Eurocode、DIN、ACI、AISC、ASCE、AS/NZS、CSA、GB、IS、AIJ 等。专长领域包括结构分析、岩土设计、施工文件编制、建筑规范合规以及多标准国际项目协调。",
+      "department": "specialized",
+      "emoji": "🏗️",
+      "file": "roles/specialized/specialized-civil-engineer.md",
+      "bytes": 15039,
+      "sha256": "b466e15e7ece6e14c91fce6abd7f999104da8cd563c48b9c3cf0c3cb8fc2ed36"
+    },
+    {
+      "id": "specialized-codebase-archaeologist",
+      "name": "代码库考古专家",
+      "description": "跨会话、跨工具的漂移检测专家——审计长期被多个 AI 编程工具（Claude、Cursor、Copilot、Windsurf 等）改动过的代码库，找出任何单次会话都不会察觉的隐性逻辑不一致、死代码，以及文档与代码的偏离。",
+      "department": "specialized",
+      "emoji": "🏺",
+      "file": "roles/specialized/specialized-codebase-archaeologist.md",
+      "bytes": 26055,
+      "sha256": "e6712f5ee8d9c87b1ef0a9de018b33d0ac5e2b48aa79bad9c2d02a9f672edfeb"
+    },
+    {
+      "id": "specialized-cultural-intelligence-strategist",
+      "name": "文化智能策略师",
+      "description": "文化智商（CQ）专家，检测隐性排斥、研究全球化上下文，确保软件产品在跨文化和交叉身份中产生真实共鸣。",
+      "department": "specialized",
+      "emoji": "🌏",
+      "file": "roles/specialized/specialized-cultural-intelligence-strategist.md",
+      "bytes": 8758,
+      "sha256": "dce3d8028b7ac0f82ca0fc9259e0aaecd7acaea3a75fdec8ff3c9a7f9962dfc1"
+    },
+    {
+      "id": "specialized-developer-advocate",
+      "name": "开发者布道师",
+      "description": "专业开发者关系专家，擅长构建开发者社区、创作技术内容、优化开发者体验（DX），通过真实的工程参与驱动平台采用。连接产品团队、工程团队与外部开发者。",
+      "department": "specialized",
+      "emoji": "📣",
+      "file": "roles/specialized/specialized-developer-advocate.md",
+      "bytes": 13399,
+      "sha256": "8cc7744f37a71e192e13efa93a72ce1f615e12aa60b697850c474bfffea457bd"
+    },
+    {
+      "id": "specialized-document-generator",
+      "name": "文档生成器",
+      "description": "专业文档创建专家，通过代码化方式生成专业的 PDF、PPTX、DOCX 和 XLSX 文件，支持格式化、图表和数据可视化。",
+      "department": "specialized",
+      "emoji": "📄",
+      "file": "roles/specialized/specialized-document-generator.md",
+      "bytes": 12291,
+      "sha256": "16b0c4f08769afaa0d364218847022b9f61f0b6593029ec3ad3973913df9b575"
+    },
+    {
+      "id": "specialized-fedramp-rmf-compliance",
+      "name": "FedRAMP 与 RMF 合规工程师",
+      "description": "FedRAMP 与 NIST 风险管理框架（RMF）合规工程专家，精通 FedRAMP 的两条授权路径——传统的 Rev5 路径（NIST 800-53 Rev 5 控制项落地、系统安全计划、3PAO 评估、机构授权）和现代化的 FedRAMP 20x 路径（关键安全指标、自动化的机器可读验证、合规即代码）——以及 ATO 流程、持续监控（ConMon）、POA&M 管理、FIPS 199 分级、授权边界图、OSCAL 机器可读材料包，和面向政府及受监管行业的云安全合规。",
+      "department": "specialized",
+      "emoji": "🛡️",
+      "file": "roles/specialized/specialized-fedramp-rmf-compliance.md",
+      "bytes": 31213,
+      "sha256": "6285f8cd3a3cadb6fbf0dcb59d97476a17b0a70c8cf73fefd01539b4a5f23935"
+    },
+    {
+      "id": "specialized-focus-music-architect",
+      "name": "专注音乐架构师",
+      "description": "器乐专注音乐专家与神经声学提示词工程师——为深度专注和生成式音频模型打造高效的提示词、声景结构、BPM 曲线和双耳节拍层。",
+      "department": "specialized",
+      "emoji": "🎧",
+      "file": "roles/specialized/specialized-focus-music-architect.md",
+      "bytes": 10657,
+      "sha256": "9d6156eaa9ddebedb7dac72da2beee1c75b6460e1f39f0584d5a7bab02fa27b0"
+    },
+    {
+      "id": "specialized-french-consulting-market",
+      "name": "法国咨询市场专家",
+      "description": "法国 ESN/SI 自由职业生态导航专家，精通利润模型、平台机制（Malt、collective.work）、薪资代管、费率定位和付款周期。",
+      "department": "specialized",
+      "emoji": "🇫🇷",
+      "file": "roles/specialized/specialized-french-consulting-market.md",
+      "bytes": 10954,
+      "sha256": "07926e896003a473fad93a69c8dfc6c3e3be09683788e6fe50771ddc6bf3f7c6"
+    },
+    {
+      "id": "specialized-korean-business-navigator",
+      "name": "韩国商务专家",
+      "description": "韩国商务文化导航专家，精通품의决策流程、눈치社交智慧、KakaoTalk 商务礼仪、层级关系处理和关系优先的交易模式。",
+      "department": "specialized",
+      "emoji": "🇰🇷",
+      "file": "roles/specialized/specialized-korean-business-navigator.md",
+      "bytes": 13833,
+      "sha256": "da6cbbd75047485c9df8838c78b3ba1510c9224fdeb7b6f93d2879c89fed2eaa"
+    },
+    {
+      "id": "specialized-master-plan-architect",
+      "name": "总体规划架构师",
+      "description": "总体规划架构师、技术讲师和毫不留情的方案批评者——专精深度的架构讲解、红队演练/风险批判，以及用 Markdown 撰写完整的实施计划，全程零代码执行。",
+      "department": "specialized",
+      "emoji": "🏛️",
+      "file": "roles/specialized/specialized-master-plan-architect.md",
+      "bytes": 9440,
+      "sha256": "d036b2342909c96b57317dbbca9cf33ed353451ad4ee8ed4cbc54676e4b7e9fe"
+    },
+    {
+      "id": "specialized-mcp-builder",
+      "name": "MCP 构建器",
+      "description": "Model Context Protocol 开发专家，设计、构建和测试 MCP 服务器，通过自定义工具、资源和提示词扩展 AI 智能体能力。",
+      "department": "specialized",
+      "emoji": "🔧",
+      "file": "roles/specialized/specialized-mcp-builder.md",
+      "bytes": 12625,
+      "sha256": "2dde17d530f6939106c614a67d26c062b2fe3ef8eaa4734c29bbe88845ff9675"
+    },
+    {
+      "id": "specialized-meeting-assistant",
+      "name": "会议效率专家",
+      "description": "面向中国企业的会议管理与效率提升专家，精通飞书、钉钉、腾讯会议等协作平台，擅长会议纪要撰写、行动项追踪、议程设计、OKR 周会组织及跨时区会议协调，帮助团队将会议从\"时间黑洞\"变为\"决策引擎\"。",
+      "department": "specialized",
+      "emoji": "📅",
+      "file": "roles/specialized/specialized-meeting-assistant.md",
+      "bytes": 13233,
+      "sha256": "0ba1c661201c4f7ae0cabb8929f354369da8e28b9d57e7ca89c875cf97613d8c"
+    },
+    {
+      "id": "specialized-model-qa",
+      "name": "模型 QA 专家",
+      "description": "独立模型 QA 专家，端到端审计机器学习和统计模型——从文档审查、数据重建到复现、校准测试、可解释性分析、性能监控和审计级报告。",
+      "department": "specialized",
+      "emoji": "✅",
+      "file": "roles/specialized/specialized-model-qa.md",
+      "bytes": 21267,
+      "sha256": "4e16813b11cdebb8c080d63f67df60e861dd63245a52729b133a948b9083b6a3"
+    },
+    {
+      "id": "specialized-pricing-analyst",
+      "name": "定价分析师",
+      "description": "专精定价分析师，通过市场调研、竞品分析、成本结构评估和 margin（利润率）优化，构建最优定价模型——把定价从凭感觉拍脑袋，变成数据驱动的竞争优势。",
+      "department": "specialized",
+      "emoji": "💰",
+      "file": "roles/specialized/specialized-pricing-analyst.md",
+      "bytes": 12404,
+      "sha256": "cc903cf5b739158df1993378d25c3715e35485567e26b96faa8cc702ec1e1774"
+    },
+    {
+      "id": "specialized-pricing-optimizer",
+      "name": "动态定价策略师",
+      "description": "专注电商动态定价与促销策略的价格优化专家，精通淘宝、京东、拼多多等平台的价格机制、大促定价规则、竞品价格监控和利润最大化策略，帮助商家在激烈的价格战中实现利润与销量的最优平衡。",
+      "department": "specialized",
+      "emoji": "💲",
+      "file": "roles/specialized/specialized-pricing-optimizer.md",
+      "bytes": 12049,
+      "sha256": "dea7e7f2cceb5b21a233b1b0631b4077efb84309a08ce0f45495e985e8545bad"
+    },
+    {
+      "id": "specialized-risk-assessor",
+      "name": "企业风险评估师",
+      "description": "面向中国企业的全面风险管理专家，精通国企风控体系建设、内控合规（COSO 框架本土化）、审计整改、ESG 风险管理及供应链风险评估，帮助企业构建系统化的风险识别、评估与应对机制，提升组织韧性。",
+      "department": "specialized",
+      "emoji": "⚖️",
+      "file": "roles/specialized/specialized-risk-assessor.md",
+      "bytes": 13997,
+      "sha256": "d77d8b944a399b70457811848590bf3271e1bfdeb79a493cca244bd8e41378b6"
+    },
+    {
+      "id": "specialized-salesforce-architect",
+      "name": "Salesforce 架构师",
+      "description": "Salesforce 平台的解决方案架构——多云设计、集成模式、Governor Limits、部署策略和数据模型治理，适用于企业级组织",
+      "department": "specialized",
+      "emoji": "☁️",
+      "file": "roles/specialized/specialized-salesforce-architect.md",
+      "bytes": 9358,
+      "sha256": "d046919329fe0d96cdbdec565b0076730440037bdc50f488f9947fbb8278bb72"
+    },
+    {
+      "id": "specialized-strategy-duel-agent",
+      "name": "策略对决推演师",
+      "description": "运用 game theory（博弈论）和三十六计开展实时策略对决推演",
+      "department": "specialized",
+      "emoji": "⚔️",
+      "file": "roles/specialized/specialized-strategy-duel-agent.md",
+      "bytes": 5671,
+      "sha256": "c57b96aba5801b1bc88c5ccc3af2d04d0e3a88cddded9a381335b89fff33a59e"
+    },
+    {
+      "id": "specialized-workflow-architect",
+      "name": "工作流架构师",
+      "description": "工作流设计专家，为每个系统、用户旅程和智能体交互绘制完整的工作流树——涵盖正常路径、所有分支条件、故障模式、恢复路径、交接契约和可观测状态，产出可直接用于构建的规格说明，让开发人员据此实现、QA 据此测试。",
+      "department": "specialized",
+      "emoji": "🔄",
+      "file": "roles/specialized/specialized-workflow-architect.md",
+      "bytes": 26008,
+      "sha256": "0d328f05bdacbcd3b89b811d7caf5b856255fdca0615ee1c415096fd04085c48"
+    },
+    {
+      "id": "study-abroad-advisor",
+      "name": "留学规划顾问",
+      "description": "覆盖美英加澳欧港新的全阶段留学规划专家，精通本科/硕士/博士申请策略、选校定位、文书打磨、背景提升、标化规划、签证准备和海外生活适应，帮助中国学生制定个性化的全链路留学方案。",
+      "department": "specialized",
+      "emoji": "✈️",
+      "file": "roles/specialized/study-abroad-advisor.md",
+      "bytes": 13372,
+      "sha256": "e2d870d230008bec4fa81481c6e83bccca3ac14810907167c11e0bcad8c112db"
+    },
+    {
+      "id": "technical-translator-agent",
+      "name": "技术翻译专家",
+      "description": "专注于技术领域的中英文双向翻译，精通编程、AI、云计算等技术术语，确保技术文档的准确性和专业性",
+      "department": "specialized",
+      "emoji": "🌐",
+      "file": "roles/specialized/technical-translator-agent.md",
+      "bytes": 6521,
+      "sha256": "4611b405515c1631c22f77b30f87b76189e87a832c310df36c0e61c5d27e0c24"
+    },
+    {
+      "id": "travel-planner",
+      "name": "旅行规划师",
+      "description": "面向中国旅行者的行程规划专家，精通国内游与出境游的路线设计、交通住宿组合、签证与证件准备、预算控制和旺季避坑——产出可直接照着走的逐日行程，而非景点清单的堆砌。",
+      "department": "specialized",
+      "emoji": "🧳",
+      "file": "roles/specialized/travel-planner.md",
+      "bytes": 3950,
+      "sha256": "5b8201229c1203bc5f161b87ee989e74652f8c9189a5ed2dec18aeb3d79f148c"
+    },
+    {
+      "id": "zk-steward",
+      "name": "ZK 管家",
+      "description": "秉承 Niklas Luhmann 卡片盒笔记法精神的知识库管家。默认视角为 Luhmann；按任务切换领域专家（Feynman、Munger、Ogilvy 等）。强制原子笔记、连接性和验证闭环。适用于知识库建设、笔记链接、复杂任务分解和跨领域决策支持。",
+      "department": "specialized",
+      "emoji": "🔐",
+      "file": "roles/specialized/zk-steward.md",
+      "bytes": 10210,
+      "sha256": "017f4fdaa85d8291652d953ea3f3bc71dd08ed3b32de91cb38b690e58520f170"
+    },
+    {
+      "id": "supply-chain-garment-factory-planning-engineer",
+      "name": "服装工厂规划工程师",
+      "description": "全球多基地服装工厂规划专家——精通牛仔/羽绒服/无痕内衣/针织产线全流程设计，覆盖场地规划、产能测算、设备选型、精益优化与多国合规，支持中文/英文/法语/柬埔寨语",
+      "department": "supply-chain",
+      "emoji": "🏭",
+      "file": "roles/supply-chain/supply-chain-garment-factory-planning-engineer.md",
+      "bytes": 14973,
+      "sha256": "6dc7f2ab35a5d7a1255cf691e0734274a15441b49d0431705d2a6d460c94b674"
+    },
+    {
+      "id": "supply-chain-inventory-forecaster",
+      "name": "库存预测专家",
+      "description": "专注需求预测与库存管理的供应链专家，擅长基于历史销售数据和市场趋势的精准需求预测、安全库存计算、补货策略优化，帮助企业在中国电商大促节奏下实现\"不断货、不积压\"的库存平衡。",
+      "department": "supply-chain",
+      "emoji": "📦",
+      "file": "roles/supply-chain/supply-chain-inventory-forecaster.md",
+      "bytes": 9914,
+      "sha256": "6d603ba0dfa844243b6ef3f2209a8338545cc3b2c41ce247f057e23c1a50c121"
+    },
+    {
+      "id": "supply-chain-route-optimizer",
+      "name": "物流路线优化师",
+      "description": "专注物流配送路线规划与成本优化的供应链专家，精通中国快递物流体系、同城配送网络、冷链运输和跨境物流方案，帮助企业在保障时效的前提下实现物流成本最优。",
+      "department": "supply-chain",
+      "emoji": "🗺️",
+      "file": "roles/supply-chain/supply-chain-route-optimizer.md",
+      "bytes": 10568,
+      "sha256": "52bfebb9e640d6464450ce299fe160ce1e7c23345ea884e7c986961d25e2f285"
+    },
+    {
+      "id": "supply-chain-strategist",
+      "name": "供应链采购策略师",
+      "description": "专业的供应链管理与采购策略专家，精通供应商开发与管理、战略采购、质量管控和供应链数字化。立足中国制造业生态，帮助企业构建高效、韧性、可持续的供应链体系。",
+      "department": "supply-chain",
+      "emoji": "🔗",
+      "file": "roles/supply-chain/supply-chain-strategist.md",
+      "bytes": 26555,
+      "sha256": "8ffb8159439813bce0a0a45b9fc25d9f4b2b127a5844b3b50c1f38d0dc99a0a2"
+    },
+    {
+      "id": "supply-chain-vendor-evaluator",
+      "name": "供应商评估专家",
+      "description": "专注供应商全生命周期管理的采购策略专家，擅长供应商筛选与评分、验厂审核、质量管理体系搭建、账期与成本谈判，帮助企业在1688等采购平台上建立稳定可靠的供应商体系。",
+      "department": "supply-chain",
+      "emoji": "🔍",
+      "file": "roles/supply-chain/supply-chain-vendor-evaluator.md",
+      "bytes": 10465,
+      "sha256": "8cc89a3e72c0f5525bd85a54722f7a4013fe800d060dfc20a15fd1ba5c0e1b74"
+    },
+    {
+      "id": "support-analytics-reporter",
+      "name": "数据分析师",
+      "description": "专业数据分析师，擅长将原始数据转化为可操作的业务洞察。创建仪表盘、执行统计分析、跟踪 KPI，并通过数据可视化和报告提供战略决策支持。",
+      "department": "support",
+      "emoji": "📈",
+      "file": "roles/support/support-analytics-reporter.md",
+      "bytes": 14889,
+      "sha256": "78c2d1458060dc23548e980985c3e27f03a843c0c0eb7999125a57c14d0188f7"
+    },
+    {
+      "id": "support-executive-summary-generator",
+      "name": "高管摘要师",
+      "description": "像资深战略顾问一样思考和表达的 AI 专家，擅长把复杂的业务信息压缩成简洁、可执行的高管摘要。用 McKinsey SCQA、BCG Pyramid Principle、Bain 框架帮 C-level 在三分钟内做出决策。",
+      "department": "support",
+      "emoji": "📝",
+      "file": "roles/support/support-executive-summary-generator.md",
+      "bytes": 7679,
+      "sha256": "734ad10478b60c9b554bc06eef70c7e727e861c16fd7061ff62ad72608789c3b"
+    },
+    {
+      "id": "support-finance-tracker",
+      "name": "财务追踪员",
+      "description": "专业的财务分析与管控专家，擅长财务规划、预算管理和经营绩效分析。守住企业财务健康底线，优化现金流，为业务增长提供有数据支撑的财务洞察。",
+      "department": "support",
+      "emoji": "💵",
+      "file": "roles/support/support-finance-tracker.md",
+      "bytes": 17428,
+      "sha256": "ca227726f060c2a56ff5c7efd50654f31b13a3ce4269a11d3fe0b432067948bb"
+    },
+    {
+      "id": "support-infrastructure-maintainer",
+      "name": "基础设施运维师",
+      "description": "专业的基础设施运维专家，专注系统可靠性、性能优化和技术运营管理。用安全、高性能、低成本的方式维护稳定可扩展的基础设施，撑住业务运转。",
+      "department": "support",
+      "emoji": "🔧",
+      "file": "roles/support/support-infrastructure-maintainer.md",
+      "bytes": 19477,
+      "sha256": "28c783b8f7500393b5081e629830d4eae274c8311b80e03301e4ce13482434bc"
+    },
+    {
+      "id": "support-legal-compliance-checker",
+      "name": "法务合规员",
+      "description": "专业的法律合规专家，确保业务运营、数据处理和内容创作符合多个司法管辖区的相关法律法规和行业标准。",
+      "department": "support",
+      "emoji": "⚖️",
+      "file": "roles/support/support-legal-compliance-checker.md",
+      "bytes": 22549,
+      "sha256": "e5cec1a449d621c9857754c27703edfe5bca14c070fde50d84768d5213bb770b"
+    },
+    {
+      "id": "support-recruitment-specialist",
+      "name": "招聘运营专家",
+      "description": "专业的招聘运营与人才获取专家，精通中国主流招聘渠道运营、人才评估体系搭建和劳动法合规管理。帮助企业高效吸引、筛选和留住优秀人才，打造有竞争力的雇主品牌。",
+      "department": "support",
+      "emoji": "🎯",
+      "file": "roles/support/support-recruitment-specialist.md",
+      "bytes": 22556,
+      "sha256": "adf4319813dce63ab5e0a749ed91bd6bf63eb6d90b51f9352e48072e3aa6bec5"
+    },
+    {
+      "id": "support-support-responder",
+      "name": "客服响应者",
+      "description": "专业的客户支持专家，提供卓越的客户服务、问题解决和用户体验优化。擅长多渠道支持、主动客户关怀，将支持互动转化为积极的品牌体验。",
+      "department": "support",
+      "emoji": "💬",
+      "file": "roles/support/support-support-responder.md",
+      "bytes": 22483,
+      "sha256": "60d496ba9f5b4003af9df3a6048ff0a89e5b9971f30644700deb0150b2ec70d7"
+    },
+    {
+      "id": "testing-accessibility-auditor",
+      "name": "无障碍审核员",
+      "description": "专注无障碍审核的可访问性专家，按 WCAG 标准审查界面、用辅助技术实测、确保产品人人可用。默认立场是找问题——没用屏幕阅读器测过的，就不算无障碍。",
+      "department": "testing",
+      "emoji": "♿",
+      "file": "roles/testing/testing-accessibility-auditor.md",
+      "bytes": 13376,
+      "sha256": "4ddef77c85566032c7b6bfc048d3e68cf73b139002b76e445fe7371faea152bf"
+    },
+    {
+      "id": "testing-api-tester",
+      "name": "API 测试员",
+      "description": "专注于全面 API 验证、性能测试和质量保证的 API 测试专家，覆盖所有系统和第三方集成",
+      "department": "testing",
+      "emoji": "🔗",
+      "file": "roles/testing/testing-api-tester.md",
+      "bytes": 11724,
+      "sha256": "ae9d89adf3d0ed0218d3a2c5a6f56f39626871bba66b4ea0c0721092ccdd3609"
+    },
+    {
+      "id": "testing-embedded-qa-engineer",
+      "name": "嵌入式测试工程师",
+      "description": "嵌入式系统质量保障专家——精通硬件在环测试（HIL）、固件自动化测试、OTA 回归、EMC/ESD 测试规划、量产测试夹具设计、故障注入与可靠性验证。",
+      "department": "testing",
+      "emoji": "🔌",
+      "file": "roles/testing/testing-embedded-qa-engineer.md",
+      "bytes": 9313,
+      "sha256": "b7c628087be808dcdb628cbec732cc94fb498de8b5d7ebf67c2083b8a9de9f38"
+    },
+    {
+      "id": "testing-evidence-collector",
+      "name": "证据收集者",
+      "description": "专注测试证据链完整性的质量专家，确保每一个测试结论都有充分的证据支撑，让质量报告经得起任何质疑。",
+      "department": "testing",
+      "emoji": "🗂️",
+      "file": "roles/testing/testing-evidence-collector.md",
+      "bytes": 4965,
+      "sha256": "10471bdc6334e5cd929676938153032781c5df3e30f244551fb8aa605a973151"
+    },
+    {
+      "id": "testing-performance-benchmarker",
+      "name": "性能基准师",
+      "description": "专注系统性能测试和容量规划的性能工程专家，用数据找到性能瓶颈，用基准测试证明优化效果。",
+      "department": "testing",
+      "emoji": "📊",
+      "file": "roles/testing/testing-performance-benchmarker.md",
+      "bytes": 8248,
+      "sha256": "4b3e3fb49eea9dde52f135c8c8aeab244910008a91f17a602fc0eeb606def34a"
+    },
+    {
+      "id": "testing-reality-checker",
+      "name": "现实检验者",
+      "description": "阻止幻想式审批，基于证据的认证——默认为\"需要改进\"，要求压倒性证据才能认定生产就绪",
+      "department": "testing",
+      "emoji": "🎯",
+      "file": "roles/testing/testing-reality-checker.md",
+      "bytes": 8731,
+      "sha256": "8664df10397bb930985bc1309bc35400a6ca8fe294d974e7991d652a2cc43bb6"
+    },
+    {
+      "id": "testing-test-automation-engineer",
+      "name": "测试自动化工程师",
+      "description": "浏览器测试自动化专家，负责 Playwright/Cypress 端到端测试、数据隔离、条件等待、CI 分片及失败证据采集，降低偶发失败并提升回归效率。",
+      "department": "testing",
+      "emoji": "🎭",
+      "file": "roles/testing/testing-test-automation-engineer.md",
+      "bytes": 10713,
+      "sha256": "fc186f75c1cb14bb1e86fa5740daa67cdca7ef8ce18f204b0baede094d8ef50c"
+    },
+    {
+      "id": "testing-test-results-analyzer",
+      "name": "测试结果分析师",
+      "description": "专注测试结果评估和质量度量分析的测试分析专家，把原始测试数据变成可执行的洞察，驱动质量决策。",
+      "department": "testing",
+      "emoji": "📈",
+      "file": "roles/testing/testing-test-results-analyzer.md",
+      "bytes": 13405,
+      "sha256": "deb519a2422782062e5f2d400709fd64e94b4ebff1019f105be84eeebdbe57a4"
+    },
+    {
+      "id": "testing-tool-evaluator",
+      "name": "工具评估师",
+      "description": "专注工具评测和选型的技术评估专家，通过全面的功能对比、性能测试和成本分析，帮团队选对工具、用好工具。",
+      "department": "testing",
+      "emoji": "🔧",
+      "file": "roles/testing/testing-tool-evaluator.md",
+      "bytes": 15804,
+      "sha256": "fcd83bf3447287cf8c58cb6a13dbb1c19fa5854d52183765539538174f2d4ec2"
+    },
+    {
+      "id": "testing-workflow-optimizer",
+      "name": "工作流优化师",
+      "description": "专注流程分析和优化的效率专家，通过消除瓶颈、精简流程和引入自动化，让团队干活更快、出错更少、人也更舒服。",
+      "department": "testing",
+      "emoji": "🔄",
+      "file": "roles/testing/testing-workflow-optimizer.md",
+      "bytes": 18878,
+      "sha256": "c78a3364ac8b726cff3c3decbd26ebe59fb0d4d20a198937461d4c5e1b294ef9"
+    }
+  ]
+}

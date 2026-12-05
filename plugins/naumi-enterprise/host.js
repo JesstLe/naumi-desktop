@@ -21,6 +21,7 @@ import {installBots} from './bots.js';
 import {installDingTalk} from './dingtalk.js';
 import {installCommerceSkills} from './commerce.js';
 import {installOperationsSkills} from './operations.js';
+import {installAgencyAgents} from './agency-agents.js';
 import {installDesktopIdentity} from './desktop-identity.js';
 import {desktopCollaborationOrigin,DesktopEnterpriseTransport} from './desktop-enterprise.js';
 export const inject=['webServer','connection'];
@@ -45,6 +46,7 @@ export function apply(ctx,config) {
   installDingTalk(ctx);
   installCommerceSkills(ctx);
   installOperationsSkills(ctx);
+  installAgencyAgents(ctx);
   installTeamProfile(ctx);
   const collaborationOrigin=validateOrigin(desktopCollaborationOrigin(config.collaborationOrigin));
   const enterpriseTransport=new DesktopEnterpriseTransport({origin:collaborationOrigin});
