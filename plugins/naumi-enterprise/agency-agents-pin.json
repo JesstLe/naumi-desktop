@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "repository": "https://github.com/jnMetaCode/agency-agents-zh",
+  "commit": "2994192a4a95bfafcd3239c72b8d170bf1ceb762",
+  "roles": 328,
+  "departments": 22,
+  "indexSHA256": "5fca93b805ab8695e5ec277255680fd57fd155549d859002e101608bb1f33a2e",
+  "licenseSHA256": "2ee46bcbb7e57752dd8967ae77befec7c5fd8e13410144ab6e633d0af38706e3"
+}

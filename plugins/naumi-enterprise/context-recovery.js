@@ -64,7 +64,8 @@ export function installContextRecovery(ctx){
    signal?.throwIfAborted();if(result){await agent.ctx.sessions.flush(agent.session);scope.logger.info('context recovery: native bounded checkpoint committed');}
   };
   scope.on('agent/pre-step',async({agent,signal},next)=>{await prepare(agent,signal);return next();},{prepend:true});
-  scope.on('agent/created',({agent})=>mount(agent));for(const agent of scope.agents.list())mount(agent);
+  // Creation is serial/bailing. The hook's internal boolean is not an event result.
+  scope.on('agent/created',({agent})=>{mount(agent);});for(const agent of scope.agents.list())mount(agent);
   scope.on('agent/disposed',({agent})=>{for(const[engine,e]of engines){e.owners.delete(agent);if(!e.owners.size){e.undo();engines.delete(engine);}}});
   scope.effect(()=>()=>{for(const e of engines.values())e.undo();engines.clear();});
  });
