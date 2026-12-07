@@ -2,7 +2,7 @@ import {BlockAssembler,LlmError,contentHasImage,createUserMessage} from '@deepse
 
 /** Only the native summarize hook owns this adaptation. No request/header/history
  * rewrite, stream retry, arbitrary model fallback or second compaction engine. */
-export async function managedSummary(engine,input,agent,signal){
+export async function managedSummary(engine,input,agent,signal,localHandoff){
  const client=(agent.ctx.get?.('naumiBundledModels')??agent.ctx.get?.('naumiAccountModels'));if(!client)return;
  await client.refresh();signal?.throwIfAborted();
  const previous=agent.session.requestHeader()?.config;
@@ -17,6 +17,13 @@ export async function managedSummary(engine,input,agent,signal){
  const source=configured.provider?configured:conversation;
  if(client.allowed(source)&&client.mode!=='bundled'&&!switching)return;
  const selected=client.allowed(source)?source:current;if(!client.allowed(selected))throw new LlmError(client.mode==='bundled'?'当前所选模型不在本版本目录中，请重新选择可用模型。':'当前所选模型已不在账号授权目录中，请重新选择可用模型。',client.mode==='bundled'?'BUNDLED_MODEL_ROUTE_DENIED':'ACCOUNT_MODEL_ROUTE_DENIED');
+ // Switching a long history must not require another upstream round trip just
+ // to reach the newly selected model. The native engine still owns safe ranges,
+ // shrink checks, target capacity, durable events and retained recent messages.
+ // Explicit summary targets and ordinary same-model compaction stay semantic.
+ if(switching&&!configured.provider&&!configured.model&&localHandoff){
+  const handoff=localHandoff(input,agent);if(handoff)return handoff;
+ }
  const route=client.value.routes.find(r=>r.provider===selected.provider&&r.model.id===selected.model);
  const maxTokens=Math.min(policy.maxTokens??engine.config.maxTokens,route.model.maxTokens);
  const request={provider:selected.provider,model:selected.model,sessionId:agent.session.id,purpose:'compaction',signal,maxTokens,
