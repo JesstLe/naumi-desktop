@@ -57,7 +57,7 @@ class BrowserTools {
   return info(entry);
  }
 }
-async function startBridge({home,guests,window,enterprise,market,accountModels,maintenance,browserConnections}){
+async function startBridge({home,guests,window,enterprise,market,accountModels,middlePlatform,maintenance,browserConnections}){
  const token=randomBytes(32).toString('hex'),native=new BrowserTools(guests,window),runtime=browserConnections?await browserConnections.start(native):native;
  const file=path.join(home,'naumi-desktop-bridge.json');
  const server=http.createServer(async(req,res)=>{
@@ -87,6 +87,13 @@ async function startBridge({home,guests,window,enterprise,market,accountModels,m
    try{let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>3*1024*1024+8192)throw Error('MARKET_BODY_INVALID');chunks.push(chunk);}send(200,{ok:true,data:await market.perform(JSON.parse(Buffer.concat(chunks)),{signal:controller.signal})});}
    catch(error){send(502,{ok:false,error:/^MARKET_[A-Z_]+$/.test(error.message)?error.message:'MARKET_UNAVAILABLE_NO_REPLAY'});}finally{res.off('close',abort);}return;
   }
+  if(req.method==='POST'&&req.url==='/middle-platform/request'){
+   if(!middlePlatform){send(503,{ok:false,error:'MIDDLE_PLATFORM_UNAVAILABLE'});return;}
+   const controller=new AbortController(),abort=()=>{if(!res.writableEnded)controller.abort();};res.on('close',abort);
+   try{let bytes=0;const chunks=[];for await(const data of req){bytes+=data.length;if(bytes>4*1024*1024){send(413,{ok:false,error:'MIDDLE_PLATFORM_BODY_TOO_LARGE'});return;}chunks.push(data);}const input=JSON.parse(Buffer.concat(chunks).toString('utf8'));send(200,{ok:true,data:await middlePlatform.perform(input,{signal:controller.signal})});}
+   catch(error){send(409,{ok:false,error:/^MIDDLE_PLATFORM_[A-Z_]+$/.test(error.message)?error.message:(error.message||'MIDDLE_PLATFORM_REQUEST_FAILED')});}
+   finally{res.off('close',abort);}return;
+  }
   if(req.method==='POST'&&req.url==='/enterprise/request'){
    if(!enterprise){send(503,{error:'ENTERPRISE_SESSION_NOT_CONFIGURED'});return;}
    const controller=new AbortController(),abort=()=>{if(!res.writableEnded)controller.abort();};res.on('close',abort);
@@ -99,7 +106,7 @@ async function startBridge({home,guests,window,enterprise,market,accountModels,m
   catch(error){send(400,{ok:false,error:/^[A-Z_0-9]{3,80}$/.test(error.message)?error.message:'NATIVE_BROWSER_OPERATION_FAILED_NO_REPLAY'});}
  });
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
- fs.mkdirSync(home,{recursive:true});fs.writeFileSync(file,JSON.stringify({version:1,port:server.address().port,token,pid:process.pid,...(enterprise?{enterprise:enterprise.descriptor()}:{}),...(market?.descriptor()?{market:market.descriptor()}:{})}),{mode:0o600});
+ fs.mkdirSync(home,{recursive:true});fs.writeFileSync(file,JSON.stringify({version:1,port:server.address().port,token,pid:process.pid,...(enterprise?{enterprise:enterprise.descriptor()}:{}),...(market?.descriptor()?{market:market.descriptor()}:{}),...(middlePlatform?{middlePlatform:{protocolVersion:1,connected:middlePlatform.state().connected}}:{})}),{mode:0o600});
  return {runtime,close:async()=>{await browserConnections?.close();server.closeAllConnections();await new Promise(r=>server.close(r));try{if(JSON.parse(fs.readFileSync(file,'utf8')).token===token)fs.unlinkSync(file);}catch{}}};
 }
 module.exports={BrowserTools,startBridge,snapshotScript};
