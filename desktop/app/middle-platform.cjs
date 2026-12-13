@@ -112,7 +112,7 @@ class MiddlePlatformSession {
     if (this._canEncrypt()) {
       return { encrypted: true, value: this.safeStorage.encryptString(pat).toString('base64') };
     }
-    return { encrypted: false, value: pat };
+    throw Error('MIDDLE_PLATFORM_VAULT_UNAVAILABLE');
   }
 
   _decodePat(record) {
@@ -121,7 +121,7 @@ class MiddlePlatformSession {
       if (!this._canEncrypt()) throw Error('MIDDLE_PLATFORM_VAULT_UNAVAILABLE');
       return this.safeStorage.decryptString(Buffer.from(record.value, 'base64'));
     }
-    return record.value;
+    throw Error('MIDDLE_PLATFORM_VAULT_UNAVAILABLE');
   }
 
   readConfig() {
@@ -207,10 +207,20 @@ class MiddlePlatformSession {
         redirect: 'error',
         signal: mergedSig,
       });
-      const text = await resp.text();
-      if (Buffer.byteLength(text, 'utf8') > MAX_JSON_BYTES) {
-        throw Error('MIDDLE_PLATFORM_RESPONSE_TOO_LARGE');
+      const reader = resp.body?.getReader();
+      const chunks = []; let bytes = 0;
+      if (reader) {
+        try {
+          while (true) {
+            const {value, done} = await reader.read(); if (done) break;
+            bytes += value.byteLength;
+            if (bytes > MAX_JSON_BYTES) throw Error('MIDDLE_PLATFORM_RESPONSE_TOO_LARGE');
+            chunks.push(Buffer.from(value));
+          }
+        } catch (error) { await reader.cancel().catch(() => {}); throw error; }
+        finally { reader.releaseLock(); }
       }
+      const text = Buffer.concat(chunks).toString('utf8');
       let json;
       try {
         json = JSON.parse(text);
@@ -218,7 +228,7 @@ class MiddlePlatformSession {
         throw Error('MIDDLE_PLATFORM_RESPONSE_INVALID');
       }
       if (!resp.ok || (json && typeof json.code === 'number' && json.code !== 200)) {
-        const msg = json?.msg || json?.error?.message || `HTTP_${resp.status}`;
+        const msg = `MIDDLE_PLATFORM_HTTP_${resp.status}`;
         const err = Error(resp.status === 401 ? 'MIDDLE_PLATFORM_PAT_UNAUTHORIZED' : resp.status === 403 ? 'MIDDLE_PLATFORM_FORBIDDEN' : msg);
         err.status = resp.status;
         throw err;
@@ -231,6 +241,7 @@ class MiddlePlatformSession {
 
   /** 校验并绑定 Naumi 中台地址与个人访问令牌 (PAT)，连接成功后自动同步工具与企业技能库 */
   async connect({ origin, patToken, deviceName, autoSync = true, signal } = {}) {
+    if (!this._canEncrypt()) throw Error('MIDDLE_PLATFORM_VAULT_UNAVAILABLE');
     const cleanOrigin = normalizeOrigin(origin);
     const cleanPat = validatePat(patToken);
     const dev = String(deviceName || this.deviceName).trim().slice(0, 96) || this.deviceName;
@@ -375,7 +386,7 @@ class MiddlePlatformSession {
   startHeartbeatLoop(intervalMs = 60000) {
     this.stopHeartbeatLoop();
     this._hbTimer = setInterval(() => {
-      if (this.readConfig()) {
+      if (this.state().connected && this.running === 0) {
         void this.sendDesktopHeartbeat().catch(() => {});
       }
     }, Math.max(15000, intervalMs));

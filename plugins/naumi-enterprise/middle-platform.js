@@ -42,6 +42,9 @@ export function installMiddlePlatform(ctx, { home = process.env.DSH_HOME } = {})
       handler: async (req, res) => {
         res.setHeader('Cache-Control', 'private, no-store');
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        if (!['GET', 'HEAD'].includes(req.method)) {
+          res.writeHead(405); res.end(JSON.stringify({ok:false,error:'METHOD_NOT_ALLOWED'})); return;
+        }
         const admission = ctx.connection.admit(req);
         if ('rejection' in admission) {
           res.writeHead(admission.rejection);

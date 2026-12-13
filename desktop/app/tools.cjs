@@ -90,8 +90,8 @@ async function startBridge({home,guests,window,enterprise,market,accountModels,m
   if(req.method==='POST'&&req.url==='/middle-platform/request'){
    if(!middlePlatform){send(503,{ok:false,error:'MIDDLE_PLATFORM_UNAVAILABLE'});return;}
    const controller=new AbortController(),abort=()=>{if(!res.writableEnded)controller.abort();};res.on('close',abort);
-   try{let bytes=0;const chunks=[];for await(const data of req){bytes+=data.length;if(bytes>4*1024*1024){send(413,{ok:false,error:'MIDDLE_PLATFORM_BODY_TOO_LARGE'});return;}chunks.push(data);}const input=JSON.parse(Buffer.concat(chunks).toString('utf8'));send(200,{ok:true,data:await middlePlatform.perform(input,{signal:controller.signal})});}
-   catch(error){send(409,{ok:false,error:/^MIDDLE_PLATFORM_[A-Z_]+$/.test(error.message)?error.message:(error.message||'MIDDLE_PLATFORM_REQUEST_FAILED')});}
+   try{let bytes=0;const chunks=[];for await(const data of req){bytes+=data.length;if(bytes>4*1024*1024){send(413,{ok:false,error:'MIDDLE_PLATFORM_BODY_TOO_LARGE'});return;}chunks.push(data);}const input=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(['connect','disconnect'].includes(input?.action)){send(403,{ok:false,error:'MIDDLE_PLATFORM_BINDING_REQUIRES_DESKTOP'});return;}send(200,{ok:true,data:await middlePlatform.perform(input,{signal:controller.signal})});}
+   catch(error){send(409,{ok:false,error:/^MIDDLE_PLATFORM_[A-Z_0-9]+$/.test(error.message)?error.message:'MIDDLE_PLATFORM_REQUEST_FAILED'});}
    finally{res.off('close',abort);}return;
   }
   if(req.method==='POST'&&req.url==='/enterprise/request'){

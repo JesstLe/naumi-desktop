@@ -39,11 +39,11 @@ let browserManager=null,browserManagerConnection=null,browserManagerSession=null
 let browserExtensions=null,extensionPopup=null,browserManagerTab=null;
 let window,primarySession,guests,bridge,backend,settings,enterprise,middlePlatform=null,pendingDeepLink=extractDeepLinkFromArgv(process.argv),login,loginAfterBoot=false,booting=false,closing=false,connecting=false,editingConnection=false,connectionFlight,maintenanceTicket=null,maintenanceUntil=0,updates=null,quitGate;
 if(!locked){app.quit();}else{
-try{if(app.isPackaged)app.setAsDefaultProtocolClient('naumi-agent');}catch{}
+try{if(app.isPackaged&&process.env.NAUMI_TEST!=='1')app.setAsDefaultProtocolClient('naumi-agent');}catch{}
 const dispatchDeepLink=parsed=>{
  if(!parsed)return;pendingDeepLink=parsed;
  if(window&&!window.isDestroyed()){
-  if(window.isMinimized())window.restore();window.show();window.focus();
+  if(process.env.NAUMI_TEST_HIDDEN!=='1'){if(window.isMinimized())window.restore();window.show();window.focus();}
   window.webContents.send('naumi:middle-platform-deeplink',parsed);
  }
 };
@@ -147,7 +147,7 @@ app.whenReady().then(async()=>{
    const checked=await verifyConnection(origin,(url,options)=>primarySession.fetch(url,options),{signal:connectionFlight.signal});
    const state=workspaceSummary(identityUserData??app.getPath('userData')),changed=state.configured&&state.origin!==checked.origin;
    if(changed){
-    if((enterprise?.running??0)>0||market.running>0||accountModels.running>0||browserPluginBusy>0||cloud.running>0||cloudBusy>0||(bridge?.runtime.queues.size??0)>0)throw Error('WORKSPACE_OPERATIONS_IN_FLIGHT');
+    if((enterprise?.running??0)>0||(middlePlatform?.running??0)>0||market.running>0||accountModels.running>0||browserPluginBusy>0||cloud.running>0||cloudBusy>0||(bridge?.runtime.queues.size??0)>0)throw Error('WORKSPACE_OPERATIONS_IN_FLIGHT');
     if(backend?.owned){const r=require('./profile.cjs').runtimeReceipt(settings.home,settings.identity.id);if(!r||r.pid===null||isAlive(r.pid))await assertWorkspaceIdle(settings,(url,options)=>primarySession.fetch(url,options));connectionFlight.signal.throwIfAborted();await stopBackend(backend);backend=null;}
     else {const r=require('./profile.cjs').runtimeReceipt(settings.home,settings.identity.id);if(r&&(r.pid===null||isAlive(r.pid)))throw Error('WORKSPACE_BACKEND_STOP_REQUIRED');}
     await bridge?.close();bridge=null;
@@ -227,12 +227,13 @@ app.whenReady().then(async()=>{
  ipcMain.handle('naumi:middle-platform',async(e,input)=>{
   if(!localPage(e,['identity.html','connect.html','startup.html']))trusted(e);
   if(!middlePlatform)return {ok:false,error:'MIDDLE_PLATFORM_UNAVAILABLE'};
+  if(maintenanceBlocked())return {ok:false,error:'INSTALL_MAINTENANCE_ACTIVE'};
   try{
    const data=await middlePlatform.perform(input);
    if(input?.action==='connect'&&data?.connected)middlePlatform.startHeartbeatLoop(60000);
    return {ok:true,data};
   }catch(error){
-   return {ok:false,error:error.message||'MIDDLE_PLATFORM_REQUEST_FAILED'};
+   return {ok:false,error:/^MIDDLE_PLATFORM_[A-Z_0-9]+$/.test(error.message)?error.message:'MIDDLE_PLATFORM_REQUEST_FAILED'};
   }
  });
  await showStartup();
@@ -306,14 +307,14 @@ async function verifyServiceVersion(){
 }
 function accountApp(){return {isPackaged:app.isPackaged,getPath:name=>name==='userData'&&identityUserData?identityUserData:app.getPath(name)};}
 async function assertAccountIdle(){
- if((enterprise?.running??0)>0||market.running>0||accountModels.running>0||browserPluginBusy>0||cloud.running>0||cloudBusy>0||(bridge?.runtime.queues.size??0)>0)throw Error('WORKSPACE_OPERATIONS_IN_FLIGHT');
+ if((enterprise?.running??0)>0||(middlePlatform?.running??0)>0||market.running>0||accountModels.running>0||browserPluginBusy>0||cloud.running>0||cloudBusy>0||(bridge?.runtime.queues.size??0)>0)throw Error('WORKSPACE_OPERATIONS_IN_FLIGHT');
  if(backend&&!backend.owned&&settings?.isolated)throw Error('WORKSPACE_BACKEND_STOP_REQUIRED');
  if(backend)await assertWorkspaceIdle(settings,(url,options)=>primarySession.fetch(url,options));
 }
 function maintenanceBlocked(){if(maintenanceTicket&&Date.now()>=maintenanceUntil){maintenanceTicket=null;}return !!maintenanceTicket;}
 async function canInstallUpdate(){
  const ticket=randomUUID().replaceAll('-','')+randomUUID().replaceAll('-','');
- const gate=await admitUpdate({settings,backend,prepared:quitGate?.phase==='ready',busy:closing||booting||connecting||(bridge?.runtime.queues.size??0)>0||(enterprise?.running??0)>0||market.running>0||accountModels.running>0||browserPluginBusy>0||cloud.running>0||cloudBusy>0,maintenance:maintenanceBlocked(),request:(...args)=>primarySession.fetch(...args),quiesce:()=>performMaintenance('quiesce',ticket),resume:()=>performMaintenance('resume',ticket)});
+ const gate=await admitUpdate({settings,backend,prepared:quitGate?.phase==='ready',busy:closing||booting||connecting||(bridge?.runtime.queues.size??0)>0||(enterprise?.running??0)>0||(middlePlatform?.running??0)>0||market.running>0||accountModels.running>0||browserPluginBusy>0||cloud.running>0||cloudBusy>0,maintenance:maintenanceBlocked(),request:(...args)=>primarySession.fetch(...args),quiesce:()=>performMaintenance('quiesce',ticket),resume:()=>performMaintenance('resume',ticket)});
  if(gate.ok){if(gate.mode==='external'){maintenanceTicket=ticket;maintenanceUntil=Date.now()+30000;}const release=gate.release;gate.release=async()=>{if(quitGate?.phase==='ready'||quitGate?.phase==='failed'){quitGate.reset();closing=false;maintenanceTicket=null;backend=null;bridge=null;await boot();}else if(gate.mode==='external')maintenanceTicket=null;else await release?.();};}return gate;
 }
 async function showUpdateNotice(snapshot){
@@ -327,7 +328,7 @@ async function performMaintenance(action,ticket,{accountTransition=false}={}){
  if(action==='resume'){if(backend&&settings)await maintenanceRequest(settings,'resume',ticket);maintenanceTicket=null;return;}
  if(booting||(connecting&&!accountTransition)||closing||!(settings?.isolated||settings?.linkedService)||!backend?.owned)throw Error('INSTALL_ACTIVITY_UNKNOWN');
  maintenanceTicket=ticket;maintenanceUntil=Date.now()+30000;
- try{if((bridge?.runtime.queues.size??0)>0||(enterprise?.running??0)>0||market.running>0||accountModels.running>0||browserPluginBusy>0||cloud.running>0||cloudBusy>0)throw Error('INSTALL_OPERATIONS_IN_FLIGHT');await maintenanceRequest(settings,'quiesce',ticket);}
+ try{if((bridge?.runtime.queues.size??0)>0||(enterprise?.running??0)>0||(middlePlatform?.running??0)>0||market.running>0||accountModels.running>0||browserPluginBusy>0||cloud.running>0||cloudBusy>0)throw Error('INSTALL_OPERATIONS_IN_FLIGHT');await maintenanceRequest(settings,'quiesce',ticket);}
  catch(error){maintenanceTicket=null;throw error;}
 }
 function isAlive(pid){try{process.kill(pid,0);return true;}catch(error){return error.code!=='ESRCH';}}
