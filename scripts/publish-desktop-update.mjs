@@ -52,11 +52,12 @@ function argValue(name) {
   return index >= 0 ? process.argv[index + 1] : undefined;
 }
 
-export function releaseCommands({existing,tag,notesFile,installer,manifest,prerelease=false,targetCommitish}) {
+export function releaseCommands({existing,existingDraft=false,tag,notesFile,installer,manifest,prerelease=false,targetCommitish}) {
   const repo=['--repo',REPO];
   return existing ? [
     ['release','edit',tag,...repo,'--notes-file',notesFile],
     ['release','upload',tag,...repo,installer,manifest,'--clobber'],
+    ...(existingDraft?[['release','edit',tag,...repo,'--draft=false',...(prerelease?[]:['--latest'])]]:[]),
   ] : [['release','create',tag,...repo,'--title','Naumi Desktop '+tag,'--notes-file',notesFile,...(targetCommitish?['--target',targetCommitish]:[]),...(prerelease?['--prerelease']:[]),installer,manifest]];
 }
 
@@ -109,9 +110,10 @@ function main() {
 
   const tag = 'v' + version;
   const ghArgs = ['--repo', REPO];
-  const existing = capture('gh', ['release', 'view', tag, ...ghArgs]);
+  const existing = capture('gh', ['release', 'view', tag, ...ghArgs, '--json','isDraft']);
+  const existingDraft=existing.ok&&JSON.parse(existing.output).isDraft===true;
   const targetCommitish=argValue('--target');if(targetCommitish&&!/^[a-f0-9]{40}$/.test(targetCommitish))throw Error('RELEASE_TARGET_INVALID');
-  for(const command of releaseCommands({existing:existing.ok,tag,notesFile,installer,manifest,prerelease:args.includes('--prerelease'),targetCommitish}))run('gh',command);
+  for(const command of releaseCommands({existing:existing.ok,existingDraft,tag,notesFile,installer,manifest,prerelease:args.includes('--prerelease'),targetCommitish}))run('gh',command);
   const size = (fs.statSync(installer).size / 1024 / 1024).toFixed(1);
   console.log(`RELEASE ${tag} artifacts=Naumi-Setup-${version}-x64.exe(${size}MB)+latest.yml(with releaseNotes) feed=github:${REPO}`);
 }

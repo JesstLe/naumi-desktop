@@ -38,5 +38,18 @@ contextBridge.exposeInMainWorld('naumiDesktop',{
   resumeIdentity:()=>ipcRenderer.invoke('naumi:identity-resume'),
   cloud:value=>ipcRenderer.invoke('naumi:cloud',value),
   creation:value=>ipcRenderer.invoke('naumi:creation',value),
+  middlePlatform:{
+    state:()=>ipcRenderer.invoke('naumi:middle-platform',{action:'state'}),
+    connect:input=>ipcRenderer.invoke('naumi:middle-platform',{action:'connect',...input}),
+    disconnect:()=>ipcRenderer.invoke('naumi:middle-platform',{action:'disconnect'}),
+    models:()=>ipcRenderer.invoke('naumi:middle-platform',{action:'models'}),
+    tools:()=>ipcRenderer.invoke('naumi:middle-platform',{action:'tools'}),
+    invoke:(toolName,args)=>ipcRenderer.invoke('naumi:middle-platform',{action:'invoke',toolName,arguments:args}),
+    syncSkills:()=>ipcRenderer.invoke('naumi:middle-platform',{action:'sync-skills'}),
+    ingest:(kind,payload)=>ipcRenderer.invoke('naumi:middle-platform',{action:'ingest',kind,payload}),
+    archive:payload=>ipcRenderer.invoke('naumi:middle-platform',{action:'archive',payload}),
+    heartbeat:activity=>ipcRenderer.invoke('naumi:middle-platform',{action:'heartbeat',activity}),
+    onDeepLink:listener=>subscribe('naumi:middle-platform-deeplink',listener),
+  },
   product:'Naumi'
 });
