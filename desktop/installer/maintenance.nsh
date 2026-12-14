@@ -3,7 +3,9 @@
 ; Official customCheckAppRunning hook runs BEFORE uninstallOldVersion and before
 ; any installed-file removal. It replaces the builder's force-kill fallback.
 !define NAUMI_HELPER_DIR "${__FILEDIR__}\..\app"
+!ifndef NAUMI_BUNDLED_NODE
 !define NAUMI_BUNDLED_NODE "${__FILEDIR__}\..\..\runtime\desktop-backend\node.exe"
+!endif
 ; A native update supplies the exact initiating install directory. With both HKCU
 ; and HKLM installs present, the stock silent section otherwise elevates merely
 ; because HKLM exists, even after initMultiUser selected CurrentUser.

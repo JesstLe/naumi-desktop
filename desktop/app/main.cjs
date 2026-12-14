@@ -535,12 +535,17 @@ async function assertAccountIdle(){
 function maintenanceBlocked(){if(maintenanceTicket&&Date.now()>=maintenanceUntil){maintenanceTicket=null;}return !!maintenanceTicket;}
 async function canInstallUpdate(){
  const ticket=randomUUID().replaceAll('-','')+randomUUID().replaceAll('-','');
- const gate=await admitUpdate({settings,backend,prepared:quitGate?.phase==='ready',busy:closing||booting||connecting||(bridge?.runtime.queues.size??0)>0||(enterprise?.running??0)>0||(middlePlatform?.running??0)>0||!!mpRealtime?.state()?.activeTaskId||market.running>0||accountModels.running>0||browserPluginBusy>0||cloud.running>0||cloudBusy>0,maintenance:maintenanceBlocked(),request:(...args)=>primarySession.fetch(...args),quiesce:()=>performMaintenance('quiesce',ticket),resume:()=>performMaintenance('resume',ticket)});
+ const gate=await admitUpdate({settings,backend,prepared:quitGate?.phase==='ready',busy:closing||booting||connecting||(bridge?.runtime.queues.size??0)>0||(enterprise?.running??0)>0||(middlePlatform?.running??0)>0||Boolean(typeof mpRealtime!=='undefined'&&mpRealtime?.state()?.activeTaskId)||market.running>0||accountModels.running>0||browserPluginBusy>0||cloud.running>0||cloudBusy>0,maintenance:maintenanceBlocked(),request:(...args)=>primarySession.fetch(...args),quiesce:()=>performMaintenance('quiesce',ticket),resume:()=>performMaintenance('resume',ticket)});
  if(gate.ok){if(gate.mode==='external'){maintenanceTicket=ticket;maintenanceUntil=Date.now()+30000;}const release=gate.release;gate.release=async()=>{if(quitGate?.phase==='ready'||quitGate?.phase==='failed'){quitGate.reset();closing=false;forceQuit=false;maintenanceTicket=null;backend=null;bridge=null;await boot();}else if(gate.mode==='external')maintenanceTicket=null;else await release?.();};}return gate;
 }
 async function showUpdateNotice(snapshot){
- if(!window||window.isDestroyed())return 1;
+ if(!window||window.isDestroyed())return snapshot?.forced?0:1;
  const detail=(snapshot.notes||'（本次更新未提供更新日志）')+'\n\n当前版本 '+snapshot.currentVersion+' → 新版本 '+snapshot.version;
+ if(snapshot?.forced){
+  showMainWindow();
+  await dialog.showMessageBox(window,{type:'info',buttons:['立即重启更新'],defaultId:0,cancelId:-1,noLink:true,title:'Naumi 强制更新',message:'发现重要版本 '+snapshot.version+'，需要立即重启更新',detail});
+  return 0;
+ }
  const {response}=await dialog.showMessageBox(window,{type:'info',buttons:['立即重启更新','稍后'],defaultId:1,cancelId:1,noLink:true,title:'Naumi 更新',message:'新版本 '+snapshot.version+' 已下载完成',detail});
  return response;
 }
@@ -549,7 +554,7 @@ async function performMaintenance(action,ticket,{accountTransition=false}={}){
  if(action==='resume'){if(backend&&settings)await maintenanceRequest(settings,'resume',ticket);maintenanceTicket=null;return;}
  if(booting||(connecting&&!accountTransition)||closing||!(settings?.isolated||settings?.linkedService)||!backend?.owned)throw Error('INSTALL_ACTIVITY_UNKNOWN');
  maintenanceTicket=ticket;maintenanceUntil=Date.now()+30000;
- try{if((bridge?.runtime.queues.size??0)>0||(enterprise?.running??0)>0||(middlePlatform?.running??0)>0||mpRealtime?.state()?.activeTaskId||market.running>0||accountModels.running>0||browserPluginBusy>0||cloud.running>0||cloudBusy>0)throw Error('INSTALL_OPERATIONS_IN_FLIGHT');await maintenanceRequest(settings,'quiesce',ticket);}
+ try{if((bridge?.runtime.queues.size??0)>0||(enterprise?.running??0)>0||(middlePlatform?.running??0)>0||(typeof mpRealtime!=='undefined'&&mpRealtime?.state()?.activeTaskId)||market.running>0||accountModels.running>0||browserPluginBusy>0||cloud.running>0||cloudBusy>0)throw Error('INSTALL_OPERATIONS_IN_FLIGHT');await maintenanceRequest(settings,'quiesce',ticket);}
  catch(error){maintenanceTicket=null;throw error;}
 }
 function isAlive(pid){try{process.kill(pid,0);return true;}catch(error){return error.code!=='ESRCH';}}
