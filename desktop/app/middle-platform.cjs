@@ -17,6 +17,35 @@ const { normalizeOrigin } = require('./deep-link.cjs');
 const CONFIG_FILE = 'naumi-middle-platform.json';
 const SKILLS_DIR = 'middle-platform-skills';
 const MAX_JSON_BYTES = 8 * 1024 * 1024;
+const MODEL_FIELDS = ['id', 'object', 'created', 'owned_by', 'naumi_provider_name', 'naumi_capability', 'naumi_credit_cost'];
+const ARCHIVE_FIELDS = ['externalSessionId', 'botName', 'sceneType', 'title', 'summary', 'status',
+  'messages', 'toolSteps', 'ossAssetKeys', 'messageCount'];
+
+function selectFields(record, fields) {
+  return Object.fromEntries(fields.filter(key => Object.hasOwn(record, key)).map(key => [key, record[key]]));
+}
+
+function modelList(res) {
+  if (!Array.isArray(res?.data) || res.data.some(m => typeof m?.id !== 'string' || !m.id.trim())) {
+    throw Error('MIDDLE_PLATFORM_RESPONSE_INVALID');
+  }
+  return res.data.map(m => selectFields(m, MODEL_FIELDS));
+}
+
+function toolManifest(res) {
+  if (!Array.isArray(res?.data?.tools)) throw Error('MIDDLE_PLATFORM_RESPONSE_INVALID');
+  return res.data;
+}
+
+function requestError(status) {
+  const codes = { 401: 'PAT_UNAUTHORIZED', 402: 'INSUFFICIENT_CREDITS', 403: 'FORBIDDEN' };
+  return Object.assign(Error('MIDDLE_PLATFORM_' + (codes[status] || `HTTP_${status}`)), { status });
+}
+
+function employee(user) {
+  if (!user?.userId || (user.roleKeys != null && !Array.isArray(user.roleKeys))) throw Error('MIDDLE_PLATFORM_RESPONSE_INVALID');
+  return selectFields(user, ['userId', 'nickName', 'deptName', 'roleKeys', 'creditBalance', 'monthlyQuota']);
+}
 
 function atomicWrite(filePath, data) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
@@ -84,6 +113,9 @@ class MiddlePlatformSession {
     this.configPath = path.join(this.home, CONFIG_FILE);
     this.skillsRoot = path.join(this.home, SKILLS_DIR);
     this.running = 0;
+    this._binding = 0;
+    this._connectAttempt = 0;
+    this._skillRefresh = 0;
     this._hbTimer = null;
     this._meta = {
       modelCount: 0,
@@ -143,6 +175,7 @@ class MiddlePlatformSession {
     return {
       origin,
       pat,
+      authType: parsed.authType === 'sso' ? 'sso' : 'pat',
       deviceName: parsed.deviceName || this.deviceName,
       connectedAt: parsed.connectedAt || null,
     };
@@ -162,9 +195,10 @@ class MiddlePlatformSession {
           ...this._meta,
         };
       }
-      const patMasked = `${cfg.pat.slice(0, 14)}****${cfg.pat.slice(-4)}`;
+      const patMasked = cfg.authType === 'sso' ? null : `${cfg.pat.slice(0, 14)}****${cfg.pat.slice(-4)}`;
       return {
         connected: true,
+        authType: cfg.authType,
         origin: cfg.origin,
         patMasked,
         deviceName: cfg.deviceName,
@@ -186,12 +220,14 @@ class MiddlePlatformSession {
   }
 
   async _request(endpoint, { method = 'GET', body, originOverride, patOverride, signal } = {}) {
-    const cfg = originOverride && patOverride ? { origin: originOverride, pat: patOverride } : this.readConfig();
+    const binding = this._binding;
+    const exchange = endpoint === '/api/open/sso/exchange';
+    const cfg = originOverride && (exchange || patOverride) ? { origin: originOverride, pat: patOverride } : this.readConfig();
     if (!cfg) throw Error('MIDDLE_PLATFORM_NOT_CONNECTED');
     const url = cfg.origin + endpoint;
     const headers = {
       Accept: 'application/json',
-      Authorization: `Bearer ${cfg.pat}`,
+      ...(!exchange && { Authorization: `Bearer ${cfg.pat}` }),
       'X-Naumi-Desktop-Version': '0.4.29',
       ...(method !== 'GET' ? { 'Content-Type': 'application/json' } : {}),
     };
@@ -207,6 +243,10 @@ class MiddlePlatformSession {
         redirect: 'error',
         signal: mergedSig,
       });
+      if (!resp.ok) {
+        await resp.body?.cancel().catch(() => {});
+        throw requestError(resp.status);
+      }
       const reader = resp.body?.getReader();
       const chunks = []; let bytes = 0;
       if (reader) {
@@ -227,23 +267,62 @@ class MiddlePlatformSession {
       } catch {
         throw Error('MIDDLE_PLATFORM_RESPONSE_INVALID');
       }
-      if (!resp.ok || (json && typeof json.code === 'number' && json.code !== 200)) {
-        const msg = `MIDDLE_PLATFORM_HTTP_${resp.status}`;
-        const err = Error(resp.status === 401 ? 'MIDDLE_PLATFORM_PAT_UNAUTHORIZED' : resp.status === 403 ? 'MIDDLE_PLATFORM_FORBIDDEN' : msg);
-        err.status = resp.status;
-        throw err;
+      if (binding !== this._binding) throw Error('MIDDLE_PLATFORM_BINDING_CHANGED');
+      if (!json || typeof json !== 'object' || Array.isArray(json)) throw Error('MIDDLE_PLATFORM_RESPONSE_INVALID');
+      if (json.code !== undefined && json.code !== 200) {
+        if (!Number.isInteger(json.code)) throw Error('MIDDLE_PLATFORM_RESPONSE_INVALID');
+        throw requestError(json.code);
       }
       return json;
+    } catch (error) {
+      if (!originOverride && binding === this._binding && error.status === 401) {
+        this.disconnect();
+        this._meta.lastError = error.message;
+      }
+      throw error;
     } finally {
       this.running--;
     }
   }
 
-  /** 校验并绑定 Naumi 中台地址与个人访问令牌 (PAT)，连接成功后自动同步工具与企业技能库 */
-  async connect({ origin, patToken, deviceName, autoSync = true, signal } = {}) {
+  async profile() {
+    return employee((await this._request('/api/auth/me'))?.data?.user);
+  }
+
+  async previewLogin(origin, ticket) {
+    if (this.readConfig()) throw Error('MIDDLE_PLATFORM_ALREADY_BOUND');
+    if (!/^SSO_[a-f0-9]{32}$/.test(ticket)) throw Error('MIDDLE_PLATFORM_TICKET_INVALID');
+    const originOverride = normalizeOrigin(origin);
+    const attempt = ++this._connectAttempt;
+    this._pending = null;
+    const { data } = await this._request('/api/open/sso/exchange', {
+      originOverride, method: 'POST', body: { ticket },
+    });
+    if (attempt !== this._connectAttempt) throw Error('MIDDLE_PLATFORM_BINDING_CHANGED');
+    if (typeof data?.token !== 'string' || !data.token || /\s/.test(data.token)) throw Error('MIDDLE_PLATFORM_RESPONSE_INVALID');
+    const user = employee(data.user);
+    const id = randomUUID();
+    this._pending = { id, token: data.token, origin: originOverride, expires: Date.now() + 60000 };
+    setTimeout(() => {
+      if (this._pending?.id === id) this._pending = null;
+    }, 60000).unref();
+    return { id, user, origin: originOverride };
+  }
+
+  async confirmLogin(id) {
+    const pending = this._pending;
+    if (!pending || pending.id !== id || pending.expires <= Date.now()) throw Error('MIDDLE_PLATFORM_TICKET_INVALID');
+    return this._bind(pending.origin, pending.token, 'sso', {});
+  }
+
+  async connect({ origin, patToken, ...options } = {}) {
+    return this._bind(normalizeOrigin(origin), validatePat(patToken), 'pat', options);
+  }
+
+  async _bind(cleanOrigin, cleanPat, authType, { deviceName, autoSync = true, signal }) {
     if (!this._canEncrypt()) throw Error('MIDDLE_PLATFORM_VAULT_UNAVAILABLE');
-    const cleanOrigin = normalizeOrigin(origin);
-    const cleanPat = validatePat(patToken);
+    this._pending = null;
+    const attempt = ++this._connectAttempt;
     const dev = String(deviceName || this.deviceName).trim().slice(0, 96) || this.deviceName;
 
     // 实时校验 PAT 有效性：拉取模型列表与权限工具清单
@@ -252,17 +331,26 @@ class MiddlePlatformSession {
       this._request('/api/open/tools/manifest', { originOverride: cleanOrigin, patOverride: cleanPat, signal }),
     ]);
 
-    const modelCount = Array.isArray(modelsResp?.data) ? modelsResp.data.length : 0;
-    const toolCount = Array.isArray(toolsResp?.data?.tools) ? toolsResp.data.tools.length : 0;
+    if (attempt !== this._connectAttempt) throw Error('MIDDLE_PLATFORM_BINDING_CHANGED');
+    const modelCount = modelList(modelsResp).length;
+    const toolCount = toolManifest(toolsResp).tools.length;
+    const pat = this._encodePat(cleanPat);
+    const previous = this.readConfig();
+    if (previous?.origin !== cleanOrigin || previous?.pat !== cleanPat) {
+      this._clearSkills();
+      this._meta.lastHeartbeatAt = null;
+    }
 
     atomicWrite(this.configPath, {
       version: 1,
       origin: cleanOrigin,
+      authType,
       deviceName: dev,
-      pat: this._encodePat(cleanPat),
+      pat,
       connectedAt: new Date().toISOString(),
     });
 
+    const binding = ++this._binding;
     this._meta.modelCount = modelCount;
     this._meta.toolCount = toolCount;
     this._meta.lastSyncAt = new Date().toISOString();
@@ -270,24 +358,30 @@ class MiddlePlatformSession {
 
     if (autoSync) {
       await this.syncSkills({ signal }).catch(() => {});
+      if (binding !== this._binding) throw Error(this._meta.lastError || 'MIDDLE_PLATFORM_BINDING_CHANGED');
       await this.sendDesktopHeartbeat('已启动 Naumi 桌面端并接入企业中台', { signal }).catch(() => {});
+      if (binding !== this._binding) throw Error(this._meta.lastError || 'MIDDLE_PLATFORM_BINDING_CHANGED');
     }
     return this.state();
   }
 
   disconnect() {
+    this._pending = null;
+    this._connectAttempt++;
+    this._binding++;
     this.stopHeartbeatLoop();
     if (fs.existsSync(this.configPath)) {
       fs.unlinkSync(this.configPath);
     }
     this._meta = { modelCount: 0, toolCount: 0, skillCount: 0, lastHeartbeatAt: null, lastSyncAt: null, lastError: null };
+    this._clearSkills();
     return this.state();
   }
 
   /** 获取中台开放的零密钥大模型列表（兼容 OpenAI /v1/models） */
   async listModels({ signal } = {}) {
     const res = await this._request('/api/open/v1/models', { signal });
-    const list = Array.isArray(res?.data) ? res.data : [];
+    const list = modelList(res);
     this._meta.modelCount = list.length;
     return list;
   }
@@ -295,8 +389,8 @@ class MiddlePlatformSession {
   /** 获取当前员工有权调用的中台原生 Agent 工具清单（受 @MallDataScope 权限控制） */
   async listTools({ signal } = {}) {
     const res = await this._request('/api/open/tools/manifest', { signal });
-    const manifest = res?.data || {};
-    this._meta.toolCount = Array.isArray(manifest.tools) ? manifest.tools.length : 0;
+    const manifest = toolManifest(res);
+    this._meta.toolCount = manifest.tools.length;
     return manifest;
   }
 
@@ -313,25 +407,72 @@ class MiddlePlatformSession {
     return res?.data;
   }
 
+  _skillFiles(skills) {
+    if (!Array.isArray(skills)) throw Error('MIDDLE_PLATFORM_RESPONSE_INVALID');
+    const files = new Map();
+    for (const sk of skills) {
+      if (typeof sk?.skillCode !== 'string' || !sk.skillCode.trim()) throw Error('MIDDLE_PLATFORM_RESPONSE_INVALID');
+      const slug = sanitizeSkillSlug(sk.skillCode);
+      if (files.has(slug)) throw Error('MIDDLE_PLATFORM_SKILL_CONFLICT');
+      files.set(slug, renderSkillMarkdown(sk));
+    }
+    return files;
+  }
+
+  _reconcileSkills(skills) {
+    const next = this._skillFiles(skills ?? []);
+    const catalog = path.join(this.skillsRoot, 'catalog.json');
+    const check = file => {
+      const st = fs.lstatSync(file, { throwIfNoEntry: false });
+      if (st?.isSymbolicLink()) throw Error('MIDDLE_PLATFORM_SKILL_CONFLICT');
+      return st;
+    };
+    check(this.skillsRoot);
+    const previous = check(catalog) ? this._skillFiles(JSON.parse(fs.readFileSync(catalog, 'utf8')).skills) : new Map();
+    const changes = [];
+    for (const slug of new Set([...previous.keys(), ...next.keys()])) {
+      const dir = path.join(this.skillsRoot, slug);
+      check(dir);
+      const file = path.join(dir, 'SKILL.md');
+      const current = check(file) ? fs.readFileSync(file, 'utf8') : undefined;
+      const desired = next.get(slug);
+      if (current === desired && (current === undefined || previous.has(slug))) continue;
+      // The watched directory can contain local files; only replace our own generated markdown.
+      if (current !== undefined && current !== previous.get(slug)) throw Error('MIDDLE_PLATFORM_SKILL_CONFLICT');
+      changes.push({ file, desired, current });
+    }
+    const write = (file, value) => value === undefined ? fs.unlinkSync(file) : atomicWrite(file, value);
+    const applied = [];
+    try {
+      for (const change of changes) {
+        write(change.file, change.desired);
+        applied.push(change);
+      }
+      if (skills) atomicWrite(catalog, { version: 1, syncedAt: new Date().toISOString(), count: next.size, skills });
+      else if (fs.existsSync(catalog)) fs.unlinkSync(catalog);
+    } catch (error) {
+      for (const { file, current } of applied.reverse()) write(file, current);
+      throw error;
+    }
+  }
+
+  _clearSkills() {
+    this._reconcileSkills(null);
+    this._meta.skillCount = 0;
+  }
+
   /** 拉取 V18「人走 Skill 留」企业 AI 技能库并落盘为 dsh 可直接发现的 SKILL.md 目录 */
   async syncSkills({ signal } = {}) {
+    const refresh = ++this._skillRefresh;
+    const binding = this._binding;
     const res = await this._request('/api/open/desktop/skills', { signal });
-    const skills = Array.isArray(res?.data) ? res.data : [];
-    fs.mkdirSync(this.skillsRoot, { recursive: true });
-
-    const written = [];
-    for (const sk of skills) {
-      const slug = sanitizeSkillSlug(sk.skillCode || sk.skillName);
-      const dir = path.join(this.skillsRoot, slug);
-      fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(path.join(dir, 'SKILL.md'), renderSkillMarkdown(sk), 'utf8');
-      written.push({ skillId: sk.skillId, skillCode: sk.skillCode, skillName: sk.skillName, slug, dir });
-    }
-    atomicWrite(path.join(this.skillsRoot, 'catalog.json'), {
-      version: 1,
-      syncedAt: new Date().toISOString(),
-      count: written.length,
-      skills,
+    if (refresh !== this._skillRefresh || binding !== this._binding) throw Error('MIDDLE_PLATFORM_BINDING_CHANGED');
+    const skills = res.data;
+    if (!Array.isArray(skills)) throw Error('MIDDLE_PLATFORM_RESPONSE_INVALID');
+    this._reconcileSkills(skills);
+    const written = skills.map(({skillId, skillCode, skillName}) => {
+      const slug = sanitizeSkillSlug(skillCode);
+      return { skillId, skillCode, skillName, slug, dir: path.join(this.skillsRoot, slug) };
     });
     this._meta.skillCount = written.length;
     this._meta.lastSyncAt = new Date().toISOString();
@@ -357,15 +498,20 @@ class MiddlePlatformSession {
     if (!payload || payload.confirmArchive !== true) {
       throw Error('MIDDLE_PLATFORM_ARCHIVE_CONFIRM_REQUIRED');
     }
-    const res = await this._request('/api/open/desktop/sessions/archive', {
+    const res = await this._request('/api/open/desktop/sessions/sync', {
       method: 'POST',
       body: {
-        ...payload,
-        deviceName: payload.deviceName || this.deviceName,
+        ...selectFields(payload, ARCHIVE_FIELDS),
+        deviceName: this.readConfig()?.deviceName || this.deviceName,
       },
       signal,
     });
-    return res?.data;
+    const receipt = res?.data;
+    if (receipt?.synced !== true || !receipt.externalSessionId ||
+        (payload.externalSessionId && receipt.externalSessionId !== payload.externalSessionId)) {
+      throw Error('MIDDLE_PLATFORM_ARCHIVE_UNCONFIRMED');
+    }
+    return receipt;
   }
 
   /** 上报桌面端在线心跳，让员工在 V17 全员在线态势中点亮蓝色「桌面端在线」徽章 */
@@ -373,7 +519,7 @@ class MiddlePlatformSession {
     const res = await this._request('/api/open/desktop/heartbeat', {
       method: 'POST',
       body: {
-        deviceName: this.deviceName,
+        deviceName: this.readConfig()?.deviceName || this.deviceName,
         activity: String(activity || 'Naumi 桌面端运行中').slice(0, 150),
         clientVersion: '0.4.29',
       },

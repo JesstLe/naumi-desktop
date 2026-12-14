@@ -6,6 +6,7 @@ export function classifyModelFailure(error){
  if(codes.includes('ABORTED')||chain.some(e=>e.name==='AbortError'))return{code:'ABORTED',message:'请求已停止。',outcome:'CANCELLED_UNKNOWN',requestId,rayId};
  if(codes.includes('MODEL_TRACE_UNAVAILABLE')){code='MODEL_TRACE_UNAVAILABLE';message='本地请求记录暂不可用，本次尚未发送。';outcome='NOT_SENT';}
  else if(/model_not_found|no available channel/i.test(text)){code='MODEL_CHANNEL_UNAVAILABLE';message='当前模型暂无可用渠道，请在当前会话选择可用模型后重试。';outcome='REJECTED';}
+ else if(status===402||codes.includes('insufficient_credits')){code='MODEL_INSUFFICIENT_CREDITS';message='模型账户积分或余额不足，请核对可用额度。';outcome='REJECTED';}
  else if(status===429||codes.some(c=>['RATE_LIMIT','RATE_LIMITED','QUOTA_EXCEEDED'].includes(c))){code='MODEL_RATE_LIMITED';message='当前模型暂时繁忙或触发限流，请按上游提示稍后重试。';outcome='REJECTED_TEMPORARY';}
  else if(status===401||status===403||codes.some(c=>['AUTH','AUTHENTICATION_FAILED','UNAUTHORIZED','FORBIDDEN','INVALID_CREDENTIAL'].includes(c))){code='MODEL_AUTH_FAILED';message='当前连接凭据或模型访问权限异常，请检查授权。';outcome='REJECTED';}
  else if(status>=500||/origin_bad_gateway|overload/i.test(text)||codes.includes('SERVER')){code='MODEL_UPSTREAM_UNAVAILABLE';message='模型上游服务暂时不可用'+(status?'（'+status+'）':'')+'，本次结果尚未确认，请先查看任务记录再决定重试。';outcome='UNKNOWN';}

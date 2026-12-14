@@ -69,6 +69,7 @@ export function apply(ctx,config) {
   assets.set('desktop-updates.css','text/css; charset=utf-8');
   assets.set('product-identity.css','text/css; charset=utf-8');
   assets.set('creation-settings.js','text/javascript; charset=utf-8');
+  assets.set('middle-platform-settings.js','text/javascript; charset=utf-8');
   assets.set('android-workspace.js','text/javascript; charset=utf-8');
   assets.set('android-workspace.css','text/css; charset=utf-8');
   assets.set('android-sdk-license.txt','text/plain; charset=utf-8');

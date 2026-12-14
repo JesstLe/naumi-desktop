@@ -96,8 +96,9 @@ test('MiddlePlatformSession encrypts PAT, masks state, syncs SKILL.md, enforces 
         headers: { 'Content-Type': 'application/json' },
       });
     }
-    if (url.endsWith('/api/open/desktop/sessions/archive')) {
-      return new Response(JSON.stringify({ code: 200, data: { archiveId: 99 } }), {
+    if (url.endsWith('/api/open/desktop/sessions/sync')) {
+      assert.equal(JSON.parse(init.body).externalSessionId, 's1');
+      return new Response(JSON.stringify({ code: 200, data: { synced: true, externalSessionId: 's1', messageCount: 0 } }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       });
@@ -129,7 +130,8 @@ test('MiddlePlatformSession encrypts PAT, masks state, syncs SKILL.md, enforces 
     // Archive requires explicit confirmArchive=true
     await assert.rejects(() => mp.archiveSession({ title: 'private chat' }), /MIDDLE_PLATFORM_ARCHIVE_CONFIRM_REQUIRED/);
     const archived = await mp.archiveSession({ confirmArchive: true, title: 'verified deliverable', externalSessionId: 's1' });
-    assert.equal(archived.archiveId, 99);
+    assert.equal(archived.synced, true);
+    assert.equal(archived.externalSessionId, 's1');
 
     // Loopback bridge exposes /middle-platform/request safely with token auth
     const bridge = await startBridge({ home, guests: { entries: () => [], selected: () => null }, window: null, middlePlatform: mp });

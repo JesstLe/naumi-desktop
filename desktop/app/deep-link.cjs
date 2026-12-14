@@ -7,6 +7,7 @@
  */
 const ALLOWED_ACTIONS = new Set([
   'open',
+  'open_workspace',
   'chat',
   'task',
   'selection_crawl',

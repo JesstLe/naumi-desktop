@@ -40,7 +40,11 @@ contextBridge.exposeInMainWorld('naumiDesktop',{
   creation:value=>ipcRenderer.invoke('naumi:creation',value),
   middlePlatform:{
     state:()=>ipcRenderer.invoke('naumi:middle-platform',{action:'state'}),
-    connect:input=>ipcRenderer.invoke('naumi:middle-platform',{action:'connect',...input}),
+    connect:input=>ipcRenderer.invoke('naumi:middle-platform',{...input,action:'connect'}),
+    profile:()=>ipcRenderer.invoke('naumi:middle-platform',{action:'profile'}),
+    loginReady:()=>ipcRenderer.invoke('naumi:middle-platform',{action:'login-ready'}),
+    previewLogin:origin=>ipcRenderer.invoke('naumi:middle-platform',{action:'login-preview',origin}),
+    confirmLogin:id=>ipcRenderer.invoke('naumi:middle-platform',{action:'login-confirm',id}),
     disconnect:()=>ipcRenderer.invoke('naumi:middle-platform',{action:'disconnect'}),
     models:()=>ipcRenderer.invoke('naumi:middle-platform',{action:'models'}),
     tools:()=>ipcRenderer.invoke('naumi:middle-platform',{action:'tools'}),

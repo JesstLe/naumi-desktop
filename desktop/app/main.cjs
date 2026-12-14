@@ -40,7 +40,15 @@ let browserExtensions=null,extensionPopup=null,browserManagerTab=null;
 let window,primarySession,guests,bridge,backend,settings,enterprise,middlePlatform=null,pendingDeepLink=extractDeepLinkFromArgv(process.argv),login,loginAfterBoot=false,booting=false,closing=false,connecting=false,editingConnection=false,connectionFlight,maintenanceTicket=null,maintenanceUntil=0,updates=null,quitGate;
 if(!locked){app.quit();}else{
 try{if(app.isPackaged&&process.env.NAUMI_TEST!=='1')app.setAsDefaultProtocolClient('naumi-agent');}catch{}
+let loginTicket;
+function takeLoginTicket(parsed){
+ if(!parsed?.ticket||parsed.action!=='open_workspace')return parsed;
+ loginTicket={value:parsed.ticket,expires:Date.now()+60000};
+ return {...parsed,ticket:null};
+}
+pendingDeepLink=takeLoginTicket(pendingDeepLink);
 const dispatchDeepLink=parsed=>{
+ parsed=takeLoginTicket(parsed);
  if(!parsed)return;pendingDeepLink=parsed;
  if(window&&!window.isDestroyed()){
   if(process.env.NAUMI_TEST_HIDDEN!=='1'){if(window.isMinimized())window.restore();window.show();window.focus();}
@@ -229,8 +237,17 @@ app.whenReady().then(async()=>{
   if(!middlePlatform)return {ok:false,error:'MIDDLE_PLATFORM_UNAVAILABLE'};
   if(maintenanceBlocked())return {ok:false,error:'INSTALL_MAINTENANCE_ACTIVE'};
   try{
-   const data=await middlePlatform.perform(input);
-   if(input?.action==='connect'&&data?.connected)middlePlatform.startHeartbeatLoop(60000);
+   if(['profile','login-ready','login-preview','login-confirm'].includes(input?.action))trusted(e);
+   if(input?.action==='login-ready')return {ok:true,data:!!loginTicket&&loginTicket.expires>Date.now()};
+   if(input?.action==='login-preview'){
+    const ticket=loginTicket;loginTicket=null;
+    if(!ticket||ticket.expires<=Date.now())throw Error('MIDDLE_PLATFORM_TICKET_INVALID');
+    return {ok:true,data:await middlePlatform.previewLogin(input.origin,ticket.value)};
+   }
+   if(input?.action==='disconnect')loginTicket=null;
+   const data=input?.action==='profile'?await middlePlatform.profile():
+    input?.action==='login-confirm'?await middlePlatform.confirmLogin(input.id):await middlePlatform.perform(input);
+   if(['connect','login-confirm'].includes(input?.action)&&data?.connected)middlePlatform.startHeartbeatLoop(60000);
    return {ok:true,data};
   }catch(error){
    return {ok:false,error:/^MIDDLE_PLATFORM_[A-Z_0-9]+$/.test(error.message)?error.message:'MIDDLE_PLATFORM_REQUEST_FAILED'};
