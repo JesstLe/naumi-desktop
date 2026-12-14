@@ -352,7 +352,7 @@ app.whenReady().then(async()=>{
  if(process.env.NAUMI_TEST_HIDDEN!=='1'&&!backgroundLaunch)window.show();
  await boot();
 }).catch(error=>{console.error('NAUMI_DESKTOP_START_FAILED',error.message);app.quit();});
-quitGate=createQuitGate({shutdown:async()=>{try{stopPowerWatch?.();stopPowerWatch=null;mpRealtime?.stop();mpRealtime=null;trayController?.destroy();trayController=null;middlePlatform?.stopHeartbeatLoop();connectionFlight?.abort();if(login&&!login.isDestroyed()){login.webContents.stop();login.destroy();}await guests?.flush();await primarySession?.cookies.flushStore();await enterprise?.session.cookies.flushStore();await identityRuntime?.client?.session.cookies.flushStore();}finally{await bridge?.close();await stopBackend(backend);await creation.release();}},onReady:()=>app.quit(),onError:()=>app.exit(1)});
+quitGate=createQuitGate({shutdown:async()=>{try{stopPowerWatch?.();stopPowerWatch=null;mpRealtime?.stop();mpRealtime=null;trayController?.destroy();trayController=null;middlePlatform?.stopHeartbeatLoop();connectionFlight?.abort();if(login&&!login.isDestroyed()){login.webContents.stop();login.destroy();}await guests?.flush();await primarySession?.cookies.flushStore();await enterprise?.session.cookies.flushStore();await identityRuntime?.client?.session?.cookies?.flushStore();}finally{await bridge?.close();await stopBackend(backend);await creation.release();}},onReady:()=>app.quit(),onError:()=>app.exit(1)});
 app.on('before-quit',event=>{forceQuit=true;closing=true;quitGate.beforeQuit(event);});
 app.on('window-all-closed',()=>{if(forceQuit||!bgConfig?.keepRunningInBackground||process.env.NAUMI_TEST==='1')app.quit();});
 }
@@ -360,9 +360,14 @@ async function showStartup(error=''){
  if(closing||!window||window.isDestroyed())return;
  await window.loadFile(path.join(__dirname,'startup.html'),{query:error?{error}:{}});
 }
+function setStartupStage(text){
+ if(closing||!window||window.isDestroyed())return;
+ try{window.webContents.send('naumi:startup-stage',text);}catch{}
+}
 async function boot(){
  if(booting||closing||connecting||maintenanceBlocked())return;booting=true;
  try{
+  setStartupStage('正在验证企业中台账号…');
   if(!settings){
    const candidate=localSettings(app,{platformPreview});
    if(candidate.isolated||app.isPackaged||process.env.NAUMI_IDENTITY_ORIGIN){
@@ -386,6 +391,7 @@ async function boot(){
   settings.bundledModels=!!modelManifest.bundledModels;
   settings.platformText=platformEdition.isPlatformEdition(modelManifest,settings.releaseRoot??settings.root);
   if(platformPreview&&(!settings.platformText||!settings.isolated))throw Error('PLATFORM_TEXT_ISOLATION_REQUIRED');
+  setStartupStage('正在同步动态模型配置…');
   try{
    settings.accountModels=!settings.platformText&&!settings.bundledModels&&identityRuntime?.active?await accountModels.bootstrap({force:true}):null;
   }catch(err){
@@ -398,6 +404,7 @@ async function boot(){
    }
    throw err;
   }
+  setStartupStage('正在启动本地工作引擎…');
   const nextBackend=settings.linkedServiceCandidate?await require('./linked-service-migration.cjs').adopt(settings,{ensureBackend,stopBackend,launchFromLog:require('./backend.cjs').launchFromLog}):await ensureBackend(settings);
   if(settings.linkedService)installerState.registerProfile(path.resolve(process.resourcesPath,'..'),app.getPath('userData'));
   backend=backend?.owned&&!nextBackend.owned&&backend.child.exitCode===null&&backend.child.signalCode===null?{...nextBackend,owned:true,child:backend.child}:nextBackend;
@@ -415,13 +422,16 @@ async function boot(){
     return accepted&&!closing&&!connecting&&!maintenanceBlocked();
    }});
    const activeAuth=identityRuntime?.active;
-   if(activeAuth?.user?.authMode==='middle-platform'){
-    const jwt=identityRuntime.client?.getToken?.();
-    if(jwt){
-     await middlePlatform.connectWithSessionToken(activeAuth.origin,jwt,{autoSync:false}).catch(()=>{});
-    }
-   }
-   if(middlePlatform.state().connected){
+   const jwt=activeAuth?.user?.authMode==='middle-platform'?identityRuntime.client?.getToken?.():null;
+   if(jwt){
+    void middlePlatform.connectWithSessionToken(activeAuth.origin,jwt,{autoSync:false}).then(()=>{
+     if(middlePlatform?.state().connected){
+      middlePlatform.startHeartbeatLoop(60000);
+      void middlePlatform.syncSkills().catch(()=>{});
+      void middlePlatform.sendDesktopHeartbeat('已启动 Naumi 桌面端 v'+app.getVersion()).catch(()=>{});
+     }
+    }).catch(()=>{});
+   }else if(middlePlatform.state().connected){
     middlePlatform.startHeartbeatLoop(60000);
     void middlePlatform.syncSkills().catch(()=>{});
     void middlePlatform.sendDesktopHeartbeat('已启动 Naumi 桌面端 v'+app.getVersion()).catch(()=>{});
@@ -429,6 +439,7 @@ async function boot(){
   }
   startRealtimeIfNeeded();
   trayController?.refresh();
+  setStartupStage('正在打开工作台…');
   if(!bridge)bridge=await startBridge({home:settings.home,guests,window,enterprise,market,middlePlatform,accountModels:settings.bundledModels||settings.platformText?null:accountModels,browserConnections:new BrowserConnections({root:path.join(identityRuntime?.active?.root??identityUserData??app.getPath('userData'),'browser-private'),hostURL:settings.url,safeStorage}),maintenance:{blocked:maintenanceBlocked,perform:performMaintenance,quit:ticket=>{if(maintenanceBlocked()&&ticket===maintenanceTicket)quitCompletely();}}});
   editingConnection=false;await window.loadURL(backend.launchURL);
   if(pendingDeepLink){window.webContents.send('naumi:middle-platform-deeplink',pendingDeepLink);pendingDeepLink=null;}

@@ -22,9 +22,9 @@ class IdentityRuntime{
   origin=identityOrigin(origin);
   const mode=this.resolvedAuthMode(origin);
   if(!this.client||this.client.origin!==origin||(mode==='middle-platform')!==(this.client instanceof MiddlePlatformIdentitySession)){
-   const sess=this.sessionFor?this.sessionFor(sessionPartition(origin)):null;
+   const sess=mode==='middle-platform'?null:(this.sessionFor?this.sessionFor(sessionPartition(origin)):null);
    this.client=mode==='middle-platform'
-    ?new MiddlePlatformIdentitySession({origin,userData:this.userData,safeStorage:this.safeStorage,session:sess,fetcher:this.fetcher})
+    ?new MiddlePlatformIdentitySession({origin,userData:this.userData,safeStorage:this.safeStorage,sessionFor:this.sessionFor?()=>this.sessionFor(sessionPartition(origin)):null,fetcher:this.fetcher})
     :new IdentitySession({origin,session:sess});
   }
   return this.client;
