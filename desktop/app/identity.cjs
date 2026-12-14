@@ -1,17 +1,44 @@
 'use strict';
-// Naumi Canvas owns accounts, password verification, bans and session revocation.
-// This adapter owns only its Chromium session and local account namespace.
+// Supports both Middle Platform (zt.naumi.top flower-name/account JWT auth) and
+// legacy Canvas (47 email/cookie auth). Tokens are kept in main-process safeStorage only.
 const fs=require('node:fs'),path=require('node:path'),{createHash}=require('node:crypto');
 const {atomic,exists}=require('./profile.cjs');
 const {enterpriseOrigin}=require('./enterprise.cjs');
 const MAX_JSON=64*1024;
+const MIDDLE_PLATFORM_IDENTITY_ORIGIN='https://zt.naumi.top';
+const MP_AUTH_FILE='naumi-middle-platform-auth.json';
 function identityOrigin(value){try{return enterpriseOrigin(value);}catch{throw Error('IDENTITY_ORIGIN_INVALID');}}
 function plain(file){if(!exists(file))return null;if(!fs.lstatSync(file).isFile()||fs.lstatSync(file).isSymbolicLink()||fs.statSync(file).size>16384)throw Error('IDENTITY_CONFIG_INVALID');try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch{throw Error('IDENTITY_CONFIG_INVALID');}}
-function readIdentityConfig(userData){const value=plain(path.join(userData,'naumi-identity.json'));if(!value)return null;if(value.version!==1||identityOrigin(value.origin)!==value.origin)throw Error('IDENTITY_CONFIG_INVALID');return {version:1,origin:value.origin};}
+function readIdentityConfig(userData){const value=plain(path.join(userData,'naumi-identity.json'));if(!value)return null;if(value.version!==1||identityOrigin(value.origin)!==value.origin)throw Error('IDENTITY_CONFIG_INVALID');return {version:1,origin:value.origin,...(value.authMode==='middle-platform'?{authMode:'middle-platform'}:{})};}
+function cleanText(value,max=160){return typeof value==='string'?value.trim().slice(0,max):'';}
 function publicUser(value){
- if(!value||typeof value.email!=='string'||value.email.length>254||!value.email.trim()||/[\s\x00-\x1f]/.test(value.email)||!value.email.includes('@'))throw Error('IDENTITY_RESPONSE_INVALID');
+ if(!value||typeof value!=='object')throw Error('IDENTITY_RESPONSE_INVALID');
+ // Middle Platform employee identity (userId + flowerName / username / nickName)
+ if((Number.isSafeInteger(value.userId)&&value.userId>0)||value.authMode==='middle-platform'){
+  const userId=Number(value.userId);
+  if(!Number.isSafeInteger(userId)||userId<=0)throw Error('IDENTITY_RESPONSE_INVALID');
+  const username=cleanText(value.username,128);
+  const flowerName=cleanText(value.flowerName,128);
+  const nickName=cleanText(value.nickName,128);
+  const deptName=cleanText(value.deptName,128);
+  const primary=flowerName||nickName||username;
+  if(!primary||/[\x00-\x1f\x7f]/.test(primary))throw Error('IDENTITY_RESPONSE_INVALID');
+  const displayName=flowerName&&nickName&&nickName!==flowerName?`${flowerName}（${nickName}）`:primary;
+  const subtitle=deptName?`${deptName} · ${primary}`:primary;
+  return {
+   subject:{type:'naumi-zt-user-v1',value:String(userId)},
+   userId,
+   username:username||primary,
+   flowerName:primary,
+   deptName,
+   name:displayName,
+   email:subtitle,
+   authMode:'middle-platform',
+  };
+ }
+ // Legacy Canvas account primary key is email. Do not fabricate an immutable UUID.
+ if(typeof value.email!=='string'||value.email.length>254||!value.email.trim()||/[\s\x00-\x1f]/.test(value.email)||!value.email.includes('@'))throw Error('IDENTITY_RESPONSE_INVALID');
  const email=value.email.toLowerCase();
- // Existing Canvas account primary key is email. Do not fabricate an immutable UUID.
  return {subject:{type:'naumi-email-v1',value:email},email,name:typeof value.name==='string'?value.name.slice(0,160):email};
 }
 function namespace(origin,user){return createHash('sha256').update(JSON.stringify([identityOrigin(origin),publicUser(user).subject])).digest('hex');}
@@ -26,7 +53,7 @@ function bindAccount(userData,origin,value){
  const file=path.join(profile.root,'identity-owner.json'),old=plain(file),owner={version:1,issuer:origin,subject:user.subject};
  if(old&&JSON.stringify(old)!==JSON.stringify(owner))throw Error('IDENTITY_OWNER_MISMATCH');
  if(!old)atomic(file,owner);
- atomic(path.join(userData,'naumi-identity.json'),{version:1,origin});
+ atomic(path.join(userData,'naumi-identity.json'),{version:1,origin,...(user.authMode==='middle-platform'?{authMode:'middle-platform'}:{})});
  return {origin,user,profileId:profile.id,root:profile.root};
 }
 function sessionPartition(origin){return 'persist:naumi-identity-'+createHash('sha256').update(identityOrigin(origin)).digest('hex');}
@@ -58,4 +85,94 @@ class IdentitySession{
   try{try{const response=await this.request('/api/auth/logout',{method:'POST'});remoteConfirmed=response.ok;(await json(response));}catch{}await this.session.clearStorageData({storages:['cookies','localstorage','indexdb','serviceworkers','cachestorage']});await this.session.cookies.flushStore();return {remoteConfirmed};}finally{this.running=false;}
  }
 }
-module.exports={identityOrigin,readIdentityConfig,publicUser,namespace,accountRoot,bindAccount,sessionPartition,IdentitySession,MAX_JSON};
+
+class MiddlePlatformIdentitySession{
+ constructor({origin,userData,safeStorage,fetcher,session}){
+  this.origin=identityOrigin(origin);
+  this.userData=path.resolve(userData);
+  this.safeStorage=safeStorage;
+  this.session=session||null;
+  this.fetcher=fetcher||(session?((u,o)=>session.fetch(u,o)):globalThis.fetch);
+  this.tokenPath=path.join(this.userData,MP_AUTH_FILE);
+  this.running=false;
+ }
+ _canEncrypt(){
+  try{return Boolean(this.safeStorage&&typeof this.safeStorage.isEncryptionAvailable==='function'&&this.safeStorage.isEncryptionAvailable()&&this.safeStorage.getSelectedStorageBackend?.()!=='basic_text');}catch{return false;}
+ }
+ _saveToken(token){
+  if(!this._canEncrypt())throw Error('IDENTITY_VAULT_UNAVAILABLE');
+  const encrypted=this.safeStorage.encryptString(token).toString('base64');
+  fs.mkdirSync(this.userData,{recursive:true});
+  atomic(this.tokenPath,{version:1,origin:this.origin,encrypted:true,value:encrypted,savedAt:new Date().toISOString()});
+ }
+ _clearToken(){
+  try{if(exists(this.tokenPath))fs.unlinkSync(this.tokenPath);}catch{}
+ }
+ getToken(){
+  const record=plain(this.tokenPath);
+  if(!record)return null;
+  if(record.version!==1||record.origin!==this.origin||record.encrypted!==true||typeof record.value!=='string')return null;
+  if(!this._canEncrypt())throw Error('IDENTITY_VAULT_UNAVAILABLE');
+  try{const t=this.safeStorage.decryptString(Buffer.from(record.value,'base64'));return t&&!/\s/.test(t)?t:null;}catch{return null;}
+ }
+ async _request(endpoint,{method='GET',body,token}={}){
+  const headers={Accept:'application/json','User-Agent':'Mozilla/5.0 NaumiDesktop/0.4.30',...(method==='POST'?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})};
+  try{
+   return await this.fetcher(this.origin+endpoint,{method,...(body!==undefined?{body:JSON.stringify(body)}:{}),redirect:'error',cache:'no-store',headers,signal:AbortSignal.timeout(15000)});
+  }catch{throw Error('IDENTITY_UNAVAILABLE');}
+ }
+ async inspect(){
+  const token=this.getToken();
+  if(!token)return null;
+  const response=await this._request('/api/auth/me',{token});
+  if(response.status===401){await response.body?.cancel().catch(()=>{});this._clearToken();return null;}
+  if(response.status===403){await response.body?.cancel().catch(()=>{});this._clearToken();throw Error('IDENTITY_ACCOUNT_UNAVAILABLE');}
+  if(!response.ok){await response.body?.cancel().catch(()=>{});throw Error('IDENTITY_UNAVAILABLE');}
+  const value=await json(response);
+  if(value?.code===401){this._clearToken();return null;}
+  if(value?.code===403){this._clearToken();throw Error('IDENTITY_ACCOUNT_UNAVAILABLE');}
+  if(value?.code!==200||!value?.data?.user)throw Error('IDENTITY_RESPONSE_INVALID');
+  return publicUser({...value.data.user,authMode:'middle-platform'});
+ }
+ async login(input){
+  if(this.running)throw Error('IDENTITY_BUSY');
+  if(!input||typeof input.account!=='string'||!input.account.trim()||input.account.length>254||typeof input.password!=='string'||!input.password||input.password.length>1024||Object.keys(input).some(k=>!['account','password'].includes(k)))throw Error('IDENTITY_INPUT_INVALID');
+  if(!this._canEncrypt())throw Error('IDENTITY_VAULT_UNAVAILABLE');
+  this.running=true;
+  try{
+   const response=await this._request('/api/auth/login',{method:'POST',body:{username:input.account.trim(),password:input.password}});
+   const mapCode=code=>({401:'IDENTITY_CREDENTIALS_INVALID',403:'IDENTITY_ACCOUNT_UNAVAILABLE',409:'IDENTITY_DUPLICATE_FLOWER_NAME',429:'IDENTITY_RATE_LIMITED'})[code]??'IDENTITY_UNAVAILABLE';
+   if(!response.ok){await response.body?.cancel().catch(()=>{});throw Error(mapCode(response.status));}
+   const value=await json(response);
+   if(value?.code!==200){throw Error(mapCode(value?.code));}
+   const token=value?.data?.token;
+   if(typeof token!=='string'||!token.trim()||/\s/.test(token))throw Error('IDENTITY_RESPONSE_INVALID');
+   this._saveToken(token.trim());
+   try{
+    const user=await this.inspect();
+    if(!user){this._clearToken();throw Error('IDENTITY_LOGIN_REQUIRED');}
+    return user;
+   }catch(err){
+    this._clearToken();
+    throw err;
+   }
+  }finally{this.running=false;}
+ }
+ async logout(){
+  if(this.running)throw Error('IDENTITY_BUSY');this.running=true;let remoteConfirmed=false;
+  try{
+   const token=this.getToken();
+   if(token){
+    try{const response=await this._request('/api/auth/logout',{method:'POST',body:{},token});remoteConfirmed=response.ok;await response.body?.cancel().catch(()=>{});}catch{}
+   }
+   this._clearToken();
+   return {remoteConfirmed};
+  }finally{this.running=false;}
+ }
+}
+
+module.exports={
+ MIDDLE_PLATFORM_IDENTITY_ORIGIN,
+ identityOrigin,readIdentityConfig,publicUser,namespace,accountRoot,bindAccount,sessionPartition,
+ IdentitySession,MiddlePlatformIdentitySession,MAX_JSON,
+};

@@ -21,11 +21,12 @@ const {AccountModelsSession}=require('./account-models.cjs');
 const {CreationVault}=require('./creation-vault.cjs');
 const {MiddlePlatformSession,confirmEnterpriseText}=require('./middle-platform.cjs');
 const {parseDeepLink,extractDeepLinkFromArgv}=require('./deep-link.cjs');
-const {identityOrigin}=require('./identity.cjs');
+const {MIDDLE_PLATFORM_IDENTITY_ORIGIN,identityOrigin}=require('./identity.cjs');
 const {randomUUID}=require('node:crypto');
 app.setName('Naumi');app.setAppUserModelId('com.naumi.desktop');
 const platformEdition=require('./platform-edition.cjs');
 const platformPreview=platformEdition.platformPreviewRoot(app,process.resourcesPath);
+const middlePlatformModels=platformEdition.middlePlatformModelsRoot(app,process.resourcesPath)||process.env.NAUMI_AUTH_MODE==='middle-platform';
 if(process.env.NAUMI_USER_DATA)app.setPath('userData',path.resolve(process.env.NAUMI_USER_DATA));
 if(platformPreview){
  const dir=path.join(app.getPath('userData'),'platform-text-preview');
@@ -38,7 +39,7 @@ const market=new MarketSession({identity:()=>identityRuntime});
 const cloud=new CloudSession({identity:()=>identityRuntime});
 const accountModels=new AccountModelsSession({identity:()=>identityRuntime});
 const creation=new CreationVault({identity:()=>identityRuntime,safeStorage});
-const DEFAULT_IDENTITY_ORIGIN='https://47.105.59.142';
+const DEFAULT_IDENTITY_ORIGIN=middlePlatformModels?MIDDLE_PLATFORM_IDENTITY_ORIGIN:'https://47.105.59.142';
 const {enterpriseConnection,allowedEnterpriseNavigation}=require('./enterprise-defaults.cjs');
 let cloudBusy=0,browserPluginBusy=0;
 let browserManager=null,browserManagerConnection=null,browserManagerSession=null;
@@ -232,7 +233,7 @@ app.whenReady().then(async()=>{
    if(backend?.owned){ticket=randomUUID().replaceAll('-','')+randomUUID().replaceAll('-','');await performMaintenance('quiesce',ticket,{accountTransition:true});await stopBackend(backend);backend=null;}
    extensionPopup?.close();browserManager?.close();await browserExtensions?.close();browserExtensions=null;if(guests)guests.extensions=null;
    await guests?.reset({hostURL:settings?.url??'http://127.0.0.1:3080',account:'signed-out-'+randomUUID()});await bridge?.close();bridge=null;
-   await creation.release();await primarySession.clearStorageData();await primarySession.clearCache();const result=await identityRuntime.logout();
+   await creation.release();middlePlatform?.disconnect();middlePlatform=null;await primarySession.clearStorageData();await primarySession.clearCache();const result=await identityRuntime.logout();
    enterprise=null;settings=null;identityUserData=null;maintenanceTicket=null;maintenanceUntil=0;return {ok:true,...result};
   }catch(error){if(ticket&&backend?.owned)await performMaintenance('resume',ticket).catch(()=>{});return {ok:false,error:/^(IDENTITY|WORKSPACE|INSTALL|BACKEND)_[A-Z_]+$/.test(error.message)?error.message:'IDENTITY_UNAVAILABLE'};}
   finally{connecting=false;}
@@ -277,11 +278,11 @@ async function boot(){
   if(!settings){
    const candidate=localSettings(app,{platformPreview});
    if(candidate.isolated||app.isPackaged||process.env.NAUMI_IDENTITY_ORIGIN){
-    identityRuntime??=new IdentityRuntime({userData:app.getPath('userData'),sessionFor:name=>session.fromPartition(name),managedOrigin:process.env.NAUMI_IDENTITY_ORIGIN??(app.isPackaged?DEFAULT_IDENTITY_ORIGIN:''),legacyHome:candidate.isolated?undefined:candidate.home});
+    identityRuntime??=new IdentityRuntime({userData:app.getPath('userData'),sessionFor:name=>session.fromPartition(name),managedOrigin:process.env.NAUMI_IDENTITY_ORIGIN??(app.isPackaged?DEFAULT_IDENTITY_ORIGIN:''),legacyHome:candidate.isolated?undefined:candidate.home,authMode:middlePlatformModels?'middle-platform':'canvas',safeStorage});
     const active=await identityRuntime.restore();
     if(!active){await window.loadFile(path.join(__dirname,'identity.html'));return;}
     identityUserData=active.root;
-    if(candidate.isolated)settings=localSettings(accountApp(),{platformPreview});else settings=candidate;
+    if(candidate.isolated)settings=platformPreview?localSettings(accountApp(),{platformPreview}):localSettings(accountApp());else settings=candidate;
    }else settings=candidate;
   }
   if(settings.isolated||settings.linkedService||settings.linkedServiceCandidate){
@@ -297,7 +298,18 @@ async function boot(){
   settings.bundledModels=!!modelManifest.bundledModels;
   settings.platformText=platformEdition.isPlatformEdition(modelManifest,settings.releaseRoot??settings.root);
   if(platformPreview&&(!settings.platformText||!settings.isolated))throw Error('PLATFORM_TEXT_ISOLATION_REQUIRED');
-  settings.accountModels=!settings.platformText&&!settings.bundledModels&&identityRuntime?.active?await accountModels.bootstrap({force:true}):null;
+  try{
+   settings.accountModels=!settings.platformText&&!settings.bundledModels&&identityRuntime?.active?await accountModels.bootstrap({force:true}):null;
+  }catch(err){
+   if(identityRuntime?.active?.user?.authMode==='middle-platform'&&['ACCOUNT_MODEL_LOGIN_REQUIRED','ACCOUNT_MODEL_ACCOUNT_DISABLED'].includes(err.message)){
+    await identityRuntime.logout().catch(()=>{});
+    identityRuntime.error=err.message;
+    settings=null;identityUserData=null;
+    await window.loadFile(path.join(__dirname,'identity.html'));
+    return;
+   }
+   throw err;
+  }
   const nextBackend=settings.linkedServiceCandidate?await require('./linked-service-migration.cjs').adopt(settings,{ensureBackend,stopBackend,launchFromLog:require('./backend.cjs').launchFromLog}):await ensureBackend(settings);
   if(settings.linkedService)installerState.registerProfile(path.resolve(process.resourcesPath,'..'),app.getPath('userData'));
   backend=backend?.owned&&!nextBackend.owned&&backend.child.exitCode===null&&backend.child.signalCode===null?{...nextBackend,owned:true,child:backend.child}:nextBackend;
@@ -314,10 +326,17 @@ async function boot(){
     const accepted=await confirmEnterpriseText(dialog,window,request);
     return accepted&&!closing&&!connecting&&!maintenanceBlocked();
    }});
+   const activeAuth=identityRuntime?.active;
+   if(activeAuth?.user?.authMode==='middle-platform'){
+    const jwt=identityRuntime.client?.getToken?.();
+    if(jwt){
+     await middlePlatform.connectWithSessionToken(activeAuth.origin,jwt,{autoSync:false}).catch(()=>{});
+    }
+   }
    if(middlePlatform.state().connected){
     middlePlatform.startHeartbeatLoop(60000);
     void middlePlatform.syncSkills().catch(()=>{});
-    void middlePlatform.sendDesktopHeartbeat('已启动 Naumi 桌面端 v0.4.29').catch(()=>{});
+    void middlePlatform.sendDesktopHeartbeat('已启动 Naumi 桌面端 v'+app.getVersion()).catch(()=>{});
    }
   }
   if(!bridge)bridge=await startBridge({home:settings.home,guests,window,enterprise,market,middlePlatform,accountModels:settings.bundledModels||settings.platformText?null:accountModels,browserConnections:new BrowserConnections({root:path.join(identityRuntime?.active?.root??identityUserData??app.getPath('userData'),'browser-private'),hostURL:settings.url,safeStorage}),maintenance:{blocked:maintenanceBlocked,perform:performMaintenance,quit:ticket=>{if(maintenanceBlocked()&&ticket===maintenanceTicket)app.quit();}}});

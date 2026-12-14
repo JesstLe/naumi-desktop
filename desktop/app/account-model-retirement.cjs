@@ -5,7 +5,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const {createHash,randomUUID}=require('node:crypto'),{createRequire}=require('node:module');
 const {atomic:metadata}=require('./profile.cjs');
 const sha=b=>createHash('sha256').update(b).digest('hex');
-const owned=r=>/^NAUMI_EMBEDDED_TEST_[A-F0-9]{24}$/.test(r);
+const owned=r=>/^NAUMI_(?:EMBEDDED_TEST|BUNDLED)_[A-F0-9]{24}$/.test(r);
 function plain(file){for(let p=file;;p=path.dirname(p)){assert(!fs.existsSync(p)||!fs.lstatSync(p).isSymbolicLink(),'ACCOUNT_MODEL_RETIREMENT_LINK');if(p===path.dirname(p))break;}return file;}
 function write(file,bytes){plain(file);const temp=file+'.'+randomUUID()+'.tmp';try{const fd=fs.openSync(temp,'wx',0o600);try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}fs.renameSync(temp,file);}finally{if(fs.existsSync(temp))fs.unlinkSync(temp);}}
 function retireEmbedded(settings,{fault=()=>{}}={}){

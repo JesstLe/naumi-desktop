@@ -2,14 +2,18 @@
 const fs=require('node:fs'),path=require('node:path'),{createHash}=require('node:crypto');
 const sha=p=>createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 const platform=require('../app/platform-edition.cjs');
-function verifyStagedRuntime(root=path.resolve(__dirname,'../..'),preview=false,target=path.join(root,preview?'runtime/platform-backend':'runtime/desktop-backend')){
+function verifyStagedRuntime(root=path.resolve(__dirname,'../..'),mode=false,target){
+ const preview=mode===true||mode===platform.edition;
+ const mpModels=mode===platform.modelsEdition;
+ target=target??path.join(root,preview?'runtime/platform-backend':mpModels?'runtime/middle-platform-backend':'runtime/desktop-backend');
  const manifest=JSON.parse(fs.readFileSync(path.join(target,'runtime-manifest.json'))),inventory=path.join(target,'runtime-files.json');
  if(platform.isPlatformEdition(manifest,target)!==preview)throw Error('PLATFORM_TEXT_EDITION_MISMATCH');
+ if(platform.isMiddlePlatformModelsEdition(manifest,target)!==mpModels)throw Error('MIDDLE_PLATFORM_MODELS_EDITION_MISMATCH');
  if(manifest.schemaVersion!==2||manifest.desktop?.profileVersion!==1||manifest.desktop?.identityProtocol!==2||manifest.dingtalk?.version!=='1.0.68'||manifest.inventorySHA256!==sha(inventory))throw Error('STAGED_MANIFEST_INVALID');
  if(manifest.version!==JSON.parse(fs.readFileSync(path.join(root,'desktop/package.json'))).version)throw Error('STAGED_VERSION_STALE');
  const files=JSON.parse(fs.readFileSync(inventory)),expected=new Set(['runtime-manifest.json','runtime-files.json']);
  for(const item of files){
-  if(preview&&platform.privateResources.includes(path.basename(item.path).toLowerCase()))throw Error('PLATFORM_TEXT_PRIVATE_RESOURCE');
+  if((preview||mpModels)&&platform.privateResources.includes(path.basename(item.path).toLowerCase()))throw Error(mpModels?'MIDDLE_PLATFORM_MODELS_PRIVATE_RESOURCE':'PLATFORM_TEXT_PRIVATE_RESOURCE');
   const resolved=path.resolve(target,item.path);
   if(!resolved.startsWith(target+path.sep)||sha(resolved)!==item.sha256)throw Error('STAGED_HASH_CHANGED '+item.path);expected.add(item.path);
   if(item.path.startsWith('plugins/')){const source=path.join(root,item.path);if(!fs.existsSync(source)||sha(source)!==item.sha256)throw Error('STAGED_PLUGIN_STALE '+item.path);}
@@ -21,9 +25,12 @@ function verifyStagedRuntime(root=path.resolve(__dirname,'../..'),preview=false,
 }
 module.exports=async context=>{
  const config=context?.packager?.config;
- const preview=config?.extraMetadata?.naumiEdition===platform.edition;
+ const ed=config?.extraMetadata?.naumiEdition;
+ const preview=ed===platform.edition;
+ const mpModels=ed===platform.modelsEdition;
  if(preview&&(config.extraResources?.length!==2||['','/node_modules'].some(suffix=>!config.extraResources.some(item=>item.from==='../runtime/platform-backend'+suffix&&item.to==='backend'+suffix))))throw Error('PLATFORM_TEXT_RESOURCE_CONFLICT');
- const result=verifyStagedRuntime(undefined,preview);console.log('STAGED_RUNTIME_VERIFIED '+JSON.stringify(result));
+ if(mpModels&&(config.extraResources?.length!==2||['','/node_modules'].some(suffix=>!config.extraResources.some(item=>item.from==='../runtime/middle-platform-backend'+suffix&&item.to==='backend'+suffix))))throw Error('MIDDLE_PLATFORM_MODELS_RESOURCE_CONFLICT');
+ const result=verifyStagedRuntime(undefined,mpModels?platform.modelsEdition:preview);console.log('STAGED_RUNTIME_VERIFIED '+JSON.stringify(result));
 };
 module.exports.verifyStagedRuntime=verifyStagedRuntime;
 if(require.main===module)module.exports().catch(e=>{console.error(e.message);process.exitCode=1;});

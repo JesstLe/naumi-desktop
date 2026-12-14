@@ -1,9 +1,34 @@
 'use strict';
 const $=id=>document.getElementById(id),api=window.naumiDesktop;
-const messages={IDENTITY_LOCAL_CLAIM_REQUIRED:'请确认当前本地工作台的账号归属。',IDENTITY_LOCAL_ACCOUNT_MISMATCH:'此本地工作台已关联其他账号，请使用该账号登录。',IDENTITY_LOCAL_OWNER_INVALID:'本地账号归属记录需要核对。',IDENTITY_ORIGIN_INVALID:'请输入有效的 Naumi HTTPS 地址。',IDENTITY_INPUT_INVALID:'请填写账号和密码。',IDENTITY_CREDENTIALS_INVALID:'账号或密码不正确，请重新输入。',IDENTITY_ACCOUNT_UNAVAILABLE:'账号暂不可用，请联系管理员。',IDENTITY_RATE_LIMITED:'登录尝试过于频繁，请稍后再试。',IDENTITY_LOGIN_REQUIRED:'登录状态已失效，请重新登录。',IDENTITY_UNAVAILABLE:'Naumi 账号服务暂未连接，请检查网络后重试。',IDENTITY_RESPONSE_INVALID:'此地址未提供兼容的 Naumi 账号服务。',IDENTITY_RESPONSE_TOO_LARGE:'账号服务响应异常，请稍后重试。',IDENTITY_ALREADY_SIGNED_IN:'请先退出当前账号。',WORKSPACE_RUNNING_TASKS:'请先结束当前运行任务，再切换账号。',WORKSPACE_OPERATIONS_IN_FLIGHT:'当前操作尚未完成，请稍后再试。',IDENTITY_MANAGED_ORIGIN:'此设备的账号服务由管理员配置。'};
+const messages={IDENTITY_LOCAL_CLAIM_REQUIRED:'请确认当前本地工作台的账号归属。',IDENTITY_LOCAL_ACCOUNT_MISMATCH:'此本地工作台已关联其他账号，请使用该账号登录。',IDENTITY_LOCAL_OWNER_INVALID:'本地账号归属记录需要核对。',IDENTITY_ORIGIN_INVALID:'请输入有效的 Naumi HTTPS 地址。',IDENTITY_INPUT_INVALID:'请填写账号和密码。',IDENTITY_CREDENTIALS_INVALID:'账号或密码不正确，请重新输入。',IDENTITY_DUPLICATE_FLOWER_NAME:'存在重名花名，请改用企业账号登录。',IDENTITY_VAULT_UNAVAILABLE:'系统凭据加密存储暂不可用，请检查 Windows 登录状态。',IDENTITY_ACCOUNT_UNAVAILABLE:'账号已停用或暂不可用，请联系管理员。',IDENTITY_RATE_LIMITED:'登录尝试过于频繁，请稍后再试。',IDENTITY_LOGIN_REQUIRED:'登录状态已失效，请重新登录。',IDENTITY_UNAVAILABLE:'企业认证服务暂未连接，请检查网络后重试。',IDENTITY_RESPONSE_INVALID:'此地址未提供兼容的 Naumi 认证服务。',IDENTITY_RESPONSE_TOO_LARGE:'认证服务响应异常，请稍后重试。',IDENTITY_ALREADY_SIGNED_IN:'请先退出当前账号。',ACCOUNT_MODEL_ACCOUNT_DISABLED:'当前员工账号已停用，无法获取模型配置。',ACCOUNT_MODEL_LOGIN_REQUIRED:'认证已过期，请重新登录。',ACCOUNT_MODEL_UNAVAILABLE:'模型配置服务暂未就绪，请稍后重试。',WORKSPACE_RUNNING_TASKS:'请先结束当前运行任务，再切换账号。',WORKSPACE_OPERATIONS_IN_FLIGHT:'当前操作尚未完成，请稍后再试。',IDENTITY_MANAGED_ORIGIN:'此设备的账号服务由管理员配置。'};
 function error(code){$('error').textContent=messages[code]||'操作尚未完成，请稍后重试。';}
 function busy(value){for(const b of document.querySelectorAll('button'))b.disabled=value;for(const a of document.querySelectorAll('.auth-option'))a.setAttribute('aria-disabled',String(value));document.querySelector('.auth-liquid-options').setAttribute('aria-busy',String(value));}
-async function refresh(){const state=await api.identityState();$('origin').value=state.origin||'';$('legacy-claim-row').hidden=!state.legacyClaimRequired;$('legacy-claim').required=!!state.legacyClaimRequired;$('cloud-panel').hidden=!state.user;$('creation-panel').hidden=!state.user;if(state.user)void loadCreation();if(state.user)void loadCloud();$('origin').readOnly=state.managed||!!state.user;$('server-row').hidden=!!state.origin;$('login').hidden=!!state.user;$('signed-in').hidden=!state.user;$('title').textContent=state.user?'Naumi 账号':'登录工作空间';if(state.user){$('name').textContent=state.user.name;$('email').textContent=state.user.email;}else (state.origin?$('account'):$('origin')).focus();if(state.error)error(state.error);}
+async function refresh(){
+ const state=await api.identityState();
+ const isMP=state.authMode==='middle-platform';
+ $('origin').value=state.origin||'';
+ $('legacy-claim-row').hidden=!state.legacyClaimRequired;
+ $('legacy-claim').required=!!state.legacyClaimRequired;
+ $('register').hidden=isMP;
+ const accountInput=$('account');
+ if(isMP){
+  accountInput.placeholder='请输入花名或企业账号';
+  const lbl=accountInput.closest('label');
+  if(lbl&&lbl.firstChild&&lbl.firstChild.nodeType===3)lbl.firstChild.textContent='花名 / 企业账号';
+ }
+ $('cloud-panel').hidden=isMP||!state.user;
+ $('creation-panel').hidden=isMP||!state.user;
+ if(!isMP&&state.user)void loadCreation();
+ if(!isMP&&state.user)void loadCloud();
+ $('origin').readOnly=state.managed||!!state.user;
+ $('server-row').hidden=!!state.origin;
+ $('login').hidden=!!state.user;
+ $('signed-in').hidden=!state.user;
+ $('title').textContent=state.user?(isMP?'企业员工账号':'Naumi 账号'):(isMP?'企业中台登录':'登录工作空间');
+ if(state.user){$('name').textContent=state.user.name;$('email').textContent=state.user.email;}
+ else (state.origin?$('account'):$('origin')).focus();
+ if(state.error)error(state.error);
+}
 $('login').addEventListener('submit',async event=>{event.preventDefault();busy(true);$('error').textContent='';const password=$('password').value;try{const result=await api.loginIdentity({origin:$('origin').value,account:$('account').value,password,claimLocal:$('legacy-claim').checked});if(!result.ok)error(result.error);}catch{error('IDENTITY_UNAVAILABLE');}finally{$('password').value='';$('password').type='password';$('show-password').setAttribute('aria-pressed','false');$('show-password').setAttribute('aria-label','显示密码');busy(false);}});
 $('resume').addEventListener('click',()=>api.resumeIdentity());
 $('logout').addEventListener('click',async()=>{busy(true);try{const result=await api.logoutIdentity();if(!result.ok)error(result.error);else await refresh();}catch{error('IDENTITY_UNAVAILABLE');}finally{busy(false);}});
@@ -13,7 +38,7 @@ $('login-tab').addEventListener('click',event=>{event.preventDefault();$('accoun
 $('show-password').addEventListener('click',()=>{const visible=$('password').type==='password';$('password').type=visible?'text':'password';$('show-password').setAttribute('aria-pressed',String(visible));$('show-password').setAttribute('aria-label',visible?'隐藏密码':'显示密码');});
 $('register').addEventListener('click',async event=>{event.preventDefault();if($('register').getAttribute('aria-disabled')==='true')return;try{const result=await api.openIdentityRegistration($('origin').value);if(!result.ok)error(result.error);}catch{error('IDENTITY_UNAVAILABLE');}});
 
-document.querySelector('.auth-liquid-options').addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;const links=[...document.querySelectorAll('.auth-option')],current=links.indexOf(document.activeElement),next=event.key==='Home'?0:event.key==='End'?1:((current<0?0:current)+(event.key==='ArrowRight'?1:-1)+2)%2;event.preventDefault();links[next].focus();});
+document.querySelector('.auth-liquid-options').addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;const links=[...document.querySelectorAll('.auth-option')].filter(el=>!el.hidden);if(links.length<2)return;const current=links.indexOf(document.activeElement),next=event.key==='Home'?0:event.key==='End'?links.length-1:((current<0?0:current)+(event.key==='ArrowRight'?1:-1)+links.length)%links.length;event.preventDefault();links[next].focus();});
 
 const cloudErrors={CLOUD_WORKSPACE_REQUIRED:'先进入工作台，再打开账号管理备份。',CLOUD_REVISION_CONFLICT:'云端版本已更新，本机待提交副本已保留。',CLOUD_QUOTA_EXCEEDED:'云端存储空间已满。',CLOUD_PRIVATE_FIELD:'数据中包含凭据字段，请先核对。',CLOUD_PRIVATE_CONTENT:'数据中包含密钥内容，请先核对。'};
 async function loadCloud(){if(!api.cloud)return;busy(true);try{const response=await api.cloud({action:'list'});if(!response.ok){$('cloud-status').textContent=cloudErrors[response.error]||'云端暂未连接';return;}const list=$('cloud-list');list.replaceChildren();for(const row of response.result.items.filter(r=>!r.deleted)){const b=document.createElement('button');b.type='button';b.textContent=new Date(row.updated_at).toLocaleString()+' · v'+row.revision;b.addEventListener('click',async()=>{const r=await api.cloud({action:'download',id:row.id});$('cloud-status').textContent=r.saved?'已保存云端数据副本':r.canceled?'':cloudErrors[r.error]||'下载未完成';});list.append(b);}$('cloud-status').textContent=response.result.items.length?'':'暂无云端副本';}catch{$('cloud-status').textContent='云端暂未连接';}finally{busy(false);}}

@@ -12,6 +12,7 @@
     "build": "npm run icons && npm run installer:ui && npm run stage && node scripts/build-desktop.mjs",
     "build:dir": "npm run icons && npm run installer:ui && npm run stage && node scripts/build-desktop.mjs --dir",
     "build:platform-preview": "npm run icons && npm run installer:ui && npm run stage -- --platform-text && node scripts/build-desktop.mjs --dir --platform-text",
+    "build:middle-platform": "npm run icons && npm run installer:ui && npm run stage -- --middle-platform && node scripts/build-desktop.mjs --dir --middle-platform",
     "test": "node --test tests/*.test.cjs",
     "release": "node ../scripts/publish-desktop-update.mjs",
     "stage": "node ../scripts/build-naumi-layout.mjs && node ../scripts/build-naumi-browser.mjs && node scripts/prepare-runtime.mjs",
