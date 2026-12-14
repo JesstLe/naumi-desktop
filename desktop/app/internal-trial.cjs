@@ -6,7 +6,8 @@ function trialResources(root){
  const manifestFile=path.join(root,'runtime-manifest.json');
  if(!fs.existsSync(manifestFile))return null;
  const manifest=JSON.parse(fs.readFileSync(manifestFile));
- if(require('./platform-edition.cjs').isPlatformEdition(manifest,root))return null;
+ const pe=require('./platform-edition.cjs');
+ if(pe.isPlatformEdition(manifest,root)||pe.isMiddlePlatformModelsEdition(manifest,root))return null;
  if(!manifest.edition)return null;
  if(['embedded-test','bundled-models'].includes(manifest.edition)){if(!(manifest.embeddedModels||manifest.bundledModels)||manifest.personalCredentials!==true)throw Error('EMBEDDED_MANIFEST_INVALID');return null;}
  if(manifest.edition!=='internal-trial'||manifest.trial?.version!==1)throw Error('TRIAL_EDITION_INVALID');

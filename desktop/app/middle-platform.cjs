@@ -332,6 +332,13 @@ class MiddlePlatformSession {
     return this._bind(normalizeOrigin(origin), validatePat(patToken), 'pat', options);
   }
 
+  async connectWithSessionToken(origin, jwt, options = {}) {
+    if (typeof jwt !== 'string' || !jwt.trim() || /\s/.test(jwt)) {
+      throw Error('MIDDLE_PLATFORM_RESPONSE_INVALID');
+    }
+    return this._bind(normalizeOrigin(origin), jwt.trim(), 'sso', options);
+  }
+
   async _bind(cleanOrigin, cleanPat, authType, { deviceName, autoSync = true, signal }) {
     if (!this._canEncrypt()) throw Error('MIDDLE_PLATFORM_VAULT_UNAVAILABLE');
     this._pending = null;

@@ -1,0 +1,344 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const {
+  MIDDLE_PLATFORM_IDENTITY_ORIGIN,
+  MiddlePlatformIdentitySession,
+  publicUser,
+} = require('../app/identity.cjs');
+const { IdentityRuntime } = require('../app/identity-runtime.cjs');
+const { AccountModelsSession } = require('../app/account-models.cjs');
+const { MiddlePlatformSession } = require('../app/middle-platform.cjs');
+const platformEdition = require('../app/platform-edition.cjs');
+
+function makeSafeStorage({ available = true } = {}) {
+  return {
+    isEncryptionAvailable: () => available,
+    getSelectedStorageBackend: () => (available ? 'dpapi' : 'basic_text'),
+    encryptString: s => Buffer.from('ENC:' + Buffer.from(s, 'utf8').toString('base64'), 'utf8'),
+    decryptString: buf => {
+      const raw = buf.toString('utf8');
+      assert(raw.startsWith('ENC:'));
+      return Buffer.from(raw.slice(4), 'base64').toString('utf8');
+    },
+  };
+}
+
+function makeFixture() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'naumi-mp-auth-'));
+  return {
+    root,
+    close() {
+      assert(root.startsWith(os.tmpdir() + path.sep));
+      fs.rmSync(root, { recursive: true, force: true });
+    },
+  };
+}
+
+function makeMiddlePlatformServer({
+  validAccount = '无涯',
+  validPassword = 'fixture-password',
+  user = { userId: 84, username: 'dd_0406', flowerName: '无涯', nickName: '吕俊桦', deptName: '服务中台', roleKeys: ['admin'], creditBalance: 1000 },
+  jwt = 'eyJhbGciOiJIUzI1NiJ9.fixture-jwt-token.sig',
+  newApiKey = 'sk-fixture0123456789abcdef0123456789abcdef012345',
+  provisioned = 'created',
+} = {}) {
+  const state = { activeJwt: null, disabled: false, revision: 1, calls: [] };
+  const fetcher = async (url, options = {}) => {
+    const method = options.method || 'GET';
+    const auth = options.headers?.Authorization || '';
+    const body = options.body ? JSON.parse(options.body) : null;
+    state.calls.push({ url, method, auth, body });
+
+    if (url.endsWith('/api/auth/login') && method === 'POST') {
+      if (body?.username === '重名') {
+        return Response.json({ code: 409, msg: '存在重复花名' }, { status: 200 });
+      }
+      if (state.disabled) {
+        return Response.json({ code: 403, msg: '该员工账号已被停用' }, { status: 200 });
+      }
+      if (body?.username !== validAccount || body?.password !== validPassword) {
+        return Response.json({ code: 401, msg: '账号或密码错误' }, { status: 200 });
+      }
+      state.activeJwt = jwt;
+      return Response.json({ code: 200, data: { token: jwt, user } });
+    }
+
+    if (url.endsWith('/api/auth/me') && method === 'GET') {
+      if (!state.activeJwt || auth !== 'Bearer ' + state.activeJwt) {
+        return Response.json({ code: 401, msg: 'unauthorized' }, { status: 401 });
+      }
+      if (state.disabled) {
+        return Response.json({ code: 403, msg: 'disabled' }, { status: 403 });
+      }
+      return Response.json({ code: 200, data: { user } });
+    }
+
+    if (url.endsWith('/api/auth/logout') && method === 'POST') {
+      state.activeJwt = null;
+      return Response.json({ code: 200, data: null });
+    }
+
+    if (url.endsWith('/api/open/desktop/models/bootstrap') && method === 'POST') {
+      if (!state.activeJwt || auth !== 'Bearer ' + state.activeJwt) {
+        return Response.json({ code: 401, msg: 'ACCOUNT_MODEL_LOGIN_REQUIRED' }, { status: 401 });
+      }
+      if (state.disabled) {
+        return Response.json({ code: 403, msg: 'ACCOUNT_MODEL_ACCOUNT_DISABLED' }, { status: 403 });
+      }
+      return Response.json({
+        code: 200,
+        data: {
+          protocol: 2,
+          mode: 'middle-platform-newapi',
+          subject: 'zt-user:' + user.userId,
+          userId: user.userId,
+          flowerName: user.flowerName,
+          newApiUsername: user.flowerName,
+          newApiProvisioned: provisioned,
+          deviceId: body.deviceId,
+          revision: state.revision,
+          expiresAt: Date.now() + 300000,
+          token: newApiKey,
+          routes: [
+            {
+              id: 'm-b04c941c20fc992cff7f867f',
+              provider: 'naumi-account-m-b04c941c20fc992cff7f867f',
+              group: 'Naumi',
+              api: 'openai-completions',
+              baseURL: 'https://api.tdhcodex.com/v1',
+              wireModel: 'claude-fable-5-2',
+              model: {
+                id: 'm-b04c941c20fc992cff7f867f',
+                name: 'claude fable5.2',
+                contextWindow: 1000000,
+                maxTokens: 128000,
+                input: ['text', 'image'],
+                reasoning: true,
+              },
+            },
+            {
+              id: 'm-111111111111111111111111',
+              provider: 'naumi-account-m-111111111111111111111111',
+              group: 'Naumi',
+              api: 'openai-completions',
+              baseURL: 'https://api.tdhcodex.com/v1',
+              wireModel: 'gpt-6.3-astra',
+              model: {
+                id: 'm-111111111111111111111111',
+                name: 'gpt6.3astra',
+                contextWindow: 272000,
+                maxTokens: 128000,
+                input: ['text', 'image'],
+                reasoning: true,
+              },
+            },
+          ],
+          recovery: {
+            version: 1,
+            fallback: {
+              provider: 'naumi-account-m-b04c941c20fc992cff7f867f',
+              model: 'm-b04c941c20fc992cff7f867f',
+            },
+            retired: [],
+          },
+        },
+      });
+    }
+
+    if (url.endsWith('/api/open/v1/models') && method === 'GET') {
+      return Response.json({ object: 'list', data: [{ id: 'claude-fable-5-2', object: 'model', naumi_capability: 'CHAT', naumi_credit_cost: 2 }] });
+    }
+    if (url.endsWith('/api/open/tools/manifest') && method === 'GET') {
+      return Response.json({ code: 200, data: { tools: [{ name: 'ops_summary' }] } });
+    }
+
+    return new Response('not found', { status: 404 });
+  };
+  return { state, fetcher };
+}
+
+test('middle-platform publicUser normalizes flower-name identity without leaking roles, credits, or tokens', () => {
+  const user = publicUser({
+    userId: 84,
+    username: 'dd_0406',
+    flowerName: '无涯',
+    nickName: '吕俊桦',
+    deptName: '服务中台',
+    roleKeys: ['admin'],
+    creditBalance: 1000,
+    token: 'never-leak',
+  });
+  assert.deepEqual(user, {
+    subject: { type: 'naumi-zt-user-v1', value: '84' },
+    userId: 84,
+    username: 'dd_0406',
+    flowerName: '无涯',
+    deptName: '服务中台',
+    name: '无涯（吕俊桦）',
+    email: '服务中台 · 无涯',
+    authMode: 'middle-platform',
+  });
+  assert(!JSON.stringify(user).includes('never-leak'));
+  assert(!JSON.stringify(user).includes('roleKeys'));
+  assert(!JSON.stringify(user).includes('creditBalance'));
+});
+
+test('middle-platform login encrypts JWT via safeStorage, never writes plaintext, and restores/logs out cleanly', async () => {
+  const f = makeFixture();
+  const srv = makeMiddlePlatformServer();
+  const vault = makeSafeStorage();
+  try {
+    const runtime = new IdentityRuntime({
+      userData: f.root,
+      managedOrigin: MIDDLE_PLATFORM_IDENTITY_ORIGIN,
+      authMode: 'middle-platform',
+      safeStorage: vault,
+      fetcher: srv.fetcher,
+    });
+    assert.equal(runtime.status().authMode, 'middle-platform');
+
+    const active = await runtime.login({ account: ' 无涯 ', password: 'fixture-password' });
+    assert.equal(active.user.userId, 84);
+    assert.equal(active.user.flowerName, '无涯');
+    assert.equal(active.user.authMode, 'middle-platform');
+
+    // Verify no plaintext JWT or password anywhere on disk
+    const authJson = fs.readFileSync(path.join(f.root, 'naumi-middle-platform-auth.json'), 'utf8');
+    assert(!authJson.includes('fixture-jwt-token'));
+    assert(!authJson.includes('fixture-password'));
+    assert(authJson.includes('"encrypted": true'));
+
+    // Cold-start restore succeeds while server session is valid
+    const cold = new IdentityRuntime({
+      userData: f.root,
+      managedOrigin: MIDDLE_PLATFORM_IDENTITY_ORIGIN,
+      authMode: 'middle-platform',
+      safeStorage: vault,
+      fetcher: srv.fetcher,
+    });
+    const restored = await cold.restore();
+    assert.equal(restored.user.userId, 84);
+    assert.equal(restored.root, active.root);
+
+    // Logout clears encrypted JWT and retains local profile directory
+    const out = await cold.logout();
+    assert.equal(out.remoteConfirmed, true);
+    assert(!fs.existsSync(path.join(f.root, 'naumi-middle-platform-auth.json')));
+    assert(fs.existsSync(active.root));
+  } finally {
+    f.close();
+  }
+});
+
+test('middle-platform login maps invalid password, duplicate flower name, disabled account, and unavailable vault', async () => {
+  const f = makeFixture();
+  const srv = makeMiddlePlatformServer();
+  try {
+    const noVault = new IdentityRuntime({
+      userData: f.root,
+      managedOrigin: MIDDLE_PLATFORM_IDENTITY_ORIGIN,
+      authMode: 'middle-platform',
+      safeStorage: makeSafeStorage({ available: false }),
+      fetcher: srv.fetcher,
+    });
+    await assert.rejects(noVault.login({ account: '无涯', password: 'fixture-password' }), /IDENTITY_VAULT_UNAVAILABLE/);
+
+    const runtime = new IdentityRuntime({
+      userData: f.root,
+      managedOrigin: MIDDLE_PLATFORM_IDENTITY_ORIGIN,
+      authMode: 'middle-platform',
+      safeStorage: makeSafeStorage(),
+      fetcher: srv.fetcher,
+    });
+    await assert.rejects(runtime.login({ account: '无涯', password: 'wrong' }), /IDENTITY_CREDENTIALS_INVALID/);
+    await assert.rejects(runtime.login({ account: '重名', password: 'fixture-password' }), /IDENTITY_DUPLICATE_FLOWER_NAME/);
+    srv.state.disabled = true;
+    await assert.rejects(runtime.login({ account: '无涯', password: 'fixture-password' }), /IDENTITY_ACCOUNT_UNAVAILABLE/);
+  } finally {
+    f.close();
+  }
+});
+
+test('AccountModelsSession bootstraps New API routes via middle-platform JWT and enforces revocation and monotonic revision', async () => {
+  const f = makeFixture();
+  const srv = makeMiddlePlatformServer();
+  const vault = makeSafeStorage();
+  try {
+    const runtime = new IdentityRuntime({
+      userData: f.root,
+      managedOrigin: MIDDLE_PLATFORM_IDENTITY_ORIGIN,
+      authMode: 'middle-platform',
+      safeStorage: vault,
+      fetcher: srv.fetcher,
+    });
+    await runtime.login({ account: '无涯', password: 'fixture-password' });
+
+    const models = new AccountModelsSession({ identity: () => runtime, fetcher: srv.fetcher });
+    const boot = await models.bootstrap({ force: true });
+    assert.equal(boot.protocol, 2);
+    assert.equal(boot.mode, 'middle-platform-newapi');
+    assert.equal(boot.subject, 'zt-user:84');
+    assert.equal(boot.routes.length, 2);
+    assert.equal(boot.routes[1].wireModel, 'gpt-6.3-astra');
+    assert(boot.token.startsWith('sk-'));
+
+    // Monotonic revision rollback rejected
+    srv.state.revision = 2;
+    await models.bootstrap({ force: true });
+    srv.state.revision = 1;
+    await assert.rejects(models.bootstrap({ force: true }), /ACCOUNT_MODEL_REVISION_ROLLBACK/);
+
+    // Disabled employee rejected
+    srv.state.revision = 3;
+    srv.state.disabled = true;
+    await assert.rejects(models.bootstrap({ force: true }), /ACCOUNT_MODEL_ACCOUNT_DISABLED/);
+
+    // Revoked JWT rejected
+    srv.state.disabled = false;
+    srv.state.activeJwt = null;
+    await assert.rejects(models.bootstrap({ force: true }), /ACCOUNT_MODEL_LOGIN_REQUIRED/);
+  } finally {
+    f.close();
+  }
+});
+
+test('MiddlePlatformSession.connectWithSessionToken binds using middle-platform JWT and platform-edition rejects bundled keys', async () => {
+  const f = makeFixture();
+  const srv = makeMiddlePlatformServer();
+  const vault = makeSafeStorage();
+  try {
+    const runtime = new IdentityRuntime({
+      userData: f.root,
+      managedOrigin: MIDDLE_PLATFORM_IDENTITY_ORIGIN,
+      authMode: 'middle-platform',
+      safeStorage: vault,
+      fetcher: srv.fetcher,
+    });
+    await runtime.login({ account: '无涯', password: 'fixture-password' });
+
+    const mp = new MiddlePlatformSession({ home: path.join(f.root, 'home'), safeStorage: vault, fetcher: srv.fetcher });
+    const st = await mp.connectWithSessionToken(MIDDLE_PLATFORM_IDENTITY_ORIGIN, runtime.client.getToken(), { autoSync: false });
+    assert.equal(st.connected, true);
+    assert.equal(st.authType, 'sso');
+    assert.equal(st.origin, MIDDLE_PLATFORM_IDENTITY_ORIGIN);
+
+    // platform-edition validates keyless middle-platform-models manifest and rejects bundled-models.json
+    const staged = path.join(f.root, 'staged');
+    fs.mkdirSync(path.join(staged, 'defaults'), { recursive: true });
+    const manifest = {
+      edition: platformEdition.modelsEdition,
+      personalCredentials: false,
+      accountModels: { required: true, authority: 'middle-platform', origin: MIDDLE_PLATFORM_IDENTITY_ORIGIN },
+      modelControl: platformEdition.modelsControl,
+    };
+    assert.equal(platformEdition.isMiddlePlatformModelsEdition(manifest, staged), true);
+    fs.writeFileSync(path.join(staged, 'defaults', 'bundled-models.json'), '{}');
+    assert.throws(() => platformEdition.isMiddlePlatformModelsEdition(manifest, staged), /MIDDLE_PLATFORM_MODELS_MANIFEST_INVALID/);
+  } finally {
+    f.close();
+  }
+});

@@ -1,14 +1,33 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path');
 const {atomic}=require('./profile.cjs');
-const {identityOrigin,readIdentityConfig,bindAccount,sessionPartition,IdentitySession,publicUser}=require('./identity.cjs');
+const {MIDDLE_PLATFORM_IDENTITY_ORIGIN,identityOrigin,readIdentityConfig,bindAccount,sessionPartition,IdentitySession,MiddlePlatformIdentitySession,publicUser}=require('./identity.cjs');
 class IdentityRuntime{
- constructor({userData,sessionFor,managedOrigin='',legacyHome}){this.userData=userData;this.sessionFor=sessionFor;this.managedOrigin=managedOrigin?identityOrigin(managedOrigin):'';this.legacyHome=legacyHome;this.active=null;this.client=null;this.error=null;}
+ constructor({userData,sessionFor,managedOrigin='',legacyHome,authMode='canvas',safeStorage=null,fetcher=null}){
+  this.userData=userData;this.sessionFor=sessionFor;this.managedOrigin=managedOrigin?identityOrigin(managedOrigin):'';
+  this.legacyHome=legacyHome;this.authMode=authMode==='middle-platform'?'middle-platform':'canvas';
+  this.safeStorage=safeStorage;this.fetcher=fetcher;this.active=null;this.client=null;this.error=null;
+ }
  origin(){return this.managedOrigin||readIdentityConfig(this.userData)?.origin||'';}
+ resolvedAuthMode(origin){
+  if(this.authMode==='middle-platform')return 'middle-platform';
+  if(origin&&identityOrigin(origin)===MIDDLE_PLATFORM_IDENTITY_ORIGIN&&this.safeStorage)return 'middle-platform';
+  return readIdentityConfig(this.userData)?.authMode==='middle-platform'&&this.safeStorage?'middle-platform':'canvas';
+ }
  legacyOwner(){if(!this.legacyHome)return null;const file=path.join(this.legacyHome,'naumi-legacy-owner.json');if(!fs.existsSync(file))return null;if(fs.lstatSync(file).isSymbolicLink())throw Error('IDENTITY_LOCAL_OWNER_INVALID');const owner=JSON.parse(fs.readFileSync(file));if(owner.version!==1||!owner.origin||!owner.subject)throw Error('IDENTITY_LOCAL_OWNER_INVALID');return owner;}
  legacyAccess(origin,user,confirmed=false){if(!this.legacyHome)return;const file=path.join(this.legacyHome,'naumi-legacy-owner.json'),owner={version:1,origin,subject:publicUser(user).subject},prior=this.legacyOwner();if(prior&&JSON.stringify(prior)!==JSON.stringify(owner))throw Error('IDENTITY_LOCAL_ACCOUNT_MISMATCH');if(!prior){if(!confirmed)throw Error('IDENTITY_LOCAL_CLAIM_REQUIRED');fs.mkdirSync(this.legacyHome,{recursive:true});atomic(file,owner);}}
- status(){return {available:true,origin:this.origin(),managed:!!this.managedOrigin,user:this.active?.user??null,error:this.error,legacyClaimRequired:!!this.legacyHome&&!this.legacyOwner()};}
- use(origin){origin=identityOrigin(origin);if(!this.client||this.client.origin!==origin)this.client=new IdentitySession({origin,session:this.sessionFor(sessionPartition(origin))});return this.client;}
+ status(){return {available:true,authMode:this.resolvedAuthMode(this.origin()),origin:this.origin(),managed:!!this.managedOrigin,user:this.active?.user??null,error:this.error,legacyClaimRequired:!!this.legacyHome&&!this.legacyOwner()};}
+ use(origin){
+  origin=identityOrigin(origin);
+  const mode=this.resolvedAuthMode(origin);
+  if(!this.client||this.client.origin!==origin||(mode==='middle-platform')!==(this.client instanceof MiddlePlatformIdentitySession)){
+   const sess=this.sessionFor?this.sessionFor(sessionPartition(origin)):null;
+   this.client=mode==='middle-platform'
+    ?new MiddlePlatformIdentitySession({origin,userData:this.userData,safeStorage:this.safeStorage,session:sess,fetcher:this.fetcher})
+    :new IdentitySession({origin,session:sess});
+  }
+  return this.client;
+ }
  async restore(){
   // An already opened local account continues in this process during an outage.
   // Cold start always verifies the server; no unsigned offline grant is invented.
