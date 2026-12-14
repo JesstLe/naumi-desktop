@@ -13,6 +13,7 @@ const browser={
   onOpenRequested:(lease,listener)=>subscribe('naumi:browser-open',value=>{if(value?.lease===lease)listener(value.url);})
 };
 contextBridge.exposeInMainWorld('naumiDesktop',{
+  platformPreview:process.argv.includes('--naumi-platform-text'),
   appVersion:process.argv.find(v=>v.startsWith('--naumi-desktop-version='))?.slice('--naumi-desktop-version='.length)??'',
   runtimeInfo:()=>ipcRenderer.invoke('naumi:runtime-info'),
   version:1,protocolVersion:1,browser,engine:'chromium',

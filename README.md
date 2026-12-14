@@ -21,6 +21,8 @@ npm run verify                # HTTP 健康检查
 
 只发送本次文本（最多 1200 字符），不发送历史、附件或工具。命令和结果由当前 DSH 会话记录，不改变默认模型。实际 Token、扣费和余额以中台回执为准。中台仅返回连通提示也可能扣分，结果不明时先核对账本，不要直接重发。
 
+独立文本验证版没有预置模型，无需操作“请选择模型”。如果 `/enterprise` 弹出参数补全，先按 Esc 收起，再按 Enter 查看目录。验证版沿用桌面登录，使用独立数据目录，不替代正式版的 Agent 和工具调用。可在 `desktop` 下运行 `npm run build:platform-preview`，然后在仓库根运行 `node scripts/verify-platform-preview.mjs` 验收。详见[验证范围与限制](docs/changes/2026-12-14-platform-preview.md)。
+
 ## 桌面端构建与发布
 
 ```powershell

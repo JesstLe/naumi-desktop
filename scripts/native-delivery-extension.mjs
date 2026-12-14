@@ -3,6 +3,7 @@ import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 export const SIDEBAR_SHA='45868a5ae021b850f6ee6451b6d1168d3c72ddea81b3073b6cfbbebaf23c5257';
 export const DELIVERABLES_SHA='0aa3fc762aa1debf106a67dccfbb7a640f40de0c774a2b091a8ddc6730257da5';
+export const CHAT_SHA='b7e645f2461231e8ece31381f026db2df72d058e425eaef19265f215c823d84e';
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const SIDEBAR_MARK='Naumi explicit panel Session v1',FILES_MARK='Naumi shared native deliverables v1';
 function transform(original,expected,mark,edit){
@@ -67,8 +68,19 @@ export function extendNativeDeliverables(original){return transform(original,DEL
                 return (0,react_jsx_runtime.jsx)(Deliverables,{...props,previewPresented:props.files ? previewPresented : undefined,matched:props.matched ?? {changes:null,presented:props.files}});
             }));`);
  });}
+export function extendEnterpriseChat(original){
+ return transform(original,CHAT_SHA,'Naumi enterprise command activity',replace=>{
+  replace('isActive: (snapshot) => snapshot.order.some((key) => snapshot.nodes.get(key)?.kind !== "command")',
+   `isActive: (snapshot) => snapshot.order.some((key) => {
+     // Naumi enterprise command activity: a standalone reply has no assistant turn.
+     const node = snapshot.nodes.get(key);
+     return node?.kind !== "command" || node.data?.name === "enterprise";
+   })`);
+ });
+}
 export function installNativeDelivery(file,kind){
- const extend=kind==='sidebar'?extendNativeSidebar:extendNativeDeliverables,expected=kind==='sidebar'?SIDEBAR_SHA:DELIVERABLES_SHA;
+ const [extend,expected]=kind==='sidebar'?[extendNativeSidebar,SIDEBAR_SHA]:
+  kind==='chat'?[extendEnterpriseChat,CHAT_SHA]:[extendNativeDeliverables,DELIVERABLES_SHA];
  const before=fs.readFileSync(file,'utf8'),backup=file+'.naumi-original';
  const original=sha(before)===expected?before:fs.existsSync(backup)?fs.readFileSync(backup,'utf8'):null;
  if(original===null||sha(original)!==expected)throw Error('NATIVE_DELIVERY_ORIGINAL_CHANGED');
@@ -81,6 +93,7 @@ export function installNativeDelivery(file,kind){
  return {changed:true,originalSHA256:expected,sha256:sha(after)};
 }
 export function installNativeDeliveryExtensions(root){return {
+ chat:installNativeDelivery(path.join(root,'@deepseek-ai/dsh-client-ui-chat/lib/client.js'),'chat'),
  sidebar:installNativeDelivery(path.join(root,'@deepseek-ai/dsh-client-ui-sidebar-right/lib/client.js'),'sidebar'),
  deliverables:installNativeDelivery(path.join(root,'@deepseek-ai/dsh-client-ui-deliverables/lib/client.js'),'deliverables')
 };}

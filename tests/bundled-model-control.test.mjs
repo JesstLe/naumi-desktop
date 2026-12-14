@@ -18,7 +18,14 @@ test('real native adapter sends directly to embedded endpoint with key and exact
 
 test('release guards require explicit bundled publication acknowledgement and reject silent secret mode or cloud mixing',()=>{const v={edition:'bundled-models',personalCredentials:true,bundledModels:{models:15,distribution:'release-bundled',sha256:'a'.repeat(64)},modelControl:{mode:'bundled',version:1}};assert.throws(()=>assertEmbeddedPublication(v),/ACK_REQUIRED/);assertEmbeddedPublication(v,true);assert.throws(()=>assertAccountModelsPublication(v),/CLOUD_DISTRIBUTION_REQUIRED/);assertAccountModelsPublication(v,{bundled:true});assert.throws(()=>assertAccountModelsPublication({...v,accountModels:{required:true}},{bundled:true}));});
 
-test('desktop new mode bypasses remote model bootstrap, clears old runtime token env and disables only legacy adapter overlay',()=>{const main=fs.readFileSync('desktop/app/main.cjs','utf8'),backend=fs.readFileSync('desktop/app/backend.cjs','utf8');assert(main.includes('!settings.bundledModels&&identityRuntime?.active?await accountModels.bootstrap'));assert(main.includes('accountModels:settings.bundledModels?null:accountModels'));assert(backend.includes("env.NAUMI_BUNDLED_MODELS_CONFIG=config"));assert(backend.includes('delete env.NAUMI_ACCOUNT_MODELS_TOKEN'));assert(backend.includes('if(settings.accountModels||settings.bundledModels)'));});
+test('desktop new mode bypasses remote model bootstrap, clears old runtime token env and disables only legacy adapter overlay',()=>{
+ const main=fs.readFileSync('desktop/app/main.cjs','utf8'),backend=fs.readFileSync('desktop/app/backend.cjs','utf8');
+ assert(main.includes('!settings.platformText&&!settings.bundledModels&&identityRuntime?.active?await accountModels.bootstrap'));
+ assert(main.includes('accountModels:settings.bundledModels||settings.platformText?null:accountModels'));
+ assert(backend.includes("env.NAUMI_BUNDLED_MODELS_CONFIG=config"));
+ assert(backend.includes('delete env.NAUMI_ACCOUNT_MODELS_TOKEN'));
+ assert(backend.includes('if(settings.accountModels||settings.bundledModels||settings.platformText)'));
+});
 
 test('bundled Host rejects a second active cloud or legacy-policy controller before installing adapters',async()=>{
  const {installBundledModels}=await import('../plugins/naumi-enterprise/bundled-models.js');

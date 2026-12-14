@@ -1,4 +1,5 @@
 import {stageOperationsPython} from './stage-operations.mjs';
+import platform from '../app/platform-edition.cjs';
 import {stageEmbeddedModels} from './stage-embedded-models.mjs';
 import {stageBrowserExtensions} from './stage-browser-extensions.mjs';
 import {stageCuaDriver} from './stage-cua.mjs';
@@ -38,7 +39,9 @@ export function scanRuntimeInventory(files){
   for(const file of files)if(/(?:^|\/)naumi\/commerce\//i.test(file.path)||forbidden.test(file.path)||/^(?:sessions|logs|browser-profiles)\//i.test(file.path)||/(?:^|\/)(?:\.git|\.dsh|browser-profiles|identity-profiles|business-private|creation-private)\//i.test(file.path))throw Error('RUNTIME_PRIVATE_FILE '+file.path);
   return {files:files.length,forbiddenPaths:0};
 }
-export async function prepareRuntime({root=project,target=path.join(root,'runtime/desktop-backend'),archive=process.env.NAUMI_DINGTALK_ARCHIVE,trialInput,modelPolicy=process.env.NAUMI_BUILD_MODEL_POLICY,embeddedInput=process.env.NAUMI_EMBEDDED_MODELS_FILE,bundledInput=process.env.NAUMI_BUNDLED_MODELS_FILE}={}){
+export async function prepareRuntime({root=project,platformText=false,target=path.join(root,platformText?'runtime/platform-backend':'runtime/desktop-backend'),archive=process.env.NAUMI_DINGTALK_ARCHIVE,trialInput,modelPolicy=process.env.NAUMI_BUILD_MODEL_POLICY,embeddedInput=process.env.NAUMI_EMBEDDED_MODELS_FILE,bundledInput=process.env.NAUMI_BUNDLED_MODELS_FILE}={}){
+  if(platformText!==false && (platformText!==true||trialInput||embeddedInput||bundledInput||modelPolicy||
+      path.resolve(target)!==path.resolve(root,'runtime/platform-backend')))throw Error('PLATFORM_TEXT_INPUT_CONFLICT');
   if(Object.keys(process.env).some(k=>k.startsWith('NAUMI_MODEL_PROXY_')&&process.env[k]))throw Error('RETIRED_MODEL_PROXY_BUILD_INPUT');
   if(bundledInput&&(trialInput||embeddedInput||modelPolicy||process.env.NAUMI_BUNDLED_MODELS_ACK!=='release-bundled-20261125'))throw Error('BUNDLED_RELEASE_BUILD_ACK_REQUIRED');
   if(embeddedInput&&(trialInput||process.env.NAUMI_EMBEDDED_TEST_ACK!=='two-users-accepted-20261120'||modelPolicy!=='three-options-vision-20261120'))throw Error('EMBEDDED_TEST_BUILD_ACK_REQUIRED');
@@ -47,7 +50,7 @@ export async function prepareRuntime({root=project,target=path.join(root,'runtim
   const runtime=path.join(root,'runtime');
   if(!target.startsWith(runtime+path.sep)||fs.existsSync(target)&&fs.lstatSync(target).isSymbolicLink())throw Error('RUNTIME_TARGET_INVALID');
   if(fs.existsSync(target)&&!fs.existsSync(path.join(target,'runtime-manifest.json')))throw Error('RUNTIME_TARGET_NOT_OWNED');
-  if(!trialInput&&!embeddedInput&&!bundledInput)throw Error('BUNDLED_RELEASE_INPUT_REQUIRED');
+  if(!platformText&&!trialInput&&!embeddedInput&&!bundledInput)throw Error('BUNDLED_RELEASE_INPUT_REQUIRED');
   if(process.versions.node!=='24.19.0'||process.platform!=='win32'||process.arch!=='x64')throw Error('RUNTIME_BUILD_PLATFORM_VERSION');
   auditPackage(path.join(root,'plugins/naumi-enterprise'),{checkInstalled:true});
   fs.mkdirSync(runtime,{recursive:true});const staged=path.join(runtime,'desktop-stage-'+randomUUID());fs.mkdirSync(staged);
@@ -80,9 +83,15 @@ export async function prepareRuntime({root=project,target=path.join(root,'runtim
     const bundledModels=bundledInput?stageEmbeddedModels(staged,bundledInput,{bundled:true}):null;
     const browserExtensions=await stageBrowserExtensions(staged);
     const inventory=runtimeInventory(staged),scan=scanRuntimeInventory(inventory);
+    if(platformText && inventory.some(file=>platform.privateResources.includes(path.basename(file.path).toLowerCase())))throw Error('PLATFORM_TEXT_PRIVATE_RESOURCE');
     fs.writeFileSync(path.join(staged,'runtime-files.json'),JSON.stringify(inventory,null,2)+'\n');
     const manifest={product:'Naumi',...trial?{edition:'internal-trial',trial}:{},...embeddedModels?{edition:'embedded-test',embeddedModels}:{},...bundledModels?{edition:'bundled-models',bundledModels}:{},schemaVersion:2,desktop:{profileVersion:1,identityProtocol:2,maintenanceProtocol:1,workspaceProtocol:1},version:JSON.parse(fs.readFileSync(path.join(root,'desktop/package.json'))).version,node:process.versions.node,harness:'0.2.2-rc.1',desktopEngine:'cua',cuaDriver:'0.54.0',dingtalk,personalCredentials:!!trial||!!embeddedModels||!!bundledModels,browserProfiles:false,bootstrap:'offline',nodeSHA256:sha(path.join(staged,'node.exe')),inventorySHA256:sha(path.join(staged,'runtime-files.json')),closure,scan};
     if(bundledModels)manifest.modelControl={mode:'bundled',version:1,outputLimit:'provider-default'};
+    if(platformText){
+      manifest.edition=platform.edition;
+      manifest.modelControl=platform.control;
+      platform.isPlatformEdition(manifest,staged);
+    }
     manifest.androidWorkspace={version:1,mode:'optional-on-demand',platform:'win32-x64',androidApi:35,pinSHA256:sha(path.join(staged,'plugins/naumi-enterprise/android-runtime-pin.json')),agentTool:'naumi_android',data:'account-local-persistent',googlePlay:false};
     manifest.browserExtensions=browserExtensions;
     manifest.browserExtensionObservation={protocolVersion:1,scope:'current-tab',action:'extensions',prompt:'required-context'};
@@ -103,5 +112,5 @@ export async function prepareRuntime({root=project,target=path.join(root,'runtim
   }
 }
 if(process.argv[1]&&pathToFileURL(path.resolve(process.argv[1])).href===import.meta.url){
-  const result=await prepareRuntime();console.log('DESKTOP_RUNTIME_READY '+JSON.stringify({node:result.node,harness:result.harness,dingtalk:result.dingtalk.version,files:result.scan.files,closure:result.closure.status,forbiddenPaths:result.scan.forbiddenPaths,previous:result.previous}));
+  const result=await prepareRuntime({platformText:process.argv.includes('--platform-text')});console.log('DESKTOP_RUNTIME_READY '+JSON.stringify({edition:result.edition,node:result.node,harness:result.harness,dingtalk:result.dingtalk.version,files:result.scan.files,closure:result.closure.status,forbiddenPaths:result.scan.forbiddenPaths,previous:result.previous}));
 }

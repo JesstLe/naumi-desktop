@@ -1,5 +1,14 @@
 /** Async presentation-only module; the original enterprise app below stays intact. */
 function installNaumiContextUI(ctx,React,createPortal,Icon){
+  const platformPreview=globalThis.naumiDesktop?.platformPreview===true;
+  if(platformPreview)ctx.slots.inject('conversation.input.dock',()=>ctx.slots.register({
+    name:'conversation.input.dock',id:'naumi-platform-text',order:30,
+  },()=>React.createElement('small',null,'中台文本验证版 · 请先在设置中连接企业中台，输入 /enterprise 查看模型和积分。无需选择本地模型。')));
+  ctx.slots.inject('conversation.chat.commandview',()=>ctx.slots.register({
+    name:'conversation.chat.commandview',key:'enterprise',
+  },({node})=>React.createElement('section',{'aria-label':'企业中台问答',style:{whiteSpace:'pre-wrap',overflowWrap:'anywhere',lineHeight:1.65}},
+    React.createElement('strong',null,node.args?.trim()||'企业中台模型'),
+    React.createElement('div',{role:node.outcome?.kind==='error'?'alert':'status'},node.outcome?.text??'等待中台回复…'))));
   if(globalThis.naumiDesktop?.middlePlatform)ctx.effect(()=>{
     let dispose,closed=false;
     void import('/naumi/assets/middle-platform-settings.js').then(m=>{if(!closed)dispose=m.installPlatformUI(ctx,React);}).catch(()=>console.error('Naumi platform settings unavailable'));
@@ -22,7 +31,7 @@ function installNaumiContextUI(ctx,React,createPortal,Icon){
     void import('/naumi/assets/primary-bot.js').then(module=>{if(!closed)dispose=module.installPrimaryBotUI(ctx,React);}).catch(error=>console.error('Naumi primary Bot:',error));
     return()=>{closed=true;dispose?.();};
   });
-  ctx.effect(()=>{
+  if(!platformPreview)ctx.effect(()=>{
     let dispose,closed=false;
     void import('/naumi/assets/desktop-updates.js').then(module=>{if(!closed)dispose=module.installDesktopUpdatesUI(ctx,React,createPortal);}).catch(error=>console.error('Naumi updates:',error));
     return()=>{closed=true;dispose?.();};

@@ -6,8 +6,9 @@ const profile=require('./profile.cjs');
 const {currentWorkspace}=require('./workspaces.cjs');
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 function localURL(value){const u=new URL(value);if(u.protocol!=='http:'||u.hostname!=='127.0.0.1'||u.username||u.password||u.pathname!=='/'||u.search||u.hash||!u.port)throw Error('INVALID_LOCAL_BACKEND');return u.origin;}
-function localSettings(app,{resourcesPath=process.resourcesPath,environment=process.env}={}){
+function localSettings(app,{resourcesPath=process.resourcesPath,environment=process.env,platformPreview=false}={}){
  let root=environment.NAUMI_ROOT;const userData=app.getPath('userData'),link=path.join(userData,'backend-link.json');
+ if(platformPreview&&(root||fs.existsSync(link)))throw Error('PLATFORM_TEXT_ISOLATION_REQUIRED');
  if(!root&&app.isPackaged&&fs.existsSync(link))root=JSON.parse(fs.readFileSync(link,'utf8')).root;
  if(!root&&!app.isPackaged)root=path.resolve(__dirname,'../..');
  if(root){
@@ -87,10 +88,14 @@ function backendEnvironment(settings,source=process.env){
  const bundled=settings.isolated||settings.linkedService,toolsRoot=bundled?(settings.releaseRoot??settings.root):settings.root;
  const roots=[...new Set([toolsRoot,settings.root])],env={...source,PATH:[...roots.flatMap(root=>[path.join(root,'bin'),root]),source.PATH??''].join(path.delimiter),DSH_HOME:settings.home,DSH_TELEMETRY_MODE:'DISABLED'};
  delete env.NAUMI_DINGTALK_MANIFEST;
+ if(settings.platformText){
+  for(const key of Object.keys(env))if(/^(?:NAUMI_(?:BUNDLED_|EMBEDDED_|TRIAL_|ACCOUNT_MODELS_|MODEL_)|.*_API_KEY$|OPENAI_BASE_URL$|ANTHROPIC_AUTH_TOKEN$)/i.test(key))delete env[key];
+ }
  if(bundled)env.NAUMI_DINGTALK_MANIFEST=path.join(toolsRoot,'node_modules/dingtalk-workspace-cli/package.json');
  return env;
 }
 async function ensureBackend(settings,{fetcher=fetch,startTimeoutMs=90000,pollMs=350,portRetries=2}={}){
+ if(settings.platformText&&(!settings.isolated||settings.linkedService||settings.bundledModels||settings.accountModels))throw Error('PLATFORM_TEXT_ISOLATION_REQUIRED');
  if(settings.isolated||settings.linkedService){const f=path.join(settings.releaseRoot??settings.root,'runtime-manifest.json');if(fs.existsSync(f)&&JSON.parse(fs.readFileSync(f)).accountModels?.required&&!settings.accountModels)throw Error('ACCOUNT_MODEL_SERVICE_REQUIRED');}
  if(settings.accountModels&&!settings.isolated&&!settings.linkedService)throw Error('ACCOUNT_MODEL_MANAGED_BACKEND_REQUIRED');
  if(settings.linkedService&&!settings.serviceLease){const release=require('./linked-service.cjs').acquire(settings.root,'desktop-linked-update');settings.serviceLease=true;try{return await ensureBackend(settings,{fetcher,startTimeoutMs,pollMs,portRetries});}finally{delete settings.serviceLease;release();}}
@@ -118,7 +123,7 @@ async function ensureBackend(settings,{fetcher=fetch,startTimeoutMs=90000,pollMs
   }
   if(settings.linkedService)require('./linked-service.cjs').synchronize(settings);else profile.prepareProfile(settings);
   if(settings.accountModels)require('./account-model-retirement.cjs').retireEmbedded(settings);
-  else require('./embedded-models.cjs').apply(settings);
+  else if(!settings.platformText)require('./embedded-models.cjs').apply(settings);
   settings.workspace??=path.join(settings.home,'workspace');
   if(profile.exists(settings.workspace)&&(!fs.lstatSync(settings.workspace).isDirectory()||fs.lstatSync(settings.workspace).isSymbolicLink()))throw Error('PROFILE_WORKSPACE_UNMANAGED');
   if(!settings.linkedService)await require(path.join(settings.root,'plugins/naumi-enterprise/managed-workspace.cjs')).createManagedWorkspace(settings.workspace,{parent:settings.home});
@@ -129,7 +134,7 @@ async function ensureBackend(settings,{fetcher=fetch,startTimeoutMs=90000,pollMs
  const entry=path.join(settings.root,'node_modules/@deepseek-ai/dsh/lib/bin.js');if(!fs.existsSync(entry))throw Error('BACKEND_RUNTIME_MISSING');
  fs.mkdirSync(settings.logDir,{recursive:true});
  const trial=settings.accountModels?{args:[],env:{}}:require('./internal-trial.cjs').trialLaunch(settings);
- if(settings.accountModels||settings.bundledModels){const patch=path.join(settings.home,'account-models-runtime.patch.json');profile.atomic(patch,[{id:'llm-pi-ai',disabled:true}]);trial.args.push('--patch',patch);}
+ if(settings.accountModels||settings.bundledModels||settings.platformText){const patch=path.join(settings.home,'account-models-runtime.patch.json');profile.atomic(patch,[{id:'llm-pi-ai',disabled:true}]);trial.args.push('--patch',patch);}
  const target=new URL(settings.url),runId=randomUUID(),env=backendEnvironment(settings);
  Object.assign(env,trial.env);
  // Only an explicitly staged rollout enables replacement. Ordinary/frozen bundles stay unchanged.

@@ -6,6 +6,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {fileURLToPath,pathToFileURL} from 'node:url';
+import platform from '../app/platform-edition.cjs';
 const root=fileURLToPath(new URL('../..',import.meta.url));
 const sha=b=>createHash('sha256').update(b).digest('hex');
 export function installPathBudget(files){
@@ -38,21 +39,36 @@ export async function buildDesktop(args=process.argv.slice(2)){
  const pkg=JSON.parse(fs.readFileSync(path.join(root,'desktop/package.json')));
  if(pkg.build.nsis.script)throw Error('NSIS_CUSTOM_SCRIPT_BYPASSES_STOCK_UNINSTALLER');
  if(require('app-builder-lib/package.json').version!==metadata.version)throw Error('NSIS_BUILDER_VERSION_CHANGED');
- for(const arg of args)if(arg!=='--dir'&&arg!=='--reuse-packaged'&&arg!=='--internal-trial'&&!arg.startsWith('--output='))throw Error('UNKNOWN_BUILD_ARGUMENT '+arg);
- const output=args.find(a=>a.startsWith('--output='))?.slice('--output='.length);
+ for(const arg of args)if(arg!=='--dir'&&arg!=='--reuse-packaged'&&arg!=='--internal-trial'&&arg!=='--platform-text'&&!arg.startsWith('--output='))throw Error('UNKNOWN_BUILD_ARGUMENT '+arg);
+ const preview=args.includes('--platform-text');
+ if(preview&&(!args.includes('--dir')||args.some(a=>!['--dir','--platform-text'].includes(a))))throw Error('PLATFORM_TEXT_PREVIEW_ONLY');
+ const output=preview?path.join(root,'runtime/naumi-platform-preview'):args.find(a=>a.startsWith('--output='))?.slice('--output='.length);
  const stockUtil=fs.readFileSync(require.resolve('app-builder-lib/templates/nsis/include/installUtil.nsh'),'utf8').replaceAll('\r\n','\n'),modifiedUtil=fs.readFileSync(path.join(dir,'install-util.nsh'),'utf8');if(sha(stockUtil)!==metadata.installUtilOriginalSHA256||sha(modifiedUtil)!==metadata.installUtilModifiedSHA256)throw Error('NSIS_SHORTCUT_POLICY_SOURCE_CHANGED');
- const trial=args.includes('--internal-trial'),manifest=JSON.parse(fs.readFileSync(path.join(root,'runtime/desktop-backend/runtime-manifest.json')));
+ const backend=path.join(root,preview?'runtime/platform-backend':'runtime/desktop-backend');
+ const trial=args.includes('--internal-trial'),manifest=JSON.parse(fs.readFileSync(path.join(backend,'runtime-manifest.json')));
+ if(platform.isPlatformEdition(manifest,backend)!==preview)throw Error('PLATFORM_TEXT_EDITION_MISMATCH');
  if(trial!==(manifest.edition==='internal-trial'))throw Error('TRIAL_BUILD_EDITION_MISMATCH');
  if(trial&&args.includes('--reuse-packaged'))throw Error('TRIAL_REUSE_FORBIDDEN');
  const callerCwd=process.cwd();
- const budget=installPathBudget(JSON.parse(fs.readFileSync(path.join(root,'runtime/desktop-backend/runtime-files.json'))));
+ const budget=installPathBudget(JSON.parse(fs.readFileSync(path.join(backend,'runtime-files.json'))));
  fs.writeFileSync(path.join(root,'runtime/installer-path-budget.nsh'),'!define NAUMI_MAX_INSTALLDIR_CHARS '+budget.maxInstallDirChars+'\n');
  console.log('NSIS_PATH_BUDGET '+JSON.stringify(budget));
  const restore=installPresentationHook(NsisTarget,fs.readFileSync(path.join(dir,'engine.nsi'),'utf8'),metadata);
  try{
   process.chdir(path.join(root,'desktop'));
   console.log('NAUMI_BUILDER stock_uninstaller=1 stock_signing=1 stock_size_check=1 engine_delta=2');
-  const artifacts=await build({...args.includes('--reuse-packaged')?{prepackaged:path.join(root,'runtime/naumi-desktop-release/win-unpacked')}:{},projectDir:path.join(root,'desktop'),targets:Platform.WINDOWS.createTarget(args.includes('--dir')?'dir':'nsis',Arch.x64),publish:'never',...((output||trial)?{config:{...output?{directories:{output}}:{},...trial?{win:{artifactName:'Naumi-Test-Setup-${version}-${arch}.${ext}'},extraMetadata:{naumiEdition:'internal-trial'}}:{}}}:{})});
+  const config={
+   ...output?{directories:{output}}:{},
+   ...trial?{win:{artifactName:'Naumi-Test-Setup-${version}-${arch}.${ext}'},extraMetadata:{naumiEdition:'internal-trial'}}:{},
+   ...preview?{
+    extraMetadata:{naumiEdition:platform.edition},
+    extraResources:pkg.build.extraResources.map(item=>({...item,from:item.from.replace('runtime/desktop-backend','runtime/platform-backend')})),
+   }:{},
+  };
+  // An inline override appends extraResources to package.json, mixing the two model editions.
+  const previewConfig=path.join(root,'runtime/platform-builder.json');
+  if(preview)fs.writeFileSync(previewConfig,JSON.stringify({...pkg.build,...config,directories:{...pkg.build.directories,output}}));
+  const artifacts=await build({...args.includes('--reuse-packaged')?{prepackaged:path.join(root,'runtime/naumi-desktop-release/win-unpacked')}:{},projectDir:path.join(root,'desktop'),targets:Platform.WINDOWS.createTarget(args.includes('--dir')?'dir':'nsis',Arch.x64),publish:'never',...((output||trial)?{config:preview?previewConfig:config}:{})});
   if(!trial&&!args.includes('--dir')){const {verifyModelPickerDistribution}=await import('../../scripts/verify-model-picker-distribution.mjs');const release=output??path.join(root,'runtime/naumi-desktop-release');await verifyModelPickerDistribution({root,release});const {verifyBrowserExtensionDistribution}=await import('../../scripts/browser-extension-distribution.mjs');verifyBrowserExtensionDistribution({root,release});const {verifyMarketPublicationDistribution}=await import('../../scripts/market-publication-distribution.mjs');verifyMarketPublicationDistribution({root,release});const {verifyAndroidDistribution}=await import('../../scripts/android-distribution.mjs');verifyAndroidDistribution({root,release});}
   return artifacts;
  }finally{restore();process.chdir(callerCwd);}
