@@ -55,6 +55,21 @@ async function maintenanceRequest(settings,action,ticket){
  const response=await fetch(settings.url+'/naumi/desktop-instance',{method:'POST',redirect:'error',headers:{'x-naumi-desktop-challenge':nonce,'x-naumi-desktop-action':action,'x-naumi-desktop-ticket':ticket,'x-naumi-desktop-stop':proof},signal:AbortSignal.timeout(3000)});
  const value=await response.json();if(!response.ok||value.maintenanceProtocol!==1)throw Error(/^INSTALL_[A-Z_]+$/.test(value.error??'')?value.error:'INSTALL_BACKEND_MAINTENANCE_UNKNOWN');return {pid:remote.pid,...value};
 }
+async function executeRemoteTask(settings,{taskId,prompt,timeoutMs=240000}={}){
+ if(!settings?.identity?.key||!settings?.url)throw Error('REMOTE_BACKEND_UNAVAILABLE');
+ const remote=await probeIdentity(settings);if(!remote)throw Error('REMOTE_BACKEND_UNAVAILABLE');
+ const nonce=randomBytes(32).toString('hex'),port=Number(new URL(settings.url).port);
+ const proof=createHmac('sha256',settings.identity.key).update([2,'remote-exec',nonce,settings.identity.id,remote.pid,remote.bundleId,settings.identity.homeHash,port,taskId].join('|')).digest('hex');
+ const response=await fetch(settings.url+'/naumi/middle-platform/remote-execute',{
+  method:'POST',redirect:'error',cache:'no-store',
+  headers:{'Content-Type':'application/json','x-naumi-desktop-challenge':nonce,'x-naumi-desktop-remote':proof},
+  body:JSON.stringify({taskId,prompt,timeoutMs}),
+  signal:AbortSignal.timeout(Math.max(10000,Math.min(310000,(Number(timeoutMs)||240000)+10000))),
+ });
+ const value=await response.json();
+ if(!response.ok||!value?.ok)throw Error(value?.error||'REMOTE_EXECUTION_FAILED');
+ return value;
+}
 async function logoProbe(settings,{fetcher=fetch}={}){
  const expected=createHash('sha256').update(fs.readFileSync(path.join(settings.root,'plugins/naumi-enterprise/assets/symbol.svg'))).digest('hex');
  try{const r=await fetcher(settings.url+'/naumi/assets/symbol.svg',{signal:AbortSignal.timeout(1500),redirect:'error'});if(!r.ok)return false;return createHash('sha256').update(Buffer.from(await r.arrayBuffer())).digest('hex')===expected;}catch{return false;}
@@ -181,4 +196,4 @@ async function ensureBackend(settings,{fetcher=fetch,startTimeoutMs=90000,pollMs
   throw e;
  }
 }
-module.exports={backendEnvironment,maintenanceRequest,localSettings,ensureBackend,launchFromLog,localURL,probeIdentity,stopBackend,portTaken,createQuitGate};
+module.exports={backendEnvironment,maintenanceRequest,executeRemoteTask,localSettings,ensureBackend,launchFromLog,localURL,probeIdentity,stopBackend,portTaken,createQuitGate};

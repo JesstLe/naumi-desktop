@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import * as filesystemSkills from '@deepseek-ai/dsh-skill-filesystem';
 import { defineTool } from '@deepseek-ai/dsh-tools';
@@ -108,6 +109,134 @@ export function installMiddlePlatform(ctx, { home = process.env.DSH_HOME } = {})
       },
     })
   );
+
+  // 底层常驻远程任务执行器：仅接受由 Electron 主进程通过本机 desktop-instance 密钥签名的 HMAC 指令
+  ctx.inject(['naumiBotTasks', 'agentPresets', 'agentDefaultModel'], scope => {
+    const verifyDesktopRemoteProof = (req, taskId) => {
+      if (req.headers.origin) return false;
+      const nonce = req.headers['x-naumi-desktop-challenge'];
+      const proof = req.headers['x-naumi-desktop-remote'];
+      const port = req.socket?.localPort;
+      if (typeof nonce !== 'string' || !/^[a-f0-9]{64}$/.test(nonce) ||
+          typeof proof !== 'string' || !/^[a-f0-9]{64}$/.test(proof) ||
+          !Number.isInteger(port) || !home || !process.env.NAUMI_DESKTOP_INSTANCE_ID || !process.env.NAUMI_DESKTOP_BUNDLE_ID) {
+        return false;
+      }
+      const idFile = path.join(path.resolve(home), 'desktop-instance.json');
+      if (!fs.existsSync(idFile) || fs.lstatSync(idFile).isSymbolicLink()) return false;
+      const identity = JSON.parse(fs.readFileSync(idFile, 'utf8'));
+      let canonical = fs.realpathSync.native(path.resolve(home));
+      if (process.platform === 'win32') canonical = canonical.toLowerCase();
+      const homeHash = createHash('sha256').update('naumi-home-v1\0' + canonical).digest('hex');
+      if (identity.version !== 1 || identity.id !== process.env.NAUMI_DESKTOP_INSTANCE_ID || identity.homeHash !== homeHash) {
+        return false;
+      }
+      const expected = createHmac('sha256', identity.key)
+        .update([2, 'remote-exec', nonce, identity.id, process.pid, process.env.NAUMI_DESKTOP_BUNDLE_ID, homeHash, port, taskId].join('|'))
+        .digest();
+      return timingSafeEqual(expected, Buffer.from(proof, 'hex'));
+    };
+
+    const executeRemoteTask = async ({ taskId, prompt, timeoutMs = 240000 }) => {
+      const botTasks = scope.naumiBotTasks;
+      const botRuntime = botTasks?.runtime;
+      const directory = botTasks?.directory;
+      if (!botRuntime) throw Error('REMOTE_BOT_RUNTIME_UNAVAILABLE');
+
+      const primary = directory?.primary?.();
+      const sessionId = primary ? `mp-remote-${primary.id}` : 'mp-remote-default';
+      const cwd = primary?.cwd || path.join(path.resolve(home), 'workspace');
+      fs.mkdirSync(cwd, { recursive: true });
+      const messageId = `mp-cmd-${taskId}`;
+
+      const existing = await botRuntime.inspect(sessionId, messageId).catch(() => null);
+      if (!existing?.end) {
+        const snapshot = await botRuntime.snapshot(sessionId).catch(() => null);
+        let profile = undefined;
+        if (!snapshot) {
+          if (primary) profile = await botRuntime.profile(primary).catch(() => undefined);
+          if (!profile) {
+            const preset = await scope.agentPresets.resolve();
+            profile = {
+              agentPreset: preset.id,
+              model: scope.agentDefaultModel.currentSelection(),
+              permissions: [],
+            };
+          }
+        }
+        await botRuntime.deliver({
+          sessionId,
+          messageId,
+          fromUser: true,
+          text: prompt,
+          content: [],
+          mode: 'followup',
+          create: true,
+          cwd,
+          ...(profile ? { profile } : {}),
+        });
+      }
+
+      const deadline = Date.now() + Math.max(5000, Math.min(300000, Number(timeoutMs) || 240000));
+      while (Date.now() < deadline) {
+        const state = await botRuntime.inspect(sessionId, messageId).catch(() => null);
+        if (state?.end) {
+          const ok = state.end.kind === 'completed';
+          return {
+            ok: true,
+            sessionId,
+            status: ok ? 'COMPLETED' : 'FAILED',
+            resultText: state.text || '',
+            errorMessage: ok ? null : (`TURN_ENDED_${state.end.kind}${state.end.error?.message ? ': ' + state.end.error.message : ''}`),
+          };
+        }
+        await new Promise(r => setTimeout(r, 350));
+      }
+      return {
+        ok: true,
+        sessionId,
+        status: 'FAILED',
+        resultText: '',
+        errorMessage: 'REMOTE_TASK_TIMEOUT',
+      };
+    };
+
+    scope.effect(() =>
+      scope.webServer.register({
+        kind: 'exact',
+        path: '/naumi/middle-platform/remote-execute',
+        handler: async (req, res) => {
+          res.setHeader('Cache-Control', 'private, no-store');
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          const send = (code, value) => { if (!res.destroyed) { res.writeHead(code); res.end(JSON.stringify(value)); } };
+          if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); send(405, { ok: false, error: 'METHOD_NOT_ALLOWED' }); return; }
+          let bytes = 0; const chunks = [];
+          try {
+            for await (const chunk of req) {
+              bytes += chunk.length;
+              if (bytes > 65536) { send(413, { ok: false, error: 'BODY_TOO_LARGE' }); return; }
+              chunks.push(chunk);
+            }
+            const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+            const taskId = typeof body?.taskId === 'string' ? body.taskId.trim() : '';
+            const prompt = typeof body?.prompt === 'string' ? body.prompt.trim() : '';
+            if (!taskId || !prompt || prompt.length > 8000) {
+              send(400, { ok: false, error: 'REMOTE_TASK_INVALID' });
+              return;
+            }
+            if (!verifyDesktopRemoteProof(req, taskId)) {
+              send(403, { ok: false, error: 'DESKTOP_REMOTE_AUTH_REQUIRED' });
+              return;
+            }
+            const result = await executeRemoteTask({ taskId, prompt, timeoutMs: body.timeoutMs });
+            send(200, result);
+          } catch (error) {
+            send(500, { ok: false, error: error.message || 'REMOTE_EXECUTION_FAILED' });
+          }
+        },
+      })
+    );
+  });
 
   return ctx.inject(['skills', 'tools'], (scope) => {
     const customSkillDirs = [];

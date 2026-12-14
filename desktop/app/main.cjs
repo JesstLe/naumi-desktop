@@ -1,7 +1,8 @@
 'use strict';
 const path=require('node:path');
 const fs=require('node:fs');
-const {app,BrowserWindow,ipcMain,Menu,nativeTheme,shell,session,dialog,safeStorage,clipboard}=require('electron');
+const os=require('node:os');
+const {app,BrowserWindow,ipcMain,Menu,Tray,nativeImage,nativeTheme,powerMonitor,shell,session,dialog,safeStorage,clipboard}=require('electron');
 const {EnterpriseSession}=require('./enterprise.cjs');
 const {BusinessSession}=require('./business-session.cjs');
 const {workspaceSummary,selectWorkspace,verifyConnection,assertWorkspaceIdle}=require('./workspaces.cjs');
@@ -10,7 +11,7 @@ const {startBridge}=require('./tools.cjs');
 const {BrowserConnections}=require('./browser-connect.cjs');
 const {BrowserExtensions}=require('./browser-extensions.cjs');
 const {ExtensionAPI}=require('./browser-extension-api.cjs');
-const {localSettings,ensureBackend,stopBackend,createQuitGate,maintenanceRequest}=require('./backend.cjs');
+const {localSettings,ensureBackend,stopBackend,createQuitGate,maintenanceRequest,executeRemoteTask,probeIdentity}=require('./backend.cjs');
 const installerState=require('./installer-state.cjs');
 const {createDesktopUpdates}=require('./updates.cjs');
 const {admitUpdate}=require('./update-gate.cjs');
@@ -22,6 +23,8 @@ const {CreationVault}=require('./creation-vault.cjs');
 const {MiddlePlatformSession,confirmEnterpriseText}=require('./middle-platform.cjs');
 const {parseDeepLink,extractDeepLinkFromArgv}=require('./deep-link.cjs');
 const {MIDDLE_PLATFORM_IDENTITY_ORIGIN,identityOrigin}=require('./identity.cjs');
+const {readBackgroundConfig,saveBackgroundConfig,isBackgroundLaunch,syncAutoStart,createTrayController,watchPowerRecovery}=require('./background-runtime.cjs');
+const {MiddlePlatformRealtimeClient}=require('./middle-platform-realtime.cjs');
 const {randomUUID}=require('node:crypto');
 app.setName('Naumi');app.setAppUserModelId('com.naumi.desktop');
 const platformEdition=require('./platform-edition.cjs');
@@ -44,7 +47,8 @@ const {enterpriseConnection,allowedEnterpriseNavigation}=require('./enterprise-d
 let cloudBusy=0,browserPluginBusy=0;
 let browserManager=null,browserManagerConnection=null,browserManagerSession=null;
 let browserExtensions=null,extensionPopup=null,browserManagerTab=null;
-let window,primarySession,guests,bridge,backend,settings,enterprise,middlePlatform=null,pendingDeepLink=extractDeepLinkFromArgv(process.argv),login,loginAfterBoot=false,booting=false,closing=false,connecting=false,editingConnection=false,connectionFlight,maintenanceTicket=null,maintenanceUntil=0,updates=null,quitGate;
+let window,primarySession,guests,bridge,backend,settings,enterprise,middlePlatform=null,mpRealtime=null,trayController=null,stopPowerWatch=null,bgConfig=null,forceQuit=false,pendingDeepLink=extractDeepLinkFromArgv(process.argv),login,loginAfterBoot=false,booting=false,closing=false,connecting=false,editingConnection=false,connectionFlight,maintenanceTicket=null,maintenanceUntil=0,updates=null,quitGate;
+const backgroundLaunch=isBackgroundLaunch(process.argv);
 if(!locked){app.quit();}else{
 try{if(!platformPreview&&app.isPackaged&&process.env.NAUMI_TEST!=='1')app.setAsDefaultProtocolClient('naumi-agent');}catch{}
 let loginTicket;
@@ -63,11 +67,40 @@ const dispatchDeepLink=parsed=>{
  }
 };
 app.on('open-url',(event,rawUrl)=>{event.preventDefault();try{dispatchDeepLink(parseDeepLink(rawUrl));}catch{}});
-app.on('second-instance',(_event,argv)=>{const dl=extractDeepLinkFromArgv(argv);if(dl)dispatchDeepLink(dl);else if(window){if(window.isMinimized())window.restore();window.show();window.focus();}});
+app.on('second-instance',(_event,argv)=>{const dl=extractDeepLinkFromArgv(argv);if(dl)dispatchDeepLink(dl);else showMainWindow();});
 app.whenReady().then(async()=>{
  if(app.isPackaged){try{installerState.assertStartupAllowed(path.resolve(process.resourcesPath,'..'));}catch(error){if(error.message==='INSTALL_MAINTENANCE_ACTIVE'){app.exit(42);return;}throw error;}}
  nativeTheme.themeSource='light';Menu.setApplicationMenu(null);
+ bgConfig=readBackgroundConfig(app.getPath('userData'));
+ syncAutoStart(app,bgConfig.autoStart);
  const icon=path.join(__dirname,'assets/naumi.ico');
+ if(process.env.NAUMI_TEST!=='1'){
+  trayController=createTrayController({
+   Tray,Menu,nativeImage,iconPath:icon,
+   getState:()=>({
+    userName:identityRuntime?.active?.user?.flowerName||identityRuntime?.active?.user?.name||'',
+    realtimeStatus:mpRealtime?.state()?.status??'disconnected',
+    keepRunningInBackground:bgConfig.keepRunningInBackground,
+    autoStart:bgConfig.autoStart,
+   }),
+   onShowWindow:showMainWindow,
+   onToggleBackground:val=>{bgConfig=saveBackgroundConfig(app.getPath('userData'),{keepRunningInBackground:val});trayController?.refresh();},
+   onToggleAutoStart:val=>{bgConfig=saveBackgroundConfig(app.getPath('userData'),{autoStart:val});syncAutoStart(app,bgConfig.autoStart);trayController?.refresh();},
+   onQuit:quitCompletely,
+  });
+  trayController.ensure();
+ }
+ stopPowerWatch=watchPowerRecovery({
+  powerMonitor,
+  onResume:async()=>{
+   if(closing||connecting||booting||maintenanceBlocked())return;
+   if(settings&&(settings.isolated||settings.linkedService)){
+    const ok=await probeIdentity(settings).catch(()=>null);
+    if(!ok)await boot().catch(()=>{});
+   }
+   mpRealtime?.reconnectNow();
+  },
+ });
  window=new BrowserWindow({width:1460,height:930,minWidth:1000,minHeight:640,show:false,title:'Naumi',backgroundColor:'#f7f9fc',icon,webPreferences:{preload:path.join(__dirname,'preload.cjs'),additionalArguments:['--naumi-desktop-version='+app.getVersion(),...platformPreview?['--naumi-platform-text']:[]],contextIsolation:true,nodeIntegration:false,sandbox:true,webviewTag:true,partition:'persist:naumi-workbench',spellcheck:false,backgroundThrottling:false}});
  primarySession=window.webContents.session;
  if(!platformPreview&&(app.isPackaged||process.env.NAUMI_UPDATE_DEV==='1')){
@@ -75,11 +108,22 @@ app.whenReady().then(async()=>{
    const {autoUpdater}=require('electron-updater');
    autoUpdater.installDirectory=path.dirname(process.execPath);
    if(process.env.NAUMI_UPDATE_DEV==='1')autoUpdater.forceDevUpdateConfig=true;
-   updates=createDesktopUpdates({app,updater:autoUpdater,notify:showUpdateNotice,canInstall:canInstallUpdate,prepareInstall:async()=>{closing=true;await quitGate.prepare();},broadcast:snapshot=>{if(window&&!window.isDestroyed())window.webContents.send('naumi:update-state',snapshot);},log:(...args)=>{if(process.env.NAUMI_UPDATE_DEV==='1')console.warn('[updates]',...args);}});
+   updates=createDesktopUpdates({app,updater:autoUpdater,notify:showUpdateNotice,canInstall:canInstallUpdate,prepareInstall:async()=>{forceQuit=true;closing=true;await quitGate.prepare();},broadcast:snapshot=>{if(window&&!window.isDestroyed())window.webContents.send('naumi:update-state',snapshot);},log:(...args)=>{if(process.env.NAUMI_UPDATE_DEV==='1')console.warn('[updates]',...args);}});
    const started=updates.start();if(!started.ok)console.warn('[updates] disabled:',started.error);
   }catch(error){console.warn('[updates] unavailable:',error.message);}
  }
- window.on('close',()=>{closing=true;});
+ window.on('close',event=>{
+  if(!forceQuit&&!closing&&bgConfig?.keepRunningInBackground&&process.env.NAUMI_TEST!=='1'){
+   event.preventDefault();
+   window.hide();
+   if(!bgConfig.backgroundHintShown){
+    bgConfig=saveBackgroundConfig(app.getPath('userData'),{backgroundHintShown:true});
+    trayController?.notifyHidden();
+   }
+   return;
+  }
+  closing=true;
+ });
  window.on('page-title-updated',e=>{e.preventDefault();window.setTitle('Naumi');});
  window.webContents.on('will-navigate',(event,url)=>{if(settings&&new URL(url).origin!==settings.url)event.preventDefault();});
  window.webContents.setWindowOpenHandler(({url})=>{
@@ -233,17 +277,61 @@ app.whenReady().then(async()=>{
    if(backend?.owned){ticket=randomUUID().replaceAll('-','')+randomUUID().replaceAll('-','');await performMaintenance('quiesce',ticket,{accountTransition:true});await stopBackend(backend);backend=null;}
    extensionPopup?.close();browserManager?.close();await browserExtensions?.close();browserExtensions=null;if(guests)guests.extensions=null;
    await guests?.reset({hostURL:settings?.url??'http://127.0.0.1:3080',account:'signed-out-'+randomUUID()});await bridge?.close();bridge=null;
-   await creation.release();middlePlatform?.disconnect();middlePlatform=null;await primarySession.clearStorageData();await primarySession.clearCache();const result=await identityRuntime.logout();
-   enterprise=null;settings=null;identityUserData=null;maintenanceTicket=null;maintenanceUntil=0;return {ok:true,...result};
+   await creation.release();mpRealtime?.stop();mpRealtime=null;middlePlatform?.disconnect();middlePlatform=null;await primarySession.clearStorageData();await primarySession.clearCache();const result=await identityRuntime.logout();
+   enterprise=null;settings=null;identityUserData=null;maintenanceTicket=null;maintenanceUntil=0;trayController?.refresh();return {ok:true,...result};
   }catch(error){if(ticket&&backend?.owned)await performMaintenance('resume',ticket).catch(()=>{});return {ok:false,error:/^(IDENTITY|WORKSPACE|INSTALL|BACKEND)_[A-Z_]+$/.test(error.message)?error.message:'IDENTITY_UNAVAILABLE'};}
   finally{connecting=false;}
  });
  ipcMain.handle('naumi:enterprise-login',e=>{trusted(e);openEnterpriseLogin();return {ok:true};});
+ ipcMain.handle('naumi:background-state',e=>{if(!accountPage(e))trusted(e);return currentBackgroundState();});
+ ipcMain.handle('naumi:background-update',(e,patch)=>{
+  trusted(e);
+  if(!patch||typeof patch!=='object')throw Error('BACKGROUND_CONFIG_INVALID');
+  const nextPatch={};
+  if(typeof patch.keepRunningInBackground==='boolean')nextPatch.keepRunningInBackground=patch.keepRunningInBackground;
+  if(typeof patch.autoStart==='boolean')nextPatch.autoStart=patch.autoStart;
+  bgConfig=saveBackgroundConfig(app.getPath('userData'),nextPatch);
+  if(typeof nextPatch.autoStart==='boolean')syncAutoStart(app,bgConfig.autoStart);
+  trayController?.refresh();
+  return currentBackgroundState();
+ });
+ ipcMain.handle('naumi:background-quit',e=>{trusted(e);quitCompletely();return {ok:true};});
  ipcMain.handle('naumi:middle-platform',async(e,input)=>{
   if(!localPage(e,['identity.html','connect.html','startup.html']))trusted(e);
-  if(!middlePlatform)return {ok:false,error:'MIDDLE_PLATFORM_UNAVAILABLE'};
   if(maintenanceBlocked())return {ok:false,error:'INSTALL_MAINTENANCE_ACTIVE'};
   try{
+   if(input?.action==='realtime-state'){
+    return {ok:true,data:mpRealtime?.state()??{status:'disconnected',deviceId:settings?.accountModels?.deviceId??null,deviceName:os.hostname(),recentTasks:[]}};
+   }
+   if(input?.action==='realtime-reconnect'){
+    trusted(e);
+    if(mpRealtime)mpRealtime.reconnectNow();
+    else startRealtimeIfNeeded();
+    return {ok:true,data:mpRealtime?.state()??{status:'disconnected',deviceId:settings?.accountModels?.deviceId??null,deviceName:os.hostname(),recentTasks:[]}};
+   }
+   if(input?.action==='open-portal'){
+    trusted(e);
+    const portalOrigin=identityRuntime?.active?.origin||middlePlatform?.state()?.origin||MIDDLE_PLATFORM_IDENTITY_ORIGIN;
+    await shell.openExternal(portalOrigin);
+    return {ok:true,data:{opened:true,origin:portalOrigin}};
+   }
+   if(input?.action==='devices'){
+    trusted(e);
+    return {ok:true,data:await middlePlatformOpenApi('GET','/api/open/desktop/devices')};
+   }
+   if(input?.action==='remote-tasks'){
+    trusted(e);
+    const limit=Math.max(1,Math.min(50,Number(input?.limit)||20));
+    return {ok:true,data:await middlePlatformOpenApi('GET',`/api/open/desktop/remote-tasks?limit=${limit}`)};
+   }
+   if(input?.action==='remote-dispatch'){
+    trusted(e);
+    const prompt=typeof input?.prompt==='string'?input.prompt.trim():'';
+    if(!prompt||prompt.length>4000)throw Error('MIDDLE_PLATFORM_PROMPT_INVALID');
+    const targetDeviceId=typeof input?.targetDeviceId==='string'&&input.targetDeviceId.trim()?input.targetDeviceId.trim():(mpRealtime?.deviceId||undefined);
+    return {ok:true,data:await middlePlatformOpenApi('POST','/api/open/desktop/remote-tasks',{targetDeviceId,prompt,source:'DESKTOP_UI'})};
+   }
+   if(!middlePlatform)return {ok:false,error:'MIDDLE_PLATFORM_UNAVAILABLE'};
    if(['profile','login-ready','login-preview','login-confirm'].includes(input?.action))trusted(e);
    if(input?.action==='login-ready')return {ok:true,data:!!loginTicket&&loginTicket.expires>Date.now()};
    if(input?.action==='login-preview'){
@@ -261,12 +349,12 @@ app.whenReady().then(async()=>{
   }
  });
  await showStartup();
- if(process.env.NAUMI_TEST_HIDDEN!=='1')window.show();
+ if(process.env.NAUMI_TEST_HIDDEN!=='1'&&!backgroundLaunch)window.show();
  await boot();
 }).catch(error=>{console.error('NAUMI_DESKTOP_START_FAILED',error.message);app.quit();});
-quitGate=createQuitGate({shutdown:async()=>{try{middlePlatform?.stopHeartbeatLoop();connectionFlight?.abort();if(login&&!login.isDestroyed()){login.webContents.stop();login.destroy();}await guests?.flush();await primarySession?.cookies.flushStore();await enterprise?.session.cookies.flushStore();await identityRuntime?.client?.session.cookies.flushStore();}finally{await bridge?.close();await stopBackend(backend);await creation.release();}},onReady:()=>app.quit(),onError:()=>app.exit(1)});
-app.on('before-quit',event=>{closing=true;quitGate.beforeQuit(event);});
-app.on('window-all-closed',()=>app.quit());
+quitGate=createQuitGate({shutdown:async()=>{try{stopPowerWatch?.();stopPowerWatch=null;mpRealtime?.stop();mpRealtime=null;trayController?.destroy();trayController=null;middlePlatform?.stopHeartbeatLoop();connectionFlight?.abort();if(login&&!login.isDestroyed()){login.webContents.stop();login.destroy();}await guests?.flush();await primarySession?.cookies.flushStore();await enterprise?.session.cookies.flushStore();await identityRuntime?.client?.session.cookies.flushStore();}finally{await bridge?.close();await stopBackend(backend);await creation.release();}},onReady:()=>app.quit(),onError:()=>app.exit(1)});
+app.on('before-quit',event=>{forceQuit=true;closing=true;quitGate.beforeQuit(event);});
+app.on('window-all-closed',()=>{if(forceQuit||!bgConfig?.keepRunningInBackground||process.env.NAUMI_TEST==='1')app.quit();});
 }
 async function showStartup(error=''){
  if(closing||!window||window.isDestroyed())return;
@@ -280,7 +368,7 @@ async function boot(){
    if(candidate.isolated||app.isPackaged||process.env.NAUMI_IDENTITY_ORIGIN){
     identityRuntime??=new IdentityRuntime({userData:app.getPath('userData'),sessionFor:name=>session.fromPartition(name),managedOrigin:process.env.NAUMI_IDENTITY_ORIGIN??(app.isPackaged?DEFAULT_IDENTITY_ORIGIN:''),legacyHome:candidate.isolated?undefined:candidate.home,authMode:middlePlatformModels?'middle-platform':'canvas',safeStorage});
     const active=await identityRuntime.restore();
-    if(!active){await window.loadFile(path.join(__dirname,'identity.html'));return;}
+    if(!active){await window.loadFile(path.join(__dirname,'identity.html'));if(backgroundLaunch&&process.env.NAUMI_TEST_HIDDEN!=='1')showMainWindow();return;}
     identityUserData=active.root;
     if(candidate.isolated)settings=platformPreview?localSettings(accountApp(),{platformPreview}):localSettings(accountApp());else settings=candidate;
    }else settings=candidate;
@@ -339,14 +427,88 @@ async function boot(){
     void middlePlatform.sendDesktopHeartbeat('已启动 Naumi 桌面端 v'+app.getVersion()).catch(()=>{});
    }
   }
-  if(!bridge)bridge=await startBridge({home:settings.home,guests,window,enterprise,market,middlePlatform,accountModels:settings.bundledModels||settings.platformText?null:accountModels,browserConnections:new BrowserConnections({root:path.join(identityRuntime?.active?.root??identityUserData??app.getPath('userData'),'browser-private'),hostURL:settings.url,safeStorage}),maintenance:{blocked:maintenanceBlocked,perform:performMaintenance,quit:ticket=>{if(maintenanceBlocked()&&ticket===maintenanceTicket)app.quit();}}});
+  startRealtimeIfNeeded();
+  trayController?.refresh();
+  if(!bridge)bridge=await startBridge({home:settings.home,guests,window,enterprise,market,middlePlatform,accountModels:settings.bundledModels||settings.platformText?null:accountModels,browserConnections:new BrowserConnections({root:path.join(identityRuntime?.active?.root??identityUserData??app.getPath('userData'),'browser-private'),hostURL:settings.url,safeStorage}),maintenance:{blocked:maintenanceBlocked,perform:performMaintenance,quit:ticket=>{if(maintenanceBlocked()&&ticket===maintenanceTicket)quitCompletely();}}});
   editingConnection=false;await window.loadURL(backend.launchURL);
   if(pendingDeepLink){window.webContents.send('naumi:middle-platform-deeplink',pendingDeepLink);pendingDeepLink=null;}
   const serviceVersion=await verifyServiceVersion();
   require('./profile.cjs').atomic(path.join(app.getPath('userData'),'desktop-runtime.json'),{version:1,pid:process.pid,clientVersion:app.getVersion(),executable:process.execPath,backendMode:settings.isolated||settings.linkedService?'managed':'external',backendURL:settings.url,serviceVersion,serviceBundleId:settings.runtime?.bundleId??null,readyAt:new Date().toISOString()});
   if(loginAfterBoot){loginAfterBoot=false;openEnterpriseLogin();}
  }catch(error){await showStartup(error.message);}
- finally{booting=false;if(process.env.NAUMI_TEST==='1')globalThis.__naumiTest={window,guests,bridge,settings,backend,enterprise,get login(){return login;}};}
+ finally{booting=false;if(process.env.NAUMI_TEST==='1')globalThis.__naumiTest={window,guests,bridge,settings,backend,enterprise,mpRealtime,bgConfig,get login(){return login;}};}
+}
+function showMainWindow(){
+ if(!window||window.isDestroyed()||closing)return;
+ if(process.env.NAUMI_TEST_HIDDEN==='1')return;
+ if(window.isMinimized())window.restore();
+ window.show();
+ window.focus();
+}
+function quitCompletely(){
+ forceQuit=true;
+ closing=true;
+ app.quit();
+}
+function currentBackgroundState(){
+ const cfg=bgConfig??readBackgroundConfig(app.getPath('userData'));
+ return {...cfg,backgroundLaunch,trayAvailable:!!trayController};
+}
+function startRealtimeIfNeeded(){
+ const active=identityRuntime?.active;
+ const token=identityRuntime?.client?.getToken?.();
+ if(active?.user?.authMode!=='middle-platform'||!token||!settings?.isolated){
+  mpRealtime?.stop();
+  mpRealtime=null;
+  return;
+ }
+ const deviceId=settings.accountModels?.deviceId||settings.identity?.id;
+ if(!deviceId)return;
+ if(mpRealtime&&mpRealtime.deviceId===deviceId&&!mpRealtime._stopped)return;
+ mpRealtime?.stop();
+ mpRealtime=new MiddlePlatformRealtimeClient({
+  getAuth:()=>{
+   const cur=identityRuntime?.active;
+   const jwt=identityRuntime?.client?.getToken?.();
+   return cur&&jwt?{origin:cur.origin,token:jwt}:null;
+  },
+  deviceId,
+  deviceName:os.hostname(),
+  clientVersion:app.getVersion(),
+  onCommand:async task=>{
+   if(!settings||!backend)throw Error('REMOTE_BACKEND_UNAVAILABLE');
+   return executeRemoteTask(settings,{taskId:task.taskId,prompt:task.prompt});
+  },
+  onStateChange:st=>{
+   trayController?.refresh();
+   if(window&&!window.isDestroyed())window.webContents.send('naumi:middle-platform-realtime',st);
+  },
+  onUnauthorized:()=>{
+   trayController?.refresh();
+  },
+ });
+ mpRealtime.start();
+}
+async function middlePlatformOpenApi(method,endpoint,body){
+ const active=identityRuntime?.active;
+ const jwt=identityRuntime?.client?.getToken?.();
+ if(active?.user?.authMode!=='middle-platform'||!jwt)throw Error('MIDDLE_PLATFORM_UNAVAILABLE');
+ const resp=await fetch(active.origin+endpoint,{
+  method,redirect:'error',cache:'no-store',
+  headers:{
+   Accept:'application/json',
+   Authorization:'Bearer '+jwt,
+   'User-Agent':'Mozilla/5.0 NaumiDesktop/'+app.getVersion(),
+   ...(body!==undefined?{'Content-Type':'application/json'}:{}),
+  },
+  body:body!==undefined?JSON.stringify(body):undefined,
+  signal:AbortSignal.timeout(15000),
+ });
+ if(resp.status===401)throw Error('MIDDLE_PLATFORM_PAT_UNAUTHORIZED');
+ if(resp.status===403)throw Error('MIDDLE_PLATFORM_FORBIDDEN');
+ const json=await resp.json();
+ if(!resp.ok||json?.code!==200)throw Error(`MIDDLE_PLATFORM_HTTP_${resp.status}`);
+ return json.data;
 }
 async function verifyServiceVersion(){
  const response=await primarySession.fetch(settings.url+'/',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(5000)});if(!response.ok)throw Error('SERVICE_VERSION_UNKNOWN');
@@ -355,15 +517,15 @@ async function verifyServiceVersion(){
 }
 function accountApp(){return {isPackaged:app.isPackaged,getPath:name=>name==='userData'&&identityUserData?identityUserData:app.getPath(name)};}
 async function assertAccountIdle(){
- if((enterprise?.running??0)>0||(middlePlatform?.running??0)>0||market.running>0||accountModels.running>0||browserPluginBusy>0||cloud.running>0||cloudBusy>0||(bridge?.runtime.queues.size??0)>0)throw Error('WORKSPACE_OPERATIONS_IN_FLIGHT');
+ if((enterprise?.running??0)>0||(middlePlatform?.running??0)>0||mpRealtime?.state()?.activeTaskId||market.running>0||accountModels.running>0||browserPluginBusy>0||cloud.running>0||cloudBusy>0||(bridge?.runtime.queues.size??0)>0)throw Error('WORKSPACE_OPERATIONS_IN_FLIGHT');
  if(backend&&!backend.owned&&settings?.isolated)throw Error('WORKSPACE_BACKEND_STOP_REQUIRED');
  if(backend)await assertWorkspaceIdle(settings,(url,options)=>primarySession.fetch(url,options));
 }
 function maintenanceBlocked(){if(maintenanceTicket&&Date.now()>=maintenanceUntil){maintenanceTicket=null;}return !!maintenanceTicket;}
 async function canInstallUpdate(){
  const ticket=randomUUID().replaceAll('-','')+randomUUID().replaceAll('-','');
- const gate=await admitUpdate({settings,backend,prepared:quitGate?.phase==='ready',busy:closing||booting||connecting||(bridge?.runtime.queues.size??0)>0||(enterprise?.running??0)>0||(middlePlatform?.running??0)>0||market.running>0||accountModels.running>0||browserPluginBusy>0||cloud.running>0||cloudBusy>0,maintenance:maintenanceBlocked(),request:(...args)=>primarySession.fetch(...args),quiesce:()=>performMaintenance('quiesce',ticket),resume:()=>performMaintenance('resume',ticket)});
- if(gate.ok){if(gate.mode==='external'){maintenanceTicket=ticket;maintenanceUntil=Date.now()+30000;}const release=gate.release;gate.release=async()=>{if(quitGate?.phase==='ready'||quitGate?.phase==='failed'){quitGate.reset();closing=false;maintenanceTicket=null;backend=null;bridge=null;await boot();}else if(gate.mode==='external')maintenanceTicket=null;else await release?.();};}return gate;
+ const gate=await admitUpdate({settings,backend,prepared:quitGate?.phase==='ready',busy:closing||booting||connecting||(bridge?.runtime.queues.size??0)>0||(enterprise?.running??0)>0||(middlePlatform?.running??0)>0||!!mpRealtime?.state()?.activeTaskId||market.running>0||accountModels.running>0||browserPluginBusy>0||cloud.running>0||cloudBusy>0,maintenance:maintenanceBlocked(),request:(...args)=>primarySession.fetch(...args),quiesce:()=>performMaintenance('quiesce',ticket),resume:()=>performMaintenance('resume',ticket)});
+ if(gate.ok){if(gate.mode==='external'){maintenanceTicket=ticket;maintenanceUntil=Date.now()+30000;}const release=gate.release;gate.release=async()=>{if(quitGate?.phase==='ready'||quitGate?.phase==='failed'){quitGate.reset();closing=false;forceQuit=false;maintenanceTicket=null;backend=null;bridge=null;await boot();}else if(gate.mode==='external')maintenanceTicket=null;else await release?.();};}return gate;
 }
 async function showUpdateNotice(snapshot){
  if(!window||window.isDestroyed())return 1;
@@ -376,7 +538,7 @@ async function performMaintenance(action,ticket,{accountTransition=false}={}){
  if(action==='resume'){if(backend&&settings)await maintenanceRequest(settings,'resume',ticket);maintenanceTicket=null;return;}
  if(booting||(connecting&&!accountTransition)||closing||!(settings?.isolated||settings?.linkedService)||!backend?.owned)throw Error('INSTALL_ACTIVITY_UNKNOWN');
  maintenanceTicket=ticket;maintenanceUntil=Date.now()+30000;
- try{if((bridge?.runtime.queues.size??0)>0||(enterprise?.running??0)>0||(middlePlatform?.running??0)>0||market.running>0||accountModels.running>0||browserPluginBusy>0||cloud.running>0||cloudBusy>0)throw Error('INSTALL_OPERATIONS_IN_FLIGHT');await maintenanceRequest(settings,'quiesce',ticket);}
+ try{if((bridge?.runtime.queues.size??0)>0||(enterprise?.running??0)>0||(middlePlatform?.running??0)>0||mpRealtime?.state()?.activeTaskId||market.running>0||accountModels.running>0||browserPluginBusy>0||cloud.running>0||cloudBusy>0)throw Error('INSTALL_OPERATIONS_IN_FLIGHT');await maintenanceRequest(settings,'quiesce',ticket);}
  catch(error){maintenanceTicket=null;throw error;}
 }
 function isAlive(pid){try{process.kill(pid,0);return true;}catch(error){return error.code!=='ESRCH';}}

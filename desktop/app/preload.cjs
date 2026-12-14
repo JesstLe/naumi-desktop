@@ -39,6 +39,11 @@ contextBridge.exposeInMainWorld('naumiDesktop',{
   resumeIdentity:()=>ipcRenderer.invoke('naumi:identity-resume'),
   cloud:value=>ipcRenderer.invoke('naumi:cloud',value),
   creation:value=>ipcRenderer.invoke('naumi:creation',value),
+  background:{
+    state:()=>ipcRenderer.invoke('naumi:background-state'),
+    update:patch=>ipcRenderer.invoke('naumi:background-update',patch),
+    quit:()=>ipcRenderer.invoke('naumi:background-quit'),
+  },
   middlePlatform:{
     state:()=>ipcRenderer.invoke('naumi:middle-platform',{action:'state'}),
     connect:input=>ipcRenderer.invoke('naumi:middle-platform',{...input,action:'connect'}),
@@ -54,7 +59,14 @@ contextBridge.exposeInMainWorld('naumiDesktop',{
     ingest:(kind,payload)=>ipcRenderer.invoke('naumi:middle-platform',{action:'ingest',kind,payload}),
     archive:payload=>ipcRenderer.invoke('naumi:middle-platform',{action:'archive',payload}),
     heartbeat:activity=>ipcRenderer.invoke('naumi:middle-platform',{action:'heartbeat',activity}),
+    realtimeState:()=>ipcRenderer.invoke('naumi:middle-platform',{action:'realtime-state'}),
+    realtimeReconnect:()=>ipcRenderer.invoke('naumi:middle-platform',{action:'realtime-reconnect'}),
+    devices:()=>ipcRenderer.invoke('naumi:middle-platform',{action:'devices'}),
+    remoteTasks:input=>ipcRenderer.invoke('naumi:middle-platform',{...input,action:'remote-tasks'}),
+    dispatchRemoteTask:input=>ipcRenderer.invoke('naumi:middle-platform',{...input,action:'remote-dispatch'}),
+    openPortal:()=>ipcRenderer.invoke('naumi:middle-platform',{action:'open-portal'}),
     onDeepLink:listener=>subscribe('naumi:middle-platform-deeplink',listener),
+    onRealtimeState:listener=>subscribe('naumi:middle-platform-realtime',listener),
   },
   product:'Naumi'
 });
