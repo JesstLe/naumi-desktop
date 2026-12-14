@@ -30,7 +30,7 @@ export class ModelRequestTrace {
   return this.db=db;
  }
  clean(value) {
-  const secrets=[...this.client.keys.values()];
+  const secrets=[...(this.client.keys?.values?.()??[]),...(typeof this.client.value?.token==='string'?[this.client.value.token]:[])];
   const walk=x=>typeof x==='string'?secrets.some(s=>s&&x.includes(s))?'[REDACTED]':x:
    Array.isArray(x)?x.map(walk):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([k,v])=>[k,walk(v)])):x;
   return walk(value);

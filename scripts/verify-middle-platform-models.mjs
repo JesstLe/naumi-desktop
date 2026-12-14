@@ -153,6 +153,60 @@ try {
   assert.equal(mpState.data?.authType, 'sso');
   assert.equal(mpState.data?.origin, 'https://zt.naumi.top');
 
+  // 8b. Verify background runtime IPC & config persistence
+  const bgInitial = await page.evaluate(() => window.naumiDesktop.background.state());
+  assert.equal(bgInitial.keepRunningInBackground, true);
+  assert.equal(bgInitial.autoStart, true);
+  const bgUpdated = await page.evaluate(() => window.naumiDesktop.background.update({ keepRunningInBackground: false }));
+  assert.equal(bgUpdated.keepRunningInBackground, false);
+  const bgRestored = await page.evaluate(() => window.naumiDesktop.background.update({ keepRunningInBackground: true }));
+  assert.equal(bgRestored.keepRunningInBackground, true);
+  assert(fs.existsSync(path.join(data, 'desktop-background.json')));
+  console.log('BACKGROUND_CONFIG_VERIFIED', bgRestored);
+
+  // 8c. Verify live WSS realtime channel connects to zt.naumi.top and registers online device
+  let rtState = null;
+  const rtDeadline = Date.now() + 25000;
+  while (Date.now() < rtDeadline) {
+    const res = await page.evaluate(() => window.naumiDesktop.middlePlatform.realtimeState());
+    rtState = res?.data;
+    if (rtState?.status === 'connected') break;
+    await new Promise(r => setTimeout(r, 400));
+  }
+  assert.equal(rtState?.status, 'connected', 'Expected live WSS connected, got ' + JSON.stringify(rtState));
+  const devicesRes = await page.evaluate(() => window.naumiDesktop.middlePlatform.devices());
+  assert.equal(devicesRes.ok, true);
+  assert(Array.isArray(devicesRes.data) && devicesRes.data.some(d => d.deviceId === rtState.deviceId), 'Online device missing in /api/open/desktop/devices');
+  console.log('REALTIME_WSS_ONLINE_VERIFIED', { deviceId: rtState.deviceId.slice(0, 12), onlineCount: devicesRes.data.length });
+
+  // 8d. Live E2E remote task: dispatch via zt.naumi.top -> WSS push -> CAS ack -> local DSH native execution -> report COMPLETED
+  const dispatched = await page.evaluate(() => window.naumiDesktop.middlePlatform.dispatchRemoteTask({
+    prompt: '请只回复文字 OK-RESIDENT-E2E，不要调用任何工具，也不要解释。',
+  }));
+  assert.equal(dispatched.ok, true, 'dispatchRemoteTask failed: ' + JSON.stringify(dispatched));
+  const remoteTaskId = dispatched.data?.taskId;
+  assert.ok(remoteTaskId, 'Missing taskId from remote dispatch');
+  let finishedTask = null;
+  const taskDeadline = Date.now() + 90000;
+  while (Date.now() < taskDeadline) {
+    const listRes = await page.evaluate(() => window.naumiDesktop.middlePlatform.remoteTasks({ limit: 10 }));
+    const found = listRes?.data?.find(t => t.taskId === remoteTaskId);
+    if (found && ['COMPLETED', 'FAILED', 'CANCELLED'].includes(found.status)) {
+      finishedTask = found;
+      break;
+    }
+    await new Promise(r => setTimeout(r, 800));
+  }
+  console.log('REMOTE_TASK_E2E_VERIFIED', {
+    taskId: remoteTaskId,
+    status: finishedTask?.status,
+    sessionId: finishedTask?.sessionId,
+    resultPreview: (finishedTask?.resultText || '').slice(0, 120),
+    errorMessage: finishedTask?.errorMessage || null,
+  });
+  assert.equal(finishedTask?.status, 'COMPLETED', 'Remote task did not complete: ' + JSON.stringify(finishedTask));
+  assert.ok(finishedTask?.resultText && finishedTask.resultText.trim().length > 0, 'Empty remote task resultText');
+
   // 9. Verify native model picker UI displays ONLY model names (no provider headers)
   await page.getByRole('button', { name: 'AI 协作', exact: true }).click({ timeout: 10000 }).catch(() => {});
   await page.waitForTimeout(800);
@@ -169,17 +223,47 @@ try {
     await page.keyboard.press('Escape');
   }
 
+  // 9b. Verify --background silent restart keeps window hidden while backend & live WSS come online
+  await app.close();
+  app = null;
+  if (worker?.pid) {
+    const deadline = Date.now() + 10000;
+    while (Date.now() < deadline) {
+      try { process.kill(worker.pid, 0); } catch { break; }
+      await new Promise(r => setTimeout(r, 150));
+    }
+    worker = null;
+  }
+  const bgEnv = { ...env };
+  delete bgEnv.NAUMI_TEST_HIDDEN;
+  app = await _electron.launch({ executablePath: path.join(dir, 'Naumi.exe'), args: ['--background'], env: bgEnv, timeout: 45000 });
+  const bgPage = await app.firstWindow();
+  await bgPage.waitForFunction(target => location.origin === target, hostUrl, { timeout: 90000 });
+  worker = await waitForPackagedBackend(app);
+  const visibleOnBg = await app.evaluate(() => __naumiTest.window.isVisible());
+  assert.equal(visibleOnBg, false, 'Expected window to stay hidden on --background launch');
+  let bgRt = null;
+  const bgRtDeadline = Date.now() + 25000;
+  while (Date.now() < bgRtDeadline) {
+    const res = await bgPage.evaluate(() => window.naumiDesktop.middlePlatform.realtimeState());
+    bgRt = res?.data;
+    if (bgRt?.status === 'connected') break;
+    await new Promise(r => setTimeout(r, 400));
+  }
+  assert.equal(bgRt?.status, 'connected', 'Expected live WSS connected during --background silent launch');
+  console.log('SILENT_BACKGROUND_LAUNCH_VERIFIED', { windowVisible: visibleOnBg, realtimeStatus: bgRt.status });
+
   // 10. Clean logout via IPC (navigates to identity.html immediately, then logs out cleanly)
-  void page.evaluate(() => window.naumiDesktop.openIdentity()).catch(() => {});
-  await page.waitForFunction(() => location.protocol === 'file:' && location.pathname.endsWith('identity.html'), null, { timeout: 15000 });
-  await page.waitForFunction(() => !document.getElementById('signed-in')?.hidden, null, { timeout: 10000 });
-  await page.click('#logout');
-  await page.waitForFunction(() => !document.getElementById('login')?.hidden, null, { timeout: 25000 });
+  void bgPage.evaluate(() => window.naumiDesktop.openIdentity()).catch(() => {});
+  await bgPage.waitForFunction(() => location.protocol === 'file:' && location.pathname.endsWith('identity.html'), null, { timeout: 15000 });
+  await bgPage.waitForFunction(() => !document.getElementById('signed-in')?.hidden, null, { timeout: 10000 });
+  await bgPage.click('#logout');
+  await bgPage.waitForFunction(() => !document.getElementById('login')?.hidden, null, { timeout: 25000 });
   assert(!fs.existsSync(authFile), 'Auth file must be removed after logout');
   console.log('LOGOUT_CLEANUP_VERIFIED', { authFileRemoved: true });
 
   const exeSha = createHash('sha256').update(fs.readFileSync(path.join(dir, 'Naumi.exe'))).digest('hex');
-  console.log('MIDDLE_PLATFORM_MODELS_E2E_PASS', { exeSha256: exeSha, models: runtimeState.routeCount });
+  console.log('MIDDLE_PLATFORM_MODELS_E2E_PASS', { exeSha256: exeSha, models: runtimeState.routeCount, remoteTaskId });
 } finally {
   if (app) await app.close().catch(() => {});
   if (worker?.pid) {
