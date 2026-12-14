@@ -15,8 +15,9 @@ class IdentityRuntime{
   return readIdentityConfig(this.userData)?.authMode==='middle-platform'&&this.safeStorage?'middle-platform':'canvas';
  }
  legacyOwner(){if(!this.legacyHome)return null;const file=path.join(this.legacyHome,'naumi-legacy-owner.json');if(!fs.existsSync(file))return null;if(fs.lstatSync(file).isSymbolicLink())throw Error('IDENTITY_LOCAL_OWNER_INVALID');const owner=JSON.parse(fs.readFileSync(file));if(owner.version!==1||!owner.origin||!owner.subject)throw Error('IDENTITY_LOCAL_OWNER_INVALID');return owner;}
- legacyAccess(origin,user,confirmed=false){if(!this.legacyHome)return;const file=path.join(this.legacyHome,'naumi-legacy-owner.json'),owner={version:1,origin,subject:publicUser(user).subject},prior=this.legacyOwner();if(prior&&JSON.stringify(prior)!==JSON.stringify(owner))throw Error('IDENTITY_LOCAL_ACCOUNT_MISMATCH');if(!prior){if(!confirmed)throw Error('IDENTITY_LOCAL_CLAIM_REQUIRED');fs.mkdirSync(this.legacyHome,{recursive:true});atomic(file,owner);}}
- status(){return {available:true,authMode:this.resolvedAuthMode(this.origin()),origin:this.origin(),managed:!!this.managedOrigin,user:this.active?.user??null,error:this.error,legacyClaimRequired:!!this.legacyHome&&!this.legacyOwner()};}
+ legacyNeedsAuthorityMigration(prior,origin){return !!prior&&origin===MIDDLE_PLATFORM_IDENTITY_ORIGIN&&prior.origin==='https://47.105.59.142';}
+ legacyAccess(origin,user,confirmed=false){if(!this.legacyHome)return;const file=path.join(this.legacyHome,'naumi-legacy-owner.json'),owner={version:1,origin,subject:publicUser(user).subject},prior=this.legacyOwner();if(prior&&JSON.stringify(prior)!==JSON.stringify(owner)){if(this.legacyNeedsAuthorityMigration(prior,origin)){if(!confirmed)throw Error('IDENTITY_LOCAL_CLAIM_REQUIRED');fs.mkdirSync(this.legacyHome,{recursive:true});atomic(file,owner);return;}throw Error('IDENTITY_LOCAL_ACCOUNT_MISMATCH');}if(!prior){if(!confirmed)throw Error('IDENTITY_LOCAL_CLAIM_REQUIRED');fs.mkdirSync(this.legacyHome,{recursive:true});atomic(file,owner);}}
+ status(){const origin=this.origin(),prior=this.legacyOwner();return {available:true,authMode:this.resolvedAuthMode(origin),origin,managed:!!this.managedOrigin,user:this.active?.user??null,error:this.error,legacyClaimRequired:!!this.legacyHome&&(!prior||this.legacyNeedsAuthorityMigration(prior,origin))};}
  use(origin){
   origin=identityOrigin(origin);
   const mode=this.resolvedAuthMode(origin);
@@ -39,7 +40,7 @@ class IdentityRuntime{
   if(!input||typeof input!=='object'||Object.keys(input).some(k=>!['origin','account','password','claimLocal'].includes(k))||input.claimLocal!==undefined&&typeof input.claimLocal!=='boolean')throw Error('IDENTITY_INPUT_INVALID');
   const origin=identityOrigin(input.origin||this.origin());if(this.managedOrigin&&origin!==this.managedOrigin)throw Error('IDENTITY_MANAGED_ORIGIN');
   const user=await this.use(origin).login({account:input.account,password:input.password});
-  this.legacyAccess(origin,user,input.claimLocal===true);
+  try{this.legacyAccess(origin,user,input.claimLocal===true);}catch(err){await this.client?.logout().catch(()=>{});throw err;}
   this.active=bindAccount(this.userData,origin,user);this.error=null;return this.active;
  }
  async logout(){const result=this.client?await this.client.logout():{remoteConfirmed:false};this.active=null;this.error=null;return result;}
