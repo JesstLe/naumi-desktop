@@ -342,3 +342,44 @@ test('MiddlePlatformSession.connectWithSessionToken binds using middle-platform 
     f.close();
   }
 });
+
+test('legacy 47 workspace migrates cleanly to middle-platform on confirmation and rolls back auth on rejection', async () => {
+  const f = makeFixture();
+  const srv = makeMiddlePlatformServer();
+  const vault = makeSafeStorage();
+  const legacyHome = path.join(f.root, 'legacy-dsh');
+  fs.mkdirSync(legacyHome, { recursive: true });
+  fs.writeFileSync(path.join(legacyHome, 'naumi-legacy-owner.json'), JSON.stringify({
+    version: 1,
+    origin: 'https://47.105.59.142',
+    subject: { type: 'naumi-email-v1', value: 'admin@admin.com' },
+  }));
+  try {
+    const runtime = new IdentityRuntime({
+      userData: f.root,
+      managedOrigin: MIDDLE_PLATFORM_IDENTITY_ORIGIN,
+      legacyHome,
+      authMode: 'middle-platform',
+      safeStorage: vault,
+      fetcher: srv.fetcher,
+    });
+    assert.equal(runtime.status().legacyClaimRequired, true);
+
+    // Without claimLocal confirmation: throws CLAIM_REQUIRED and rolls back saved auth token
+    await assert.rejects(
+      runtime.login({ account: '无涯', password: 'fixture-password', claimLocal: false }),
+      /IDENTITY_LOCAL_CLAIM_REQUIRED/,
+    );
+    assert.equal(fs.existsSync(path.join(f.root, 'naumi-middle-platform-auth.json')), false);
+
+    // With claimLocal: true: rebinds legacy owner to middle-platform account cleanly
+    const active = await runtime.login({ account: '无涯', password: 'fixture-password', claimLocal: true });
+    assert.equal(active.user.userId, 84);
+    assert.equal(runtime.status().legacyClaimRequired, false);
+    const rebound = JSON.parse(fs.readFileSync(path.join(legacyHome, 'naumi-legacy-owner.json'), 'utf8'));
+    assert.equal(rebound.origin, MIDDLE_PLATFORM_IDENTITY_ORIGIN);
+    assert.deepEqual(rebound.subject, { type: 'naumi-zt-user-v1', value: '84' });
+  } finally {
+    f.close();
+  }
+});

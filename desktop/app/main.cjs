@@ -457,7 +457,7 @@ function currentBackgroundState(){
 function startRealtimeIfNeeded(){
  const active=identityRuntime?.active;
  const token=identityRuntime?.client?.getToken?.();
- if(active?.user?.authMode!=='middle-platform'||!token||!settings?.isolated){
+ if(active?.user?.authMode!=='middle-platform'||!token||!(settings?.isolated||settings?.linkedService)){
   mpRealtime?.stop();
   mpRealtime=null;
   return;

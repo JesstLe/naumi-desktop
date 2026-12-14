@@ -10,11 +10,18 @@ async function refresh(){
  $('legacy-claim-row').hidden=!state.legacyClaimRequired;
  $('legacy-claim').required=!!state.legacyClaimRequired;
  $('register').hidden=isMP;
+ const optionsNav=document.querySelector('.auth-liquid-options');
+ if(optionsNav)optionsNav.hidden=isMP;
  const accountInput=$('account');
  if(isMP){
   accountInput.placeholder='请输入花名或企业账号';
   const lbl=accountInput.closest('label');
   if(lbl&&lbl.firstChild&&lbl.firstChild.nodeType===3)lbl.firstChild.textContent='花名 / 企业账号';
+  if(state.legacyClaimRequired){
+   const claimSpan=document.querySelector('#legacy-claim-row .legacy-claim');
+   const textNode=claimSpan&&[...claimSpan.childNodes].find(n=>n.nodeType===3);
+   if(textNode)textNode.textContent='确认将此本机旧工作台迁移关联到当前企业中台账号（保留历史会话）';
+  }
  }
  $('cloud-panel').hidden=isMP||!state.user;
  $('creation-panel').hidden=isMP||!state.user;
