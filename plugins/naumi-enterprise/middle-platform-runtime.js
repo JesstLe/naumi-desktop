@@ -50,7 +50,7 @@ export class MiddlePlatformRuntime {
   async bridgeCall(payload, signal) {
     const d = this.descriptor();
     if (!d) throw Error('MIDDLE_PLATFORM_DESKTOP_BRIDGE_REQUIRED');
-    const timeoutSig = AbortSignal.timeout(22000);
+    const timeoutSig = AbortSignal.timeout(payload.action === 'enterprise-text' ? 180000 : 22000);
     const mergedSig = signal ? AbortSignal.any([signal, timeoutSig]) : timeoutSig;
     const resp = await this.fetcher(`http://127.0.0.1:${d.port}/middle-platform/request`, {
       method: 'POST',

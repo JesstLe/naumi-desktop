@@ -19,7 +19,7 @@ const {MarketSession}=require('./market.cjs');
 const {CloudSession,CloudBackup}=require('./cloud.cjs');
 const {AccountModelsSession}=require('./account-models.cjs');
 const {CreationVault}=require('./creation-vault.cjs');
-const {MiddlePlatformSession}=require('./middle-platform.cjs');
+const {MiddlePlatformSession,confirmEnterpriseText}=require('./middle-platform.cjs');
 const {parseDeepLink,extractDeepLinkFromArgv}=require('./deep-link.cjs');
 const {identityOrigin}=require('./identity.cjs');
 const {randomUUID}=require('node:crypto');
@@ -301,7 +301,11 @@ async function boot(){
   guests.extensions=browserExtensions;
   if(!middlePlatform||middlePlatform.home!==path.resolve(settings.home)){
    middlePlatform?.stopHeartbeatLoop();
-   middlePlatform=new MiddlePlatformSession({home:settings.home,safeStorage});
+   middlePlatform=new MiddlePlatformSession({home:settings.home,safeStorage,confirmText:async request=>{
+    if(!window||window.isDestroyed()||closing||booting||connecting||maintenanceBlocked())return false;
+    const accepted=await confirmEnterpriseText(dialog,window,request);
+    return accepted&&!closing&&!connecting&&!maintenanceBlocked();
+   }});
    if(middlePlatform.state().connected){
     middlePlatform.startHeartbeatLoop(60000);
     void middlePlatform.syncSkills().catch(()=>{});

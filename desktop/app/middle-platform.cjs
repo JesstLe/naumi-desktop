@@ -42,6 +42,16 @@ function requestError(status) {
   return Object.assign(Error('MIDDLE_PLATFORM_' + (codes[status] || `HTTP_${status}`)), { status });
 }
 
+async function confirmEnterpriseText(dialog, window, { origin, model, cost, prompt, signal }) {
+  const result = await dialog.showMessageBox(window, {
+    type: 'question', title: '企业中台 · 单次文本请求',
+    message: `发送给 ${model}？中台标价 ${cost} 积分`,
+    detail: `${origin}\n仅发送以下文本，不包含会话历史、工具及附件。实际扣费以中台回执为准。\n\n${prompt}`,
+    buttons: ['取消', '确认发送'], defaultId: 0, cancelId: 0, signal,
+  });
+  return result.response === 1;
+}
+
 function employee(user) {
   if (!user?.userId || (user.roleKeys != null && !Array.isArray(user.roleKeys))) throw Error('MIDDLE_PLATFORM_RESPONSE_INVALID');
   return selectFields(user, ['userId', 'nickName', 'deptName', 'roleKeys', 'creditBalance', 'monthlyQuota']);
@@ -104,11 +114,13 @@ function renderSkillMarkdown(skill) {
 }
 
 class MiddlePlatformSession {
-  constructor({ home, safeStorage = null, fetcher = globalThis.fetch, deviceName = os.hostname() } = {}) {
+  constructor({ home, safeStorage = null, fetcher = globalThis.fetch, deviceName = os.hostname(), confirmText } = {}) {
     if (!home) throw Error('MIDDLE_PLATFORM_HOME_REQUIRED');
     this.home = path.resolve(home);
     this.safeStorage = safeStorage;
     this.fetcher = fetcher;
+    this.confirmText = confirmText;
+    this._textCommands = new Set();
     this.deviceName = String(deviceName || 'Naumi-Desktop').slice(0, 96);
     this.configPath = path.join(this.home, CONFIG_FILE);
     this.skillsRoot = path.join(this.home, SKILLS_DIR);
@@ -231,7 +243,8 @@ class MiddlePlatformSession {
       'X-Naumi-Desktop-Version': '0.4.29',
       ...(method !== 'GET' ? { 'Content-Type': 'application/json' } : {}),
     };
-    const timeoutSig = AbortSignal.timeout(18000);
+    // The gateway waits up to 60 seconds for a full non-streaming upstream reply.
+    const timeoutSig = AbortSignal.timeout(endpoint === '/api/open/v1/chat/completions' ? 75000 : 18000);
     const mergedSig = signal ? AbortSignal.any([signal, timeoutSig]) : timeoutSig;
 
     this.running++;
@@ -384,6 +397,74 @@ class MiddlePlatformSession {
     const list = modelList(res);
     this._meta.modelCount = list.length;
     return list;
+  }
+
+  async enterpriseText({ model, prompt, commandId }, signal) {
+    if (typeof commandId !== 'string' || !/^[\w-]{1,100}$/.test(commandId) ||
+        typeof model !== 'string' || !/^[^\s\p{C}]{1,160}$/u.test(model) ||
+        typeof prompt !== 'string' || !prompt.trim() || prompt.length > 1200 ||
+        /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u202a-\u202e\u2066-\u2069]/.test(prompt)) {
+      throw Error('MIDDLE_PLATFORM_TEXT_INVALID');
+    }
+    if (!this.confirmText) throw Error('MIDDLE_PLATFORM_CONFIRM_REQUIRED');
+    if (this._textBusy || this._textCommands.has(commandId)) throw Error('MIDDLE_PLATFORM_TEXT_BUSY');
+    const cfg = this.readConfig();
+    if (!cfg) throw Error('MIDDLE_PLATFORM_NOT_CONNECTED');
+    const binding = this._binding;
+    const check = () => {
+      if (binding !== this._binding || signal?.aborted) throw Error('MIDDLE_PLATFORM_TEXT_CANCELLED');
+    };
+    const quote = async () => {
+      check();
+      const rows = (await this.listModels({ signal })).filter(row => row.id === model);
+      check();
+      const cost = rows[0]?.naumi_credit_cost;
+      if (rows.length !== 1 || rows[0].naumi_capability !== 'CHAT' || !Number.isSafeInteger(cost) || cost < 0) {
+        throw Error('MIDDLE_PLATFORM_MODEL_UNAVAILABLE');
+      }
+      return cost;
+    };
+    this._textBusy = true;
+    this.running++;
+    try {
+      const cost = await quote();
+      check();
+      if (await this.confirmText({ origin: cfg.origin, model, cost, prompt, signal }) !== true) {
+        throw Error('MIDDLE_PLATFORM_TEXT_CANCELLED');
+      }
+      if (await quote() !== cost) throw Error('MIDDLE_PLATFORM_PRICE_CHANGED');
+      check();
+      // The gateway has no idempotency key. A lost receipt is not permission to replay.
+      this._textCommands.add(commandId);
+      if (this._textCommands.size > 1024) this._textCommands.delete(this._textCommands.values().next().value);
+      const res = await this._request('/api/open/v1/chat/completions', {
+        method: 'POST', signal,
+        body: { model, stream: false, messages: [{ role: 'user', content: prompt }] },
+      });
+      check();
+      const choice = res.choices?.[0];
+      const content = choice?.message?.content;
+      const { deducted, balance_after: balance } = res.naumi_credits ?? {};
+      const { prompt_tokens: input, completion_tokens: output, total_tokens: total } = res.usage ?? {};
+      if (res.object !== 'chat.completion' || typeof content !== 'string' || choice.message.role !== 'assistant' ||
+          ![deducted, balance, input, output, total].every(n => Number.isSafeInteger(n) && n >= 0)) {
+        throw Error('MIDDLE_PLATFORM_TEXT_UNKNOWN');
+      }
+      const receipt = { model, deducted, balance, input, output, total };
+      if (content.startsWith('【Naumi 企业开放网关已连通】')) return { ...receipt, status: 'gateway-only' };
+      if (res.model !== model || choice.finish_reason !== 'stop' || choice.message.tool_calls || !content.trim()) {
+        return { ...receipt, status: 'unconfirmed' };
+      }
+      return { ...receipt, status: 'completed', content };
+    } catch (error) {
+      if (this._textCommands.has(commandId) && ![401, 402, 403].includes(error.status)) {
+        throw Error('MIDDLE_PLATFORM_TEXT_UNKNOWN');
+      }
+      throw error;
+    } finally {
+      this.running--;
+      this._textBusy = false;
+    }
   }
 
   /** 获取当前员工有权调用的中台原生 Agent 工具清单（受 @MallDataScope 权限控制） */
@@ -558,6 +639,8 @@ class MiddlePlatformSession {
         return this.disconnect();
       case 'models':
         return this.listModels({ signal });
+      case 'enterprise-text':
+        return this.enterpriseText(input, signal);
       case 'tools':
         return this.listTools({ signal });
       case 'invoke':
@@ -577,6 +660,7 @@ class MiddlePlatformSession {
 }
 
 module.exports = {
+  confirmEnterpriseText,
   MiddlePlatformSession,
   validatePat,
   sanitizeSkillSlug,
