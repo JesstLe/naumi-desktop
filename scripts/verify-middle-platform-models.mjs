@@ -259,7 +259,8 @@ try {
   assert.equal(bgRt?.status, 'connected', 'Expected live WSS connected during --background silent launch');
   console.log('SILENT_BACKGROUND_LAUNCH_VERIFIED', { windowVisible: visibleOnBg, realtimeStatus: bgRt.status });
 
-  // 10. Clean logout via IPC (navigates to identity.html immediately, then logs out cleanly)
+  // 10. Clean logout via IPC (wait briefly for non-blocking background syncSkills to finish before openIdentity)
+  await new Promise(r => setTimeout(r, 1500));
   void bgPage.evaluate(() => window.naumiDesktop.openIdentity()).catch(() => {});
   await bgPage.waitForFunction(() => location.protocol === 'file:' && location.pathname.endsWith('identity.html'), null, { timeout: 15000 });
   await bgPage.waitForFunction(() => !document.getElementById('signed-in')?.hidden, null, { timeout: 10000 });

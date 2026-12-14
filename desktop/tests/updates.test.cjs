@@ -146,3 +146,33 @@ test('republishing uploads assets separately from release edit',async()=>{
  const commands=releaseCommands({...params,existing:true});assert.deepEqual(commands.map(c=>c.slice(0,2)),[['release','edit'],['release','upload']]);assert.ok(!commands[0].includes('--clobber'));assert.ok(commands[1].includes('--clobber'));
  assert.ok(releaseCommands({...params,existing:false,prerelease:true})[0].includes('--prerelease'));
 });
+
+test('forced update manifest marks snapshot forced, installs even if dialog dismissed, and auto-retries when busy',async()=>{
+ const {injectReleaseNotes}=await import(pathToFileURL(path.resolve(__dirname,'../../scripts/publish-desktop-update.mjs')).href);
+ const forcedManifest=injectReleaseNotes(manifest,'[强制更新] 升级至企业中台版',{forceUpdate:true});
+ assert.match(forcedManifest,/^naumiForceUpdate:\s*true$/m);
+ let allow=false;
+ const updater=new FakeUpdater();
+ const updates=createDesktopUpdates({
+  app:{getVersion:()=>'0.4.29'},
+  updater,
+  notify:async()=>1, // Even if dialog dismissed, forced update still installs
+  canInstall:()=>allow?{ok:true}:{ok:false,reason:'WORKSPACE_OPERATIONS_IN_FLIGHT'},
+  startupDelayMs:0,
+  intervalMs:0,
+  forceRetryMs:30,
+  fetcher:feedFetcher([{ok:true,body:forcedManifest}]),
+ });
+ updates.start();
+ await updates.check();
+ updater.emit('update-available',{version:'0.4.30',releaseNotes:'[强制更新] 升级'});
+ assert.equal(updates.snapshot().forced,true);
+ updater.emit('update-downloaded');
+ await new Promise(r=>setTimeout(r,45));
+ assert.equal(updater.installs,0);
+ assert.equal(updates.snapshot().status,'ready');
+ allow=true;
+ await new Promise(r=>setTimeout(r,80));
+ assert.equal(updater.installs,1);
+ updates.stop();
+});

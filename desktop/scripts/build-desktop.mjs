@@ -44,7 +44,7 @@ export async function buildDesktop(args=process.argv.slice(2)){
  const mpModels=args.includes('--middle-platform');
  if(preview&&mpModels)throw Error('PLATFORM_EDITION_CONFLICT');
  if(preview&&(!args.includes('--dir')||args.some(a=>!['--dir','--platform-text'].includes(a))))throw Error('PLATFORM_TEXT_PREVIEW_ONLY');
- const output=preview?path.join(root,'runtime/naumi-platform-preview'):mpModels?(args.find(a=>a.startsWith('--output='))?.slice('--output='.length)??path.join(root,'runtime/naumi-middle-platform-preview')):args.find(a=>a.startsWith('--output='))?.slice('--output='.length);
+ const output=preview?path.join(root,'runtime/naumi-platform-preview'):mpModels?(args.find(a=>a.startsWith('--output='))?.slice('--output='.length)??path.join(root,args.includes('--dir')?'runtime/naumi-middle-platform-preview':'runtime/naumi-middle-platform-release')):args.find(a=>a.startsWith('--output='))?.slice('--output='.length);
  const stockUtil=fs.readFileSync(require.resolve('app-builder-lib/templates/nsis/include/installUtil.nsh'),'utf8').replaceAll('\r\n','\n'),modifiedUtil=fs.readFileSync(path.join(dir,'install-util.nsh'),'utf8');if(sha(stockUtil)!==metadata.installUtilOriginalSHA256||sha(modifiedUtil)!==metadata.installUtilModifiedSHA256)throw Error('NSIS_SHORTCUT_POLICY_SOURCE_CHANGED');
  const backend=path.join(root,preview?'runtime/platform-backend':mpModels?'runtime/middle-platform-backend':'runtime/desktop-backend');
  const trial=args.includes('--internal-trial'),manifest=JSON.parse(fs.readFileSync(path.join(backend,'runtime-manifest.json')));
@@ -54,7 +54,7 @@ export async function buildDesktop(args=process.argv.slice(2)){
  if(trial&&args.includes('--reuse-packaged'))throw Error('TRIAL_REUSE_FORBIDDEN');
  const callerCwd=process.cwd();
  const budget=installPathBudget(JSON.parse(fs.readFileSync(path.join(backend,'runtime-files.json'))));
- fs.writeFileSync(path.join(root,'runtime/installer-path-budget.nsh'),'!define NAUMI_MAX_INSTALLDIR_CHARS '+budget.maxInstallDirChars+'\n');
+ fs.writeFileSync(path.join(root,'runtime/installer-path-budget.nsh'),'!define NAUMI_MAX_INSTALLDIR_CHARS '+budget.maxInstallDirChars+'\n!define NAUMI_BUNDLED_NODE "'+path.join(backend,'node.exe')+'"\n');
  console.log('NSIS_PATH_BUDGET '+JSON.stringify(budget));
  const restore=installPresentationHook(NsisTarget,fs.readFileSync(path.join(dir,'engine.nsi'),'utf8'),metadata);
  try{
@@ -76,7 +76,7 @@ export async function buildDesktop(args=process.argv.slice(2)){
   const isolatedConfig=path.join(root,mpModels?'runtime/middle-platform-builder.json':'runtime/platform-builder.json');
   if(preview||mpModels)fs.writeFileSync(isolatedConfig,JSON.stringify({...pkg.build,...config,directories:{...pkg.build.directories,output}}));
   const artifacts=await build({...args.includes('--reuse-packaged')?{prepackaged:path.join(root,'runtime/naumi-desktop-release/win-unpacked')}:{},projectDir:path.join(root,'desktop'),targets:Platform.WINDOWS.createTarget(args.includes('--dir')?'dir':'nsis',Arch.x64),publish:'never',...((output||trial)?{config:(preview||mpModels)?isolatedConfig:config}:{})});
-  if(!trial&&!args.includes('--dir')){const {verifyModelPickerDistribution}=await import('../../scripts/verify-model-picker-distribution.mjs');const release=output??path.join(root,'runtime/naumi-desktop-release');await verifyModelPickerDistribution({root,release});const {verifyBrowserExtensionDistribution}=await import('../../scripts/browser-extension-distribution.mjs');verifyBrowserExtensionDistribution({root,release});const {verifyMarketPublicationDistribution}=await import('../../scripts/market-publication-distribution.mjs');verifyMarketPublicationDistribution({root,release});const {verifyAndroidDistribution}=await import('../../scripts/android-distribution.mjs');verifyAndroidDistribution({root,release});}
+  if(!trial&&!args.includes('--dir')&&!mpModels){const {verifyModelPickerDistribution}=await import('../../scripts/verify-model-picker-distribution.mjs');const release=output??path.join(root,'runtime/naumi-desktop-release');await verifyModelPickerDistribution({root,release});const {verifyBrowserExtensionDistribution}=await import('../../scripts/browser-extension-distribution.mjs');verifyBrowserExtensionDistribution({root,release});const {verifyMarketPublicationDistribution}=await import('../../scripts/market-publication-distribution.mjs');verifyMarketPublicationDistribution({root,release});const {verifyAndroidDistribution}=await import('../../scripts/android-distribution.mjs');verifyAndroidDistribution({root,release});}
   return artifacts;
  }finally{restore();process.chdir(callerCwd);}
 }
