@@ -145,8 +145,14 @@ try {
   assert(!serializedSettings.includes('openai-completions'));
   console.log('MANAGED_SETTINGS_WHITELIST_VERIFIED', { count: settingsResp.body.models.length });
 
-  // 8. Verify MiddlePlatformSession auto-connected using login JWT
-  const mpState = await page.evaluate(() => window.naumiDesktop.middlePlatform.state());
+  // 8. Verify MiddlePlatformSession auto-connected using login JWT (runs non-blocking in background)
+  let mpState = null;
+  const mpDeadline = Date.now() + 10000;
+  while (Date.now() < mpDeadline) {
+    mpState = await page.evaluate(() => window.naumiDesktop.middlePlatform.state());
+    if (mpState?.ok && mpState?.data?.connected) break;
+    await new Promise(r => setTimeout(r, 250));
+  }
   console.log('MIDDLE_PLATFORM_AUTOBIND_VERIFIED', { ok: mpState.ok, connected: mpState.data?.connected, authType: mpState.data?.authType, origin: mpState.data?.origin });
   assert.equal(mpState.ok, true);
   assert.equal(mpState.data?.connected, true);

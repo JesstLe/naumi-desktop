@@ -34,7 +34,7 @@ function launchFromLog(settings){
  for(const name of ['server.out.log','server.err.log']){let text='';try{text=fs.readFileSync(path.join(settings.logDir,name),'utf8');}catch{}const urls=text.match(/http:\/\/127\.0\.0\.1:\d+\/?\?token=[A-Za-z0-9_~.%-]+/g)??[];for(const url of urls.reverse())if(new URL(url).origin===settings.url)return url;}
  return settings.url;
 }
-async function waitBootstrap(settings,pid,{timeoutMs=90000,pollMs=350}={}){
+async function waitBootstrap(settings,pid,{timeoutMs=90000,pollMs=100}={}){
  const deadline=Date.now()+timeoutMs;
  while(Date.now()<deadline){const url=launchFromLog(settings);if(new URL(url).searchParams.has('token'))return url;if(!alive(pid))throw Error('BACKEND_START_FAILED');await delay(pollMs);}
  throw Error('BACKEND_BOOTSTRAP_TIMEOUT');
@@ -109,7 +109,7 @@ function backendEnvironment(settings,source=process.env){
  if(bundled)env.NAUMI_DINGTALK_MANIFEST=path.join(toolsRoot,'node_modules/dingtalk-workspace-cli/package.json');
  return env;
 }
-async function ensureBackend(settings,{fetcher=fetch,startTimeoutMs=90000,pollMs=350,portRetries=2}={}){
+async function ensureBackend(settings,{fetcher=fetch,startTimeoutMs=90000,pollMs=100,portRetries=2}={}){
  if(settings.platformText&&(!settings.isolated||settings.linkedService||settings.bundledModels||settings.accountModels))throw Error('PLATFORM_TEXT_ISOLATION_REQUIRED');
  if(settings.isolated||settings.linkedService){const f=path.join(settings.releaseRoot??settings.root,'runtime-manifest.json');if(fs.existsSync(f)&&JSON.parse(fs.readFileSync(f)).accountModels?.required&&!settings.accountModels)throw Error('ACCOUNT_MODEL_SERVICE_REQUIRED');}
  if(settings.accountModels&&!settings.isolated&&!settings.linkedService)throw Error('ACCOUNT_MODEL_MANAGED_BACKEND_REQUIRED');

@@ -87,12 +87,13 @@ class IdentitySession{
 }
 
 class MiddlePlatformIdentitySession{
- constructor({origin,userData,safeStorage,fetcher,session}){
+ constructor({origin,userData,safeStorage,fetcher,session,sessionFor}){
   this.origin=identityOrigin(origin);
   this.userData=path.resolve(userData);
   this.safeStorage=safeStorage;
   this.session=session||null;
-  this.fetcher=fetcher||(session?((u,o)=>session.fetch(u,o)):globalThis.fetch);
+  this._sessionFor=sessionFor||null;
+  this.fetcher=fetcher||((u,o)=>globalThis.fetch(u,o).catch(err=>{const s=this.session||(this._sessionFor?this._sessionFor():null);if(s){this.session=s;return s.fetch(u,o);}throw err;}));
   this.tokenPath=path.join(this.userData,MP_AUTH_FILE);
   this.running=false;
  }
@@ -149,7 +150,7 @@ class MiddlePlatformIdentitySession{
    if(typeof token!=='string'||!token.trim()||/\s/.test(token))throw Error('IDENTITY_RESPONSE_INVALID');
    this._saveToken(token.trim());
    try{
-    const user=await this.inspect();
+    const user=value?.data?.user?publicUser({...value.data.user,authMode:'middle-platform'}):await this.inspect();
     if(!user){this._clearToken();throw Error('IDENTITY_LOGIN_REQUIRED');}
     return user;
    }catch(err){
