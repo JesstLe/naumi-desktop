@@ -12,6 +12,7 @@ const browser={
   release:lease=>ipcRenderer.invoke('naumi:browser-release',lease),
   onOpenRequested:(lease,listener)=>subscribe('naumi:browser-open',value=>{if(value?.lease===lease)listener(value.url);})
 };
+const middlePlatformEdition=process.argv.includes('--naumi-middle-platform');
 contextBridge.exposeInMainWorld('naumiDesktop',{
   platformPreview:process.argv.includes('--naumi-platform-text'),
   appVersion:process.argv.find(v=>v.startsWith('--naumi-desktop-version='))?.slice('--naumi-desktop-version='.length)??'',
@@ -25,7 +26,7 @@ contextBridge.exposeInMainWorld('naumiDesktop',{
   connectEnterprise:origin=>ipcRenderer.invoke('naumi:enterprise-connect',origin),
   loginEnterprise:()=>ipcRenderer.invoke('naumi:enterprise-login'),
   connectionState:()=>ipcRenderer.invoke('naumi:connection-state'),
-  connectionSettings:()=>ipcRenderer.invoke('naumi:connection-settings'),
+  ...(!middlePlatformEdition?{connectionSettings:()=>ipcRenderer.invoke('naumi:connection-settings')}:{}),
   cancelConnection:()=>ipcRenderer.invoke('naumi:connection-cancel'),
   resumeWorkspace:()=>ipcRenderer.invoke('naumi:connection-resume'),
   updateState:()=>ipcRenderer.invoke('naumi:update-state'),

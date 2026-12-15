@@ -43,7 +43,7 @@ const cloud=new CloudSession({identity:()=>identityRuntime});
 const accountModels=new AccountModelsSession({identity:()=>identityRuntime});
 const creation=new CreationVault({identity:()=>identityRuntime,safeStorage});
 const DEFAULT_IDENTITY_ORIGIN=middlePlatformModels?MIDDLE_PLATFORM_IDENTITY_ORIGIN:'https://47.105.59.142';
-const {enterpriseConnection,allowedEnterpriseNavigation}=require('./enterprise-defaults.cjs');
+const {enterpriseConnection,allowedEnterpriseNavigation,legacyEnterpriseConnectionAllowed}=require('./enterprise-defaults.cjs');
 let cloudBusy=0,browserPluginBusy=0;
 let browserManager=null,browserManagerConnection=null,browserManagerSession=null;
 let browserExtensions=null,extensionPopup=null,browserManagerTab=null;
@@ -101,7 +101,7 @@ app.whenReady().then(async()=>{
    mpRealtime?.reconnectNow();
   },
  });
- window=new BrowserWindow({width:1460,height:930,minWidth:1000,minHeight:640,show:false,title:'Naumi',backgroundColor:'#f7f9fc',icon,webPreferences:{preload:path.join(__dirname,'preload.cjs'),additionalArguments:['--naumi-desktop-version='+app.getVersion(),...platformPreview?['--naumi-platform-text']:[]],contextIsolation:true,nodeIntegration:false,sandbox:true,webviewTag:true,partition:'persist:naumi-workbench',spellcheck:false,backgroundThrottling:false}});
+ window=new BrowserWindow({width:1460,height:930,minWidth:1000,minHeight:640,show:false,title:'Naumi',backgroundColor:'#f7f9fc',icon,webPreferences:{preload:path.join(__dirname,'preload.cjs'),additionalArguments:['--naumi-desktop-version='+app.getVersion(),...platformPreview?['--naumi-platform-text']:[],...middlePlatformModels?['--naumi-middle-platform']:[]],contextIsolation:true,nodeIntegration:false,sandbox:true,webviewTag:true,partition:'persist:naumi-workbench',spellcheck:false,backgroundThrottling:false}});
  primarySession=window.webContents.session;
  if(!platformPreview&&(app.isPackaged||process.env.NAUMI_UPDATE_DEV==='1')){
   try{
@@ -190,17 +190,18 @@ app.whenReady().then(async()=>{
  ipcMain.handle('naumi:runtime-info',e=>{ownFrame(e);return {clientVersion:app.getVersion(),backendMode:settings?.isolated||settings?.linkedService?'managed':'external',backendURL:settings?.url??null};});
  ipcMain.handle('naumi:update-check',async e=>{if(e.sender!==window.webContents||e.senderFrame!==window.webContents.mainFrame)throw Error('INVALID_DESKTOP_SENDER');return updates?updates.check():{ok:false,error:'UPDATE_FEED_UNCONFIGURED'};});
  ipcMain.handle('naumi:update-install',async e=>{if(e.sender!==window.webContents||e.senderFrame!==window.webContents.mainFrame)throw Error('INVALID_DESKTOP_SENDER');return updates?updates.install():{ok:false,error:'UPDATE_FEED_UNCONFIGURED'};});
- ipcMain.handle('naumi:connection-state',e=>{if(!localPage(e,['connect.html','startup.html']))trusted(e);if(!settings?.isolated)return {available:false};return {available:true,...workspaceSummary(identityUserData??app.getPath('userData'))};});
+ const legacyEnterpriseConnection=()=>legacyEnterpriseConnectionAllowed({isolated:settings?.isolated,middlePlatformModels,authMode:identityRuntime?.active?.user?.authMode});
+ ipcMain.handle('naumi:connection-state',e=>{if(!localPage(e,['connect.html','startup.html']))trusted(e);const canResume=Boolean(identityRuntime?.active);if(!legacyEnterpriseConnection())return {available:false,canResume};return {available:true,canResume,...workspaceSummary(identityUserData??app.getPath('userData'))};});
  ipcMain.handle('naumi:connection-settings',async e=>{
-  if(!localPage(e,['startup.html']))trusted(e);if(!settings?.isolated||booting||connecting)return {ok:false,error:'WORKSPACE_SETTINGS_BUSY'};
+  if(!localPage(e,['startup.html']))trusted(e);if(!legacyEnterpriseConnection())return {ok:false,error:'WORKSPACE_SETTINGS_UNAVAILABLE'};if(booting||connecting)return {ok:false,error:'WORKSPACE_SETTINGS_BUSY'};
   try{if((bridge?.runtime.queues.size??0)>0)throw Error('WORKSPACE_OPERATIONS_IN_FLIGHT');if(backend?.owned){const r=require('./profile.cjs').runtimeReceipt(settings.home,settings.identity.id);if(!r||r.pid===null||isAlive(r.pid))await assertWorkspaceIdle(settings,(url,options)=>primarySession.fetch(url,options));}}
   catch(error){const code=/^WORKSPACE_[A-Z_]+$/.test(error.message)?error.message:'WORKSPACE_ACTIVITY_UNKNOWN';if(process.env.NAUMI_TEST_HIDDEN!=='1')await dialog.showMessageBox(window,{type:'info',buttons:['返回工作台'],message:code==='WORKSPACE_RUNNING_TASKS'?'请先停止当前工作区的运行任务':'当前操作状态未确认，请稍后重试'});return {ok:false,error:code};}
   editingConnection=true;if(login&&!login.isDestroyed())login.destroy();await window.loadFile(path.join(__dirname,'connect.html'));return {ok:true};
  });
  ipcMain.handle('naumi:connection-cancel',e=>{if(!localPage(e,['connect.html']))throw Error('INVALID_DESKTOP_SENDER');connectionFlight?.abort();return {ok:true};});
- ipcMain.handle('naumi:connection-resume',e=>{if(!localPage(e,['connect.html'])||!settings?.isolated)throw Error('INVALID_DESKTOP_SENDER');if(connecting||booting)return {ok:false,error:'WORKSPACE_SETTINGS_BUSY'};void boot();return {ok:true};});
+ ipcMain.handle('naumi:connection-resume',e=>{if(!localPage(e,['connect.html'])||!(settings?.isolated||identityRuntime?.active))throw Error('INVALID_DESKTOP_SENDER');if(connecting||booting)return {ok:false,error:'WORKSPACE_SETTINGS_BUSY'};void showStartup().then(()=>boot());return {ok:true};});
  ipcMain.handle('naumi:enterprise-connect',async(e,origin)=>{
-  if(!localPage(e,['connect.html'])||!settings?.isolated)throw Error('INVALID_DESKTOP_SENDER');
+  if(!localPage(e,['connect.html'])||!legacyEnterpriseConnection())throw Error('INVALID_DESKTOP_SENDER');
   if(connecting||booting)return {ok:false,error:'WORKSPACE_SETTINGS_BUSY'};connecting=true;connectionFlight=new AbortController();
   try{
    const checked=await verifyConnection(origin,(url,options)=>primarySession.fetch(url,options),{signal:connectionFlight.signal});
@@ -381,7 +382,7 @@ async function boot(){
   if(settings.isolated||settings.linkedService||settings.linkedServiceCandidate){
    if(settings.isolated)installerState.registerProfile(path.resolve(process.resourcesPath,'..'),identityUserData??app.getPath('userData'));
    const connection=enterpriseConnection({home:settings.home,packaged:app.isPackaged,identityOrigin:identityRuntime?.active?.origin??'',configuredOrigin:process.env.NAUMI_ENTERPRISE_ORIGIN});
-   if(!connection&&!identityRuntime?.active){await window.loadFile(path.join(__dirname,'connect.html'));return;}
+   if(!connection&&!identityRuntime?.active){await window.loadFile(path.join(__dirname,middlePlatformModels?'identity.html':'connect.html'));return;}
    settings.enterpriseOrigin=connection?.origin??'';
    if(connection&&!enterprise){const enterpriseBrowser=session.fromPartition('persist:naumi-enterprise-'+(identityRuntime?.active?.profileId??'legacy')+'-'+require('node:crypto').createHash('sha256').update(connection.origin).digest('hex'));const contract=require(path.join(settings.releaseRoot??settings.root,'plugins/naumi-enterprise/business-contract.cjs'));enterprise=new EnterpriseSession({origin:connection.origin,session:enterpriseBrowser,business:new BusinessSession({origin:connection.origin,session:enterpriseBrowser,root:path.join(settings.home,'naumi/business-private'),safeStorage,contract})});}
   }
