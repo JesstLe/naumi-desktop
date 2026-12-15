@@ -25,7 +25,7 @@ class AccountModelsSession{
     const jwt=runtime.client.getToken?.();
     if(!jwt){this.value=null;throw Error('ACCOUNT_MODEL_LOGIN_REQUIRED');}
     const doFetch=this.fetcher??runtime.client.fetcher??globalThis.fetch;
-    const response=await doFetch(active.origin+'/api/open/desktop/models/bootstrap',{method:'POST',redirect:'error',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json',Authorization:'Bearer '+jwt,'User-Agent':'Mozilla/5.0 NaumiDesktop/0.4.31'},body:JSON.stringify({deviceId}),signal:AbortSignal.timeout(18000)});
+    const response=await doFetch(active.origin+'/api/open/desktop/models/bootstrap',{method:'POST',redirect:'error',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json',Authorization:'Bearer '+jwt,'User-Agent':'Mozilla/5.0 NaumiDesktop/0.4.32'},body:JSON.stringify({deviceId}),signal:AbortSignal.timeout(18000)});
     if(this.identity()!==runtime||runtime.active!==active)throw Error('ACCOUNT_MODEL_ACCOUNT_CHANGED');
     if(response.status===401){await response.body?.cancel().catch(()=>{});this.value=null;throw Error('ACCOUNT_MODEL_LOGIN_REQUIRED');}
     if(response.status===403){await response.body?.cancel().catch(()=>{});this.value=null;throw Error('ACCOUNT_MODEL_ACCOUNT_DISABLED');}
