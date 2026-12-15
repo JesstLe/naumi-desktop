@@ -14,6 +14,7 @@ const {ExtensionAPI}=require('./browser-extension-api.cjs');
 const {localSettings,ensureBackend,stopBackend,createQuitGate,maintenanceRequest,executeRemoteTask,probeIdentity}=require('./backend.cjs');
 const installerState=require('./installer-state.cjs');
 const {createDesktopUpdates}=require('./updates.cjs');
+const {showUpdatePrompt}=require('./update-notice.cjs');
 const {admitUpdate}=require('./update-gate.cjs');
 const {IdentityRuntime}=require('./identity-runtime.cjs');
 const {MarketSession}=require('./market.cjs');
@@ -541,9 +542,11 @@ async function canInstallUpdate(){
 }
 async function showUpdateNotice(snapshot){
  if(!window||window.isDestroyed())return snapshot?.forced?0:1;
+ if(snapshot.forced)showMainWindow();
+ try{return await showUpdatePrompt(BrowserWindow,window,snapshot);}
+ catch{if(!window||window.isDestroyed())return snapshot.forced?0:1;}
  const detail=(snapshot.notes||'（本次更新未提供更新日志）')+'\n\n当前版本 '+snapshot.currentVersion+' → 新版本 '+snapshot.version;
  if(snapshot?.forced){
-  showMainWindow();
   await dialog.showMessageBox(window,{type:'info',buttons:['立即重启更新'],defaultId:0,cancelId:-1,noLink:true,title:'Naumi 强制更新',message:'发现重要版本 '+snapshot.version+'，需要立即重启更新',detail});
   return 0;
  }

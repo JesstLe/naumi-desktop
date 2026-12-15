@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Naumi · 安装动效对比</title>
+  <link rel="stylesheet" href="preview.css">
+</head>
+<body data-setup="preview">
+  <header>
+    <h1>安装动效</h1>
+    <nav aria-label="选择预览">
+      <button data-view="all">四款对比</button>
+      <button data-view="blocks">方块拼装</button>
+      <button data-view="vinyl">黑胶慢放</button>
+      <button data-view="bubbles">浮光泡泡</button>
+      <button data-view="lake">山湖一日</button>
+    </nav>
+    <button id="play" aria-label="暂停动画"><svg viewBox="0 0 24 24"><path d="M8 6v12M16 6v12"/></svg></button>
+  </header>
+  <main>
+    <article id="blocks" data-name="方块拼装" data-hint="按住加速，看看方块会拼成什么"></article>
+    <article id="vinyl" data-name="黑胶慢放" data-hint="按住停转，拖动唱片，松手继续"></article>
+    <article id="bubbles" data-name="浮光泡泡" data-hint="点按或划过泡泡，放松一下"></article>
+    <article id="lake" data-name="山湖一日" data-hint="左右拖动，看看不同时间的山湖"></article>
+  </main>
+  <template>
+    <div class="window">
+      <canvas tabindex="0"></canvas>
+      <div class="brand">
+        <img src="../../desktop/app/assets/symbol.svg" width="28" height="28" alt="" draggable="false">Naumi<span>v0.4.31</span>
+        <button class="minimize" aria-label="最小化"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+        <button disabled aria-label="关闭" title="操作完成后可以关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div class="caption"><h2>正在安装 Naumi</h2><p></p></div>
+    </div>
+    <button class="expand"><span></span><strong></strong><svg viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></svg></button>
+  </template>
+  <footer>动效预览，不会安装应用<span>按 1–4 单独查看，按 Esc 返回对比</span></footer>
+  <script src="motion.js"></script>
+</body>
+</html>

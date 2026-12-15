@@ -38,6 +38,16 @@ test('view distinguishes unchecked, confirmed latest, progress, disabled, busy a
  assert.equal(updateView({enabled:true,status:'ready'}).ready,true);
 });
 
+test('download animation distinguishes unknown progress from zero and keeps restart states separate',()=>{
+ const state={enabled:true,status:'downloading'};
+ assert.equal(updateView(state).percent,null);
+ assert.equal(updateView({...state,progress:{percent:0}}).percent,0);
+ assert.equal(updateView({...state,progress:{percent:62.4}}).percent,62);
+ assert.match(updateView({...state,forced:true}).hint,/需要重启/);
+ const retry=updateView({...state,status:'ready',forced:true,error:'UPDATE_INSTALL_BUSY'});
+ assert.equal(retry.busy,false);assert.match(retry.hint,/自动重试/);
+});
+
 test('native footer layout is additive, settings-left/update-right, with asset wiring',()=>{
  const css=fs.readFileSync('plugins/naumi-enterprise/assets/desktop-updates.css','utf8'),ui=fs.readFileSync('plugins/naumi-enterprise/assets/desktop-updates.js','utf8');
  const upstream=fs.readFileSync('node_modules/@deepseek-ai/dsh-client-ui-sidebar/lib/client.js','utf8');

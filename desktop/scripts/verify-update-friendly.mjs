@@ -48,6 +48,7 @@ Function .onInit
 FunctionEnd
 Function StartApp
   FileOpen $0 "${q(path.join(folder,'launches.txt'))}" a
+  FileSeek $0 0 END
   FileWrite $0 "launch$\r$\n"
   FileClose $0
   ; The proof client is a console-only fixture, never flash it on the desktop.
@@ -64,7 +65,7 @@ Section
 SectionEnd
 `;
 fs.writeFileSync(path.join(folder,'fixture.nsi'),nsi);
-fs.writeFileSync(path.join(folder,'proof-client.cjs'),`const fs=require('node:fs'),p=require('node:path');const dir=__dirname;setTimeout(()=>{if(!fs.existsSync(p.join(dir,'ready.flag')))process.exit(0);const home=p.join(dir,'profile','Naumi');fs.mkdirSync(home,{recursive:true});fs.writeFileSync(p.join(home,'desktop-runtime.json'),JSON.stringify({version:1,pid:process.pid,clientVersion:'0.4.1',executable:process.execPath,readyAt:new Date().toISOString()}));setTimeout(()=>process.exit(0),20000);},3000);`);
+fs.writeFileSync(path.join(folder,'proof-client.cjs'),`const fs=require('node:fs'),p=require('node:path');const dir=__dirname;setTimeout(()=>{if(!fs.existsSync(p.join(dir,'ready.flag')))process.exit(0);const home=p.join(dir,'profile','Naumi');fs.mkdirSync(home,{recursive:true});fs.writeFileSync(p.join(home,'desktop-runtime.json'),JSON.stringify({version:1,pid:process.pid,clientVersion:'0.4.1',serviceVersion:'0.4.1',executable:process.execPath,readyAt:new Date().toISOString()}));setTimeout(()=>process.exit(0),20000);},3000);`);
 const compiled=execFileSync(tool.path,['/INPUTCHARSET','UTF8','/V2',path.join(folder,'fixture.nsi')],{env:{...process.env,...tool.env},encoding:'utf8',windowsHide:true});fs.writeFileSync(path.join(out,'NATIVE_COMPILE.log'),compiled);
 if(/warning 6000/.test(compiled))throw Error('NSIS_UNRESOLVED_VARIABLE');
 if(process.argv.includes('--launch')){

@@ -9,14 +9,14 @@ const root=fileURLToPath(new URL('../..',import.meta.url));
 const require=createRequire(import.meta.url);
 const {getMakeNsisPath}=require('app-builder-lib/out/toolsets/windows.js');
 const tool=await getMakeNsisPath();
-const folder=path.join(root,'runtime/installer-ui-fixture');
+const folder=path.join(root,'runtime/ui-qa');
 const preview=process.argv.includes('--preview');
 fs.mkdirSync(folder,{recursive:true});
 const q=s=>s.replaceAll('/','\\');
 const exe=path.join(folder,preview?'Naumi-Page-Preview.exe':'Naumi-UI-Fixture.exe');
 const header=`Unicode true
 !include MUI2.nsh
-!define VERSION "0.3.3"
+!define VERSION "${JSON.parse(fs.readFileSync(path.join(root,'desktop/package.json'))).version}"
 !define NAUMI_WIZARD_DIR "${q(path.join(root,'desktop/installer'))}"
 !include "\${NAUMI_WIZARD_DIR}\\presentation.nsh"
 Name "Naumi"
@@ -30,9 +30,12 @@ const body=preview?`
 !insertmacro NaumiFunctions "" "uninstall"
 !insertmacro NaumiUninstallPage ""
 Page custom NaumiConfirm
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW NaumiProgressShow
+!insertmacro MUI_PAGE_INSTFILES
 Page custom NaumiDone
 !insertmacro MUI_LANGUAGE "SimpChinese"
 Section
+  Sleep 3500
 SectionEnd
 `:`
 !define MUI_CUSTOMFUNCTION_GUIINIT QaInit

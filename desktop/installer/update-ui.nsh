@@ -1,19 +1,15 @@
 ; Only presentation + observed post-install startup. The stock engine still
 ; owns elevation, old-version removal, extraction, registration and shortcuts.
-Var NaumiUpdateHeading
-Var NaumiUpdateStatus
 Var NaumiUpdateRetry
 Var NaumiUpdateAttempts
 Var NaumiUpdateLaunchPending
 
 Function NaumiUpdateDone
-  !insertmacro NaumiShell
-  !insertmacro NaumiLabel 248 112 524 44 "正在打开 Naumi" 22 600
-  StrCpy $NaumiUpdateHeading $0
-  !insertmacro NaumiLabel 248 196 524 48 "${VERSION} 已安装" 10 400
-  StrCpy $NaumiUpdateStatus $0
-  !insertmacro NaumiButton 248 388 88 44 "关闭" action-close NaumiNext
-  !insertmacro NaumiButton 612 388 160 44 "重新打开" action-reopen NaumiUpdateLaunch
+  !insertmacro NaumiShell "" "软件更新"
+  !insertmacro NaumiMotion orbit -1 0
+  !insertmacro NaumiStatus "正在打开 Naumi" "新版本已安装。Naumi 启动后，此窗口会自动关闭。"
+  !insertmacro NaumiButton 406 388 88 44 "关闭" action-close NaumiNext
+  !insertmacro NaumiButton 506 388 160 44 "重新打开" action-reopen NaumiUpdateLaunch
   StrCpy $NaumiUpdateRetry $NaumiAction
   EnableWindow $NaumiUpdateRetry 0
   StrCpy $NaumiUpdateLaunchPending "0"
@@ -31,8 +27,11 @@ Function NaumiUpdateLaunch
   StrCpy $NaumiUpdateLaunchPending "1"
   StrCpy $NaumiUpdateAttempts 0
   EnableWindow $NaumiUpdateRetry 0
-  ${NSD_SetText} $NaumiUpdateHeading "正在打开 Naumi"
-  ${NSD_SetText} $NaumiUpdateStatus "${VERSION} 已安装"
+  ${If} $NaumiAnimate == 1
+    ${NSD_Anim_Play} $NaumiMotion
+  ${EndIf}
+  ${NSD_SetText} $NaumiHeadingText "正在打开 Naumi"
+  ${NSD_SetText} $NaumiStatusText "新版本已安装。Naumi 启动后，此窗口会自动关闭。"
   Call StartApp
 FunctionEnd
 
@@ -58,8 +57,9 @@ Function NaumiUpdatePoll
   IntOp $NaumiUpdateAttempts $NaumiUpdateAttempts + 1
   ${If} $NaumiUpdateAttempts >= 20
     StrCpy $NaumiUpdateLaunchPending "0"
-    ${NSD_SetText} $NaumiUpdateHeading "更新已安装"
-    ${NSD_SetText} $NaumiUpdateStatus "Naumi 尚未就绪，可以重新打开"
+    ${NSD_Anim_Stop} $NaumiMotion
+    ${NSD_SetText} $NaumiHeadingText "更新已安装"
+    ${NSD_SetText} $NaumiStatusText "Naumi 尚未就绪。你可以重新打开应用，无需再次安装。"
     EnableWindow $NaumiUpdateRetry 1
   ${EndIf}
 FunctionEnd

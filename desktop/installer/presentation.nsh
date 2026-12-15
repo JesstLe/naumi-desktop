@@ -12,8 +12,8 @@
 !define /IfNDef MUI_ICON "${NAUMI_WIZARD_DIR}\..\app\assets\naumi.ico"
 !define /IfNDef MUI_UNICON "${NAUMI_WIZARD_DIR}\..\app\assets\naumi.ico"
 !define MUI_BGCOLOR FFFFFF
-!define MUI_TEXTCOLOR 26334B
-!define MUI_INSTFILESPAGE_COLORS "26334B FFFFFF"
+!define MUI_TEXTCOLOR 1D1D1F
+!define MUI_INSTFILESPAGE_COLORS "1D1D1F FFFFFF"
 !define MUI_INSTFILESPAGE_PROGRESSBAR smooth
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
@@ -22,6 +22,10 @@ XPStyle on
 !insertmacro MUI_INSTFILESPAGE_INTERFACE
 Var NaumiDpi
 Var NaumiPage
+Var NaumiMotion
+Var NaumiAnimate
+Var NaumiHeadingText
+Var NaumiStatusText
 !ifndef BUILD_UNINSTALLER
 Var NaumiPathField
 Var NaumiRunCheck
@@ -59,18 +63,74 @@ Var NaumiCanonicalTarget
     StrCpy $NaumiDpi 96
   ${EndIf}
   !insertmacro NaumiScale 0 0 820 520
-  System::Call 'user32::SetWindowPos(p $HWNDPARENT, p 0, i 0, i 0, i $R6, i $R7, i 6)'
+  ; Remove the caption and dialog edge, but keep the system menu and minimize command.
+  System::Call 'user32::GetWindowLongW(p $HWNDPARENT, i -16) i .r0'
+  IntOp $0 $0 & 0xFF3FFFFF
+  System::Call 'user32::SetWindowLongW(p $HWNDPARENT, i -16, i r0)'
+  System::Call 'user32::GetWindowLongW(p $HWNDPARENT, i -20) i .r0'
+  IntOp $0 $0 & 0xFFFFFEFF
+  System::Call 'user32::SetWindowLongW(p $HWNDPARENT, i -20, i r0)'
+  System::Call 'user32::SetWindowPos(p $HWNDPARENT, p 0, i 0, i 0, i $R6, i $R7, i 38)'
+  System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 33, *i 2, i 4)'
 !macroend
-!macro NaumiLabel X Y W H TEXT SIZE WEIGHT
+!macro NaumiText X Y W H TEXT SIZE WEIGHT COLOR STYLE
   !insertmacro NaumiScale ${X} ${Y} ${W} ${H}
-  ${NSD_CreateLabel} $R4 $R5 $R6 $R7 "${TEXT}"
-  Pop $0
-  SetCtlColors $0 "26334B" "FFFFFF"
+  System::Call 'user32::CreateWindowExW(i 0, w "STATIC", w "${TEXT}", i ${STYLE}, i $R4, i $R5, i $R6, i $R7, p $NaumiPage, p 0, p 0, p 0) p .r0'
+  SetCtlColors $0 "${COLOR}" "FFFFFF"
   CreateFont $1 "Microsoft YaHei UI" ${SIZE} ${WEIGHT}
   SendMessage $0 ${WM_SETFONT} $1 1
 !macroend
+!macro NaumiLabel X Y W H TEXT SIZE WEIGHT COLOR
+  !insertmacro NaumiText ${X} ${Y} ${W} ${H} "${TEXT}" ${SIZE} ${WEIGHT} ${COLOR} 0x50000080
+!macroend
 
-!macro NaumiShell
+!macro NaumiHeader SECTION
+  InitPluginsDir
+  File /oname=$PLUGINSDIR\logo.bmp "${NAUMI_WIZARD_DIR}\assets\logo.bmp"
+  !insertmacro NaumiScale 42 32 32 32
+  System::Call 'user32::CreateWindowExW(i 0, w "STATIC", w "Naumi", i 0x5000000E, i $R4, i $R5, i $R6, i $R7, p $NaumiPage, p 0, p 0, p 0) p .r2'
+  System::Call 'user32::LoadImageW(p 0, w "$PLUGINSDIR\logo.bmp", i 0, i $R6, i $R7, i 0x10) p .r0'
+  SendMessage $2 ${STM_SETIMAGE} 0 $0
+  !insertmacro NaumiLabel 84 34 70 30 "Naumi" 14 600 1D1D1F
+  !insertmacro NaumiLabel 161 38 238 24 "${SECTION}   v${VERSION}" 10 400 6E6E73
+!macroend
+
+!macro NaumiHeading TITLE DESCRIPTION
+  !insertmacro NaumiText 154 108 512 46 "${TITLE}" 21 600 1D1D1F 0x50000081
+  !insertmacro NaumiText 154 160 512 48 "${DESCRIPTION}" 11 400 606169 0x50000081
+!macroend
+
+!macro NaumiStatus TITLE DESCRIPTION
+  !insertmacro NaumiText 154 242 512 46 "${TITLE}" 20 600 1D1D1F 0x50000081
+  StrCpy $NaumiHeadingText $0
+  !insertmacro NaumiText 154 294 512 60 "${DESCRIPTION}" 11 400 606169 0x50000081
+  StrCpy $NaumiStatusText $0
+!macroend
+
+!define NAUMI_MOTION_DIR "${NAUMI_WIZARD_DIR}\..\..\runtime\installer-web"
+!macro NaumiMotion ASSET LOOPS STILL
+  StrCpy $NaumiMotion 0
+  System::Call 'user32::SystemParametersInfoW(i 0x1042, i 0, *i .r1, i 0)'
+  StrCpy $NaumiAnimate $1
+  !if /FileExists "${NAUMI_MOTION_DIR}\${ASSET}.avi"
+  InitPluginsDir
+  IfFileExists "$PLUGINSDIR\${ASSET}.avi" +2
+    File /oname=$PLUGINSDIR\${ASSET}.avi "${NAUMI_MOTION_DIR}\${ASSET}.avi"
+  !insertmacro NaumiScale 338 84 144 144
+  System::Call 'user32::CreateWindowExW(i 0, w "SysAnimate32", w "", i 0x50000001, i $R4, i $R5, i $R6, i $R7, p $NaumiPage, p 0, p 0, p 0) p .r2'
+  StrCpy $NaumiMotion $2
+  SendMessage $NaumiMotion ${ACM_OPEN} 0 "STR:$PLUGINSDIR\${ASSET}.avi" $0
+  ${If} $0 == 0
+    StrCpy $NaumiMotion 0
+  ${ElseIf} $NaumiAnimate == 1
+    ${NSD_Anim_PlayLoops} $NaumiMotion ${LOOPS}
+  ${Else}
+    SendMessage $NaumiMotion ${ACM_PLAY} 1 ${STILL}
+  ${EndIf}
+  !endif
+!macroend
+
+!macro NaumiShell PREFIX SECTION
   !insertmacro NaumiWindowSize
   System::Call 'user32::GetSystemMenu(p $HWNDPARENT, i 0) p .r0'
   System::Call 'user32::EnableMenuItem(p r0, i 0xF060, i 0)'
@@ -79,8 +139,8 @@ Var NaumiCanonicalTarget
   Pop $NaumiPage
   !insertmacro NaumiScale 0 0 820 520
   System::Call 'user32::SetWindowPos(p $NaumiPage, p 0, i 0, i 0, i $R6, i $R7, i 4)'
-  SetCtlColors $NaumiPage "26334B" "FFFFFF"
-  SetCtlColors $HWNDPARENT "26334B" "FFFFFF"
+  SetCtlColors $NaumiPage "1D1D1F" "FFFFFF"
+  SetCtlColors $HWNDPARENT "1D1D1F" "FFFFFF"
   GetDlgItem $0 $HWNDPARENT 1
   ShowWindow $0 ${SW_HIDE}
   GetDlgItem $0 $HWNDPARENT 2
@@ -91,26 +151,37 @@ Var NaumiCanonicalTarget
   GetDlgItem $0 $HWNDPARENT 1034
   ShowWindow $0 ${SW_HIDE}
   InitPluginsDir
-  File /oname=$PLUGINSDIR\naumi-wizard.bmp "${NAUMI_WIZARD_DIR}\assets\logo.bmp"
-  File /oname=$PLUGINSDIR\action-install.bmp "${NAUMI_WIZARD_DIR}\assets\action-install.bmp"
-  File /oname=$PLUGINSDIR\action-uninstall.bmp "${NAUMI_WIZARD_DIR}\assets\action-uninstall.bmp"
-  File /oname=$PLUGINSDIR\action-done.bmp "${NAUMI_WIZARD_DIR}\assets\action-done.bmp"
-  File /oname=$PLUGINSDIR\action-cancel.bmp "${NAUMI_WIZARD_DIR}\assets\action-cancel.bmp"
-  File /oname=$PLUGINSDIR\action-browse.bmp "${NAUMI_WIZARD_DIR}\assets\action-browse.bmp"
-  !insertmacro NaumiRail $NaumiPage
-  !insertmacro NaumiLabel 716 40 56 20 "${VERSION}" 9 400
+  !insertmacro NaumiHeader "${SECTION}"
+  !insertmacro NaumiScale 399 0 290 84
+  ${NSD_CreateLabel} $R4 $R5 $R6 $R7 ""
+  Pop $0
+  SetCtlColors $0 "FFFFFF" "FFFFFF"
+  ${NSD_OnClick} $0 ${PREFIX}NaumiDrag
+  !insertmacro NaumiButton 704 32 32 32 "最小化" action-minimize ${PREFIX}NaumiMinimize
+  !insertmacro NaumiButton 746 32 32 32 "关闭窗口" action-dismiss ${PREFIX}NaumiCancel
+  !insertmacro NaumiScale 154 365 512 1
+  ${NSD_CreateLabel} $R4 $R5 $R6 $R7 ""
+  Pop $0
+  SetCtlColors $0 "E8E8ED" "E8E8ED"
 !macroend
 
-!macro NaumiRail PARENT
-  InitPluginsDir
-  File /oname=$PLUGINSDIR\naumi-rail.bmp "${NAUMI_WIZARD_DIR}\assets\rail.bmp"
-  !insertmacro NaumiScale 0 0 216 520
-  System::Call 'user32::CreateWindowExW(i 0, w "STATIC", w "Naumi", i 0x5000000E, i $R4, i $R5, i $R6, i $R7, p ${PARENT}, p 0, p 0, p 0) p .r2'
-  System::Call 'user32::LoadImageW(p 0, w "$PLUGINSDIR\naumi-rail.bmp", i 0, i $R6, i $R7, i 0x10) p .r0'
-  SendMessage $2 ${STM_SETIMAGE} 0 $0
+!macro NaumiInteractive MODE
+  !if /FileExists "${NAUMI_MOTION_DIR}\NaumiMotion.exe"
+    ${IfNot} ${Silent}
+      File /oname=$PLUGINSDIR\NaumiMotion.exe "${NAUMI_MOTION_DIR}\NaumiMotion.exe"
+      File /oname=$PLUGINSDIR\Microsoft.Web.WebView2.Core.dll "${NAUMI_MOTION_DIR}\Microsoft.Web.WebView2.Core.dll"
+      File /oname=$PLUGINSDIR\WebView2Loader.dll "${NAUMI_MOTION_DIR}\WebView2Loader.dll"
+      File /oname=$PLUGINSDIR\WebView2-LICENSE.txt "${NAUMI_MOTION_DIR}\LICENSE.txt"
+      System::Call 'kernel32::GetCurrentProcessId() i .r0'
+      ; The child only paints this page. Keep the native indicator if WebView2 is unavailable.
+      Exec '"$PLUGINSDIR\NaumiMotion.exe" $NaumiPage $0 ${MODE}'
+      ClearErrors
+    ${EndIf}
+  !endif
 !macroend
 
 !macro NaumiButton X Y W H TEXT ASSET CALLBACK
+  File /oname=$PLUGINSDIR\${ASSET}.bmp "${NAUMI_WIZARD_DIR}\assets\${ASSET}.bmp"
   !insertmacro NaumiScale ${X} ${Y} ${W} ${H}
   ${NSD_CreateButton} $R4 $R5 $R6 $R7 "${TEXT}"
   Pop $NaumiAction
@@ -120,15 +191,26 @@ Var NaumiCanonicalTarget
   ${NSD_OnClick} $NaumiAction ${CALLBACK}
 !macroend
 
-!macro NaumiNativeLabel X Y W H TEXT SIZE WEIGHT
-  !insertmacro NaumiScale ${X} ${Y} ${W} ${H}
-  System::Call 'user32::CreateWindowExW(i 0, w "STATIC", w "${TEXT}", i 0x50000000, i $R4, i $R5, i $R6, i $R7, p $mui.InstFilesPage, p 0, p 0, p 0) p .r0'
-  SetCtlColors $0 "26334B" "FFFFFF"
-  CreateFont $1 "Microsoft YaHei UI" ${SIZE} ${WEIGHT}
-  SendMessage $0 ${WM_SETFONT} $1 1
+!macro NaumiRemovalHeading LAYOUT TITLE RETAIN DELETE
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "--delete-app-data" $R1
+  ${If} ${Errors}
+    !insertmacro ${LAYOUT} "${TITLE}" "${RETAIN}"
+  ${Else}
+    !insertmacro ${LAYOUT} "${TITLE}" "${DELETE}"
+  ${EndIf}
+  ClearErrors
 !macroend
 
 !macro NaumiFunctions PREFIX MODE
+Function ${PREFIX}NaumiDrag
+  System::Call 'user32::ReleaseCapture()'
+  System::Call 'user32::PostMessageW(p $HWNDPARENT, i ${WM_SYSCOMMAND}, p 0xF012, p 0)'
+FunctionEnd
+Function ${PREFIX}NaumiMinimize
+  System::Call 'user32::PostMessageW(p $HWNDPARENT, i ${WM_SYSCOMMAND}, p 0xF020, p 0)'
+FunctionEnd
 Function ${PREFIX}NaumiNext
   SendMessage $HWNDPARENT ${WM_COMMAND} 1 0
 FunctionEnd
@@ -141,8 +223,9 @@ Function ${PREFIX}NaumiProgressShow
   !insertmacro NaumiWindowSize
   !insertmacro NaumiScale 0 0 820 520
   System::Call 'user32::SetWindowPos(p $mui.InstFilesPage, p 0, i 0, i 0, i $R6, i $R7, i 4)'
-  SetCtlColors $HWNDPARENT "26334B" "FFFFFF"
-  SetCtlColors $mui.InstFilesPage "26334B" "FFFFFF"
+  StrCpy $NaumiPage $mui.InstFilesPage
+  SetCtlColors $HWNDPARENT "1D1D1F" "FFFFFF"
+  SetCtlColors $NaumiPage "1D1D1F" "FFFFFF"
   ShowWindow $mui.InstFilesPage.Text ${SW_HIDE}
   ShowWindow $mui.InstFilesPage.ShowLogButton ${SW_HIDE}
   ShowWindow $mui.InstFilesPage.Log ${SW_HIDE}
@@ -154,31 +237,38 @@ Function ${PREFIX}NaumiProgressShow
   ShowWindow $0 ${SW_HIDE}
   GetDlgItem $0 $HWNDPARENT 3
   ShowWindow $0 ${SW_HIDE}
-  !insertmacro NaumiScale 248 258 524 8
+  !insertmacro NaumiMotion orbit -1 0
+  ${If} $NaumiMotion != 0
+    ShowWindow $mui.InstFilesPage.ProgressBar ${SW_HIDE}
+  ${EndIf}
+  !insertmacro NaumiScale 234 152 352 8
   System::Call 'user32::SetWindowPos(p $mui.InstFilesPage.ProgressBar, p 0, i $R4, i $R5, i $R6, i $R7, i 4)'
   System::Call 'uxtheme::SetWindowTheme(p $mui.InstFilesPage.ProgressBar, w "", w "")'
-  SendMessage $mui.InstFilesPage.ProgressBar ${PBM_SETBARCOLOR} 0 0xED5D31
-  !insertmacro NaumiRail $mui.InstFilesPage
-  !insertmacro NaumiNativeLabel 716 40 56 20 "${VERSION}" 9 400
+  SendMessage $mui.InstFilesPage.ProgressBar ${PBM_SETBARCOLOR} 0 0xE56D00
+  SendMessage $mui.InstFilesPage.ProgressBar ${PBM_SETBKCOLOR} 0 0xF3EFEB
   !if "${MODE}" == "install"
     !ifdef NAUMI_PRODUCT_ENGINE
       ${If} ${isUpdated}
-        !insertmacro NaumiNativeLabel 248 112 524 44 "正在更新 Naumi" 22 600
-        !insertmacro NaumiNativeLabel 248 196 524 28 "更新完成后自动打开" 10 400
-        ; Removal has no percentage: use a real native marquee, not a fake ETA.
-        System::Call 'user32::GetWindowLongW(p $mui.InstFilesPage.ProgressBar, i -16) i .r0'
-        IntOp $0 $0 | 8
-        System::Call 'user32::SetWindowLongW(p $mui.InstFilesPage.ProgressBar, i -16, i r0)'
-        SendMessage $mui.InstFilesPage.ProgressBar 0x40A 1 40
-      ${Else}
-        !insertmacro NaumiNativeLabel 248 112 524 44 "正在安装 Naumi" 22 600
+        !insertmacro NaumiHeader "软件更新"
+        !insertmacro NaumiStatus "正在更新 Naumi" "更新完成后，Naumi 会自动重新打开。"
+        ${If} $NaumiMotion == 0
+        ${AndIf} $NaumiAnimate == 1
+          System::Call 'user32::GetWindowLongW(p $mui.InstFilesPage.ProgressBar, i -16) i .r0'
+          IntOp $0 $0 | 8
+          System::Call 'user32::SetWindowLongW(p $mui.InstFilesPage.ProgressBar, i -16, i r0)'
+          SendMessage $mui.InstFilesPage.ProgressBar 0x40A 1 40
+        ${EndIf}
+        !insertmacro NaumiInteractive update
+        Return
       ${EndIf}
-    !else
-      !insertmacro NaumiNativeLabel 248 112 524 44 "正在安装 Naumi" 22 600
     !endif
+    !insertmacro NaumiHeader "安装助理"
+    !insertmacro NaumiStatus "正在安装 Naumi" "正在将应用安装到所选位置，请稍候。"
+    !insertmacro NaumiInteractive install
   !else
-    !insertmacro NaumiNativeLabel 248 112 524 44 "正在卸载 Naumi" 22 600
-    !insertmacro NaumiNativeLabel 248 196 524 28 "个人数据将保留" 10 400
+    !insertmacro NaumiHeader "卸载助理"
+    !insertmacro NaumiRemovalHeading NaumiStatus "正在卸载 Naumi" "正在移除应用，个人数据将保留。" "正在移除应用和本机应用数据。"
+    !insertmacro NaumiInteractive remove
   !endif
 FunctionEnd
 Function ${PREFIX}NaumiDone
@@ -190,21 +280,22 @@ Function ${PREFIX}NaumiDone
       ${EndIf}
     !endif
   !endif
-  !insertmacro NaumiShell
   !if "${MODE}" == "install"
-    !insertmacro NaumiLabel 248 112 524 44 "安装完成" 22 600
-    !insertmacro NaumiScale 248 196 524 28
+    !insertmacro NaumiShell "${PREFIX}" "安装助理"
+    !insertmacro NaumiStatus "安装完成" "Naumi 已安装到这台电脑，可以开始使用了。"
+    !insertmacro NaumiScale 154 396 320 28
     ${NSD_CreateCheckbox} $R4 $R5 $R6 $R7 "完成后打开 Naumi"
     Pop $NaumiRunCheck
-    SetCtlColors $NaumiRunCheck "526078" "FFFFFF"
+    SetCtlColors $NaumiRunCheck "303036" "FFFFFF"
     CreateFont $1 "Microsoft YaHei UI" 10 400
     SendMessage $NaumiRunCheck ${WM_SETFONT} $1 1
     ${NSD_Check} $NaumiRunCheck
   !else
-    !insertmacro NaumiLabel 248 112 524 44 "卸载完成" 22 600
-    !insertmacro NaumiLabel 248 196 524 28 "个人数据已保留" 10 400
+    !insertmacro NaumiShell "${PREFIX}" "卸载助理"
+    !insertmacro NaumiRemovalHeading NaumiStatus "卸载完成" "Naumi 已从这台电脑移除，个人数据已保留。" "Naumi 已从这台电脑移除。"
   !endif
-  !insertmacro NaumiButton 612 388 160 44 "完成" action-done ${PREFIX}NaumiNext
+  !insertmacro NaumiMotion complete 1 0x00130013
+  !insertmacro NaumiButton 506 388 160 44 "完成" action-done ${PREFIX}NaumiNext
   nsDialogs::Show
 FunctionEnd
 !macroend
@@ -213,6 +304,10 @@ FunctionEnd
 Function ${PREFIX}${EVENT}
   SetAutoClose false
   ${IfNot} ${Silent}
+    System::Call 'user32::FindWindowExW(p $NaumiPage, p 0, p 0, w "Naumi.Motion") p .r0'
+    ShowWindow $0 ${SW_HIDE}
+    ${NSD_Anim_Stop} $NaumiMotion
+    ShowWindow $NaumiMotion ${SW_HIDE}
     GetDlgItem $0 $HWNDPARENT 2
     EnableWindow $0 1
     ShowWindow $0 ${SW_SHOW}
@@ -315,17 +410,25 @@ Function NaumiInstall
       Abort
     ${EndIf}
   !endif
-  !insertmacro NaumiShell
-  !insertmacro NaumiLabel 248 112 524 44 "安装 Naumi" 22 600
-  !insertmacro NaumiLabel 248 190 524 24 "安装位置" 10 400
-  !insertmacro NaumiScale 248 224 428 40
-  ${NSD_CreateText} $R4 $R5 $R6 $R7 "$INSTDIR"
+  !insertmacro NaumiShell "" "安装助理"
+  !insertmacro NaumiHeading "安装 Naumi" "使用默认位置，或选择其他文件夹。"
+  !insertmacro NaumiLabel 154 220 510 24 "安装位置" 10 600 303036
+  File /oname=$PLUGINSDIR\path.bmp "${NAUMI_WIZARD_DIR}\assets\path.bmp"
+  !insertmacro NaumiScale 154 250 414 40
+  ${NSD_CreateBitmap} $R4 $R5 $R6 $R7 ""
+  Pop $2
+  System::Call 'user32::LoadImageW(p 0, w "$PLUGINSDIR\path.bmp", i 0, i $R6, i $R7, i 0x10) p .r0'
+  SendMessage $2 ${STM_SETIMAGE} 0 $0
+  !insertmacro NaumiScale 166 260 390 21
+  nsDialogs::CreateControl EDIT ${WS_CHILD}|${WS_VISIBLE}|${WS_TABSTOP}|${ES_AUTOHSCROLL} 0 $R4 $R5 $R6 $R7 "$INSTDIR"
   Pop $NaumiPathField
+  SetCtlColors $NaumiPathField "1D1D1F" "F5F6F8"
   CreateFont $1 "Microsoft YaHei UI" 10 400
   SendMessage $NaumiPathField ${WM_SETFONT} $1 1
-  !insertmacro NaumiButton 688 224 84 40 "更改" action-browse NaumiBrowse
-  !insertmacro NaumiButton 248 388 88 44 "取消" action-cancel NaumiCancel
-  !insertmacro NaumiButton 612 388 160 44 "安装 Naumi" action-install NaumiNext
+  System::Call 'user32::SetWindowPos(p $2, p 1, i 0, i 0, i 0, i 0, i 19)'
+  !insertmacro NaumiButton 582 250 84 40 "更改" action-browse NaumiBrowse
+  !insertmacro NaumiButton 406 388 88 44 "取消" action-cancel NaumiCancel
+  !insertmacro NaumiButton 506 388 160 44 "安装 Naumi" action-install NaumiNext
   nsDialogs::Show
 FunctionEnd
 Function NaumiInstallLeave
@@ -366,11 +469,12 @@ FunctionEnd
 
 !macro NaumiUninstallPage PREFIX
 Function ${PREFIX}NaumiConfirm
-  !insertmacro NaumiShell
-  !insertmacro NaumiLabel 248 112 524 44 "卸载 Naumi" 22 600
-  !insertmacro NaumiLabel 248 196 524 28 "个人数据将保留" 10 400
-  !insertmacro NaumiButton 248 388 88 44 "取消" action-cancel ${PREFIX}NaumiCancel
-  !insertmacro NaumiButton 612 388 160 44 "卸载 Naumi" action-uninstall ${PREFIX}NaumiNext
+  !insertmacro NaumiShell "${PREFIX}" "卸载助理"
+  !insertmacro NaumiRemovalHeading NaumiHeading "要卸载 Naumi 吗？" "这会移除应用和快捷方式，个人数据将保留。" "这会移除应用、快捷方式和本机应用数据。此操作无法撤销。"
+  !insertmacro NaumiLabel 154 220 510 24 "应用位置" 10 600 303036
+  !insertmacro NaumiLabel 154 252 510 70 "$INSTDIR" 10 400 606169
+  !insertmacro NaumiButton 406 388 88 44 "取消" action-cancel ${PREFIX}NaumiCancel
+  !insertmacro NaumiButton 506 388 160 44 "卸载 Naumi" action-uninstall ${PREFIX}NaumiNext
   nsDialogs::Show
 FunctionEnd
 !macroend

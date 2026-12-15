@@ -55,10 +55,23 @@ test('ZIP extraction admission is derived from real payload paths before any fil
  assert(source.includes('$1 > ${NAUMI_MAX_INSTALLDIR_CHARS}'));assert(source.includes('installer-path-budget.nsh'));
 });
 test('one light layout scales geometry and uses high resolution branded assets',()=>{
- for(const s of ['MUI_BGCOLOR FFFFFF','GetDpiForWindow','NaumiScale','820 520','NaumiRail','Microsoft YaHei UI'])assert(source.includes(s));
- const assets={'logo.bmp':[88,88],'rail.bmp':[432,1040],'action-install.bmp':[320,88],'action-browse.bmp':[168,80]};
+ for(const s of ['MUI_BGCOLOR FFFFFF','GetDpiForWindow','NaumiScale','820 520','NaumiHeader','Microsoft YaHei UI'])assert(source.includes(s));
+ assert(!source.includes('NaumiRail'));
+ const assets={'logo.bmp':[88,88],'path.bmp':[828,80],'action-install.bmp':[320,88],'action-browse.bmp':[168,80]};
  for(const [file,[w,h]]of Object.entries(assets)){const b=fs.readFileSync(path.join(root,'desktop/installer/assets',file));assert.equal(b.toString('ascii',0,2),'BM');assert.equal(b.readInt32LE(18),w);assert.equal(b.readInt32LE(22),h);}
- for(const dpi of [96,120,144,192]){const scale=v=>Math.trunc(v*dpi/96);assert(scale(612)+scale(160)<scale(820));assert(scale(388)+scale(44)<scale(520));}
+ for(const dpi of [96,120,144,192]){const scale=v=>Math.trunc(v*dpi/96);assert(Math.abs(scale(154)*2+scale(512)-scale(820))<=1);assert(scale(506)+scale(160)<scale(820));assert(scale(388)+scale(44)<scale(520));}
+});
+test('only a visible busy page mounts the local motion host, with a native fallback',()=>{
+ const host=read('desktop/installer/MotionWindow.cs');
+ const progress=source.slice(source.indexOf('Function ${PREFIX}NaumiProgressShow'),source.indexOf('Function ${PREFIX}NaumiDone'));
+ for(const mode of ['install','remove','update'])assert(progress.includes('!insertmacro NaumiInteractive '+mode));
+ assert.match(source,/!macro NaumiInteractive MODE[\s\S]*?\$\{IfNot\} \$\{Silent\}[\s\S]*?Exec '.*NaumiMotion\.exe/);
+ assert(progress.includes('NaumiMotion orbit -1 0'));
+ assert(host.includes('GetWindowThreadProcessId(page, out owner)'));assert(host.includes('!IsWindowVisible(page)'));
+ assert(host.includes('AreHostObjectsAllowed = false'));
+ assert.deepEqual([...host.matchAll(/PostMessage\(wizard, 0x112, (0x\w+), 0\)/g)].map(m=>m[1]),['0xf020','0xf012']);
+ assert(source.includes('0xFF3FFFFF'));assert(!source.includes('0xF030'));
+ assert(!host.includes('Process.Start('));assert(!host.includes('Navigate("http'));
 });
 test('maintenance gate, user data retention, product identity and package staging stay enabled',()=>{
  const hook=read('desktop/installer/maintenance.nsh');
