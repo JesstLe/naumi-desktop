@@ -1,6 +1,55 @@
 'use strict';
 const $=id=>document.getElementById(id),api=window.naumiDesktop;
-const messages={IDENTITY_LOCAL_CLAIM_REQUIRED:'请确认当前本地工作台的账号归属。',IDENTITY_LOCAL_ACCOUNT_MISMATCH:'此本地工作台已关联其他账号，请使用该账号登录。',IDENTITY_LOCAL_OWNER_INVALID:'本地账号归属记录需要核对。',IDENTITY_ORIGIN_INVALID:'请输入有效的 Naumi HTTPS 地址。',IDENTITY_INPUT_INVALID:'请填写账号和密码。',IDENTITY_CREDENTIALS_INVALID:'账号或密码不正确，请重新输入。',IDENTITY_DUPLICATE_FLOWER_NAME:'存在重名花名，请改用企业账号登录。',IDENTITY_VAULT_UNAVAILABLE:'系统凭据加密存储暂不可用，请检查 Windows 登录状态。',IDENTITY_ACCOUNT_UNAVAILABLE:'账号已停用或暂不可用，请联系管理员。',IDENTITY_RATE_LIMITED:'登录尝试过于频繁，请稍后再试。',IDENTITY_LOGIN_REQUIRED:'登录状态已失效，请重新登录。',IDENTITY_UNAVAILABLE:'企业认证服务暂未连接，请检查网络后重试。',IDENTITY_RESPONSE_INVALID:'此地址未提供兼容的 Naumi 认证服务。',IDENTITY_RESPONSE_TOO_LARGE:'认证服务响应异常，请稍后重试。',IDENTITY_ALREADY_SIGNED_IN:'请先退出当前账号。',ACCOUNT_MODEL_ACCOUNT_DISABLED:'当前员工账号已停用，无法获取模型配置。',ACCOUNT_MODEL_LOGIN_REQUIRED:'认证已过期，请重新登录。',ACCOUNT_MODEL_UNAVAILABLE:'模型配置服务暂未就绪，请稍后重试。',WORKSPACE_RUNNING_TASKS:'请先结束当前运行任务，再切换账号。',WORKSPACE_OPERATIONS_IN_FLIGHT:'当前操作尚未完成，请稍后再试。',IDENTITY_MANAGED_ORIGIN:'此设备的账号服务由管理员配置。'};
+const messages={IDENTITY_LOCAL_CLAIM_REQUIRED:'请确认当前本地工作台的账号归属。',IDENTITY_LOCAL_ACCOUNT_MISMATCH:'此本地工作台已关联其他账号，请使用该账号登录。',IDENTITY_LOCAL_OWNER_INVALID:'本地账号归属记录需要核对。',IDENTITY_ORIGIN_INVALID:'请输入有效的 Naumi HTTPS 地址。',IDENTITY_INPUT_INVALID:'请填写账号和密码。',IDENTITY_CREDENTIALS_INVALID:'账号或密码不正确，请重新输入。',IDENTITY_DUPLICATE_FLOWER_NAME:'存在重名花名，请改用企业账号登录。',IDENTITY_VAULT_UNAVAILABLE:'系统凭据加密存储暂不可用，请检查 Windows 登录状态。',IDENTITY_ACCOUNT_UNAVAILABLE:'账号已停用或暂不可用，请联系管理员。',IDENTITY_RATE_LIMITED:'登录尝试过于频繁，请稍后再试。',IDENTITY_LOGIN_REQUIRED:'登录状态已失效，请重新登录。',IDENTITY_UNAVAILABLE:'企业认证服务暂未连接，请检查网络后重试。',IDENTITY_RESPONSE_INVALID:'此地址未提供兼容的 Naumi 认证服务。',IDENTITY_RESPONSE_TOO_LARGE:'认证服务响应异常，请稍后重试。',IDENTITY_ALREADY_SIGNED_IN:'请先退出当前账号。',ACCOUNT_MODEL_ACCOUNT_DISABLED:'当前员工账号已停用，无法获取模型配置。',ACCOUNT_MODEL_LOGIN_REQUIRED:'认证已过期，请重新登录。',ACCOUNT_MODEL_UNAVAILABLE:'模型配置服务暂未就绪，请稍后重试。',WORKSPACE_RUNNING_TASKS:'请先结束当前运行任务，再切换账号。',WORKSPACE_OPERATIONS_IN_FLIGHT:'当前操作尚未完成，请稍后再试。',IDENTITY_MANAGED_ORIGIN:'此设备的账号服务由管理员配置。',LEGACY_PROFILE_BACKEND_RUNNING:'检测到旧版后台仍在运行，请先退出旧客户端后再恢复历史数据。',LEGACY_PROFILE_ALREADY_CLAIMED:'该旧版账号的历史数据已绑定到其他中台账号。',LEGACY_PROFILE_ALREADY_LINKED:'当前账号已完成过旧版数据恢复。',LEGACY_PROFILE_NOT_FOUND:'未找到该旧版账号目录，请刷新后重试。',LEGACY_PROFILE_INVALID:'请先选择一个要恢复的旧版账号。',LEGACY_PROFILE_MIGRATION_UNSUPPORTED:'当前登录模式不支持旧版账号恢复。'};
+let currentLegacyProfiles=[];
+function formatLegacyMeta(p){
+ const parts=[];
+ if(p.sessionCount>0)parts.push(`${p.sessionCount} 条历史会话`);
+ if(p.hasBots)parts.push('含 Bot/记忆');
+ if(p.lastActiveAt){try{parts.push('最近使用 '+new Date(p.lastActiveAt).toLocaleDateString());}catch{}}
+ return parts.join(' · ')||'含旧版工作区数据';
+}
+function selectedLoginLegacyId(){
+ if($('legacy-profile-login-row').hidden)return '';
+ if(!$('legacy-profile-single').hidden)return $('legacy-profile-check').checked?(currentLegacyProfiles[0]?.profileId||''):'';
+ if(!$('legacy-profile-multi').hidden)return $('legacy-profile-select').value||'';
+ return '';
+}
+function renderLegacyUI(state,isMP){
+ currentLegacyProfiles=Array.isArray(state.legacyProfiles)?state.legacyProfiles:[];
+ const showLoginPicker=isMP&&!state.user&&!state.legacyClaimRequired&&currentLegacyProfiles.length>0;
+ $('legacy-profile-login-row').hidden=!showLoginPicker;
+ $('legacy-profile-single').hidden=!(showLoginPicker&&currentLegacyProfiles.length===1);
+ $('legacy-profile-multi').hidden=!(showLoginPicker&&currentLegacyProfiles.length>1);
+ if(showLoginPicker&&currentLegacyProfiles.length===1){
+  const p=currentLegacyProfiles[0];
+  $('legacy-profile-single-label').textContent=`恢复旧版账号 ${p.email}（${formatLegacyMeta(p)}）`;
+ }else if(showLoginPicker&&currentLegacyProfiles.length>1){
+  const sel=$('legacy-profile-select');sel.replaceChildren();
+  const none=document.createElement('option');none.value='';none.textContent='暂不恢复（新建空白工作台）';sel.append(none);
+  for(const p of currentLegacyProfiles){
+   const opt=document.createElement('option');opt.value=p.profileId;opt.textContent=`${p.email}（${formatLegacyMeta(p)}）`;sel.append(opt);
+  }
+ }
+ const showSignedInMigrate=Boolean(isMP&&state.user&&currentLegacyProfiles.length>0&&!state.migratedFrom);
+ const promptMode=Boolean(showSignedInMigrate&&state.legacyMigrationPrompt);
+ $('legacy-migrate-panel').hidden=!showSignedInMigrate;
+ $('legacy-migrate-skip').hidden=!promptMode;
+ $('legacy-migrate-panel').querySelector('h3').hidden=promptMode;
+ if(showSignedInMigrate){
+  const list=$('legacy-migrate-list');list.replaceChildren();
+  currentLegacyProfiles.forEach((p,idx)=>{
+   const lbl=document.createElement('label');lbl.className='legacy-migrate-option';
+   const radio=document.createElement('input');radio.type='radio';radio.name='legacy-migrate-choice';radio.value=p.profileId;
+   if(idx===0)radio.checked=true;
+   const text=document.createElement('span');
+   const strong=document.createElement('strong');strong.textContent=p.email;
+   const small=document.createElement('small');small.textContent=formatLegacyMeta(p);
+   text.append(strong,small);lbl.append(radio,text);list.append(lbl);
+  });
+ }
+ return promptMode;
+}
 function error(code){$('error').textContent=messages[code]||'操作尚未完成，请稍后重试。';}
 function busy(value){for(const b of document.querySelectorAll('button'))b.disabled=value;for(const a of document.querySelectorAll('.auth-option'))a.setAttribute('aria-disabled',String(value));document.querySelector('.auth-liquid-options').setAttribute('aria-busy',String(value));}
 async function refresh(){
@@ -30,13 +79,28 @@ async function refresh(){
  $('origin').readOnly=state.managed||!!state.user;
  $('server-row').hidden=!!state.origin;
  $('login').hidden=!!state.user;
- $('signed-in').hidden=!state.user;
- $('title').textContent=state.user?(isMP?'企业员工账号':'Naumi 账号'):(isMP?'企业中台登录':'登录工作空间');
- if(state.user){$('name').textContent=state.user.name;$('email').textContent=state.user.email;}
+ const promptMode=renderLegacyUI(state,isMP);
+ $('signed-in').hidden=!state.user||promptMode;
+ $('title').textContent=promptMode?'恢复旧版历史会话':state.user?(isMP?'企业员工账号':'Naumi 账号'):(isMP?'企业中台登录':'登录工作空间');
+ if(state.user){$('name').textContent=state.user.name;$('email').textContent=state.migratedFrom?`${state.user.email} · 已恢复 ${state.migratedFrom}`:state.user.email;}
  else (state.origin?$('account'):$('origin')).focus();
  if(state.error)error(state.error);
 }
-$('login').addEventListener('submit',async event=>{event.preventDefault();busy(true);$('error').textContent='';const password=$('password').value;try{const result=await api.loginIdentity({origin:$('origin').value,account:$('account').value,password,claimLocal:$('legacy-claim').checked});if(!result.ok)error(result.error);}catch{error('IDENTITY_UNAVAILABLE');}finally{$('password').value='';$('password').type='password';$('show-password').setAttribute('aria-pressed','false');$('show-password').setAttribute('aria-label','显示密码');busy(false);}});
+$('login').addEventListener('submit',async event=>{event.preventDefault();busy(true);$('error').textContent='';const password=$('password').value;const legacyProfileId=selectedLoginLegacyId();try{const result=await api.loginIdentity({origin:$('origin').value,account:$('account').value,password,claimLocal:$('legacy-claim').checked,...(legacyProfileId?{legacyProfileId}:{})});if(!result.ok)error(result.error);}catch{error('IDENTITY_UNAVAILABLE');}finally{$('password').value='';$('password').type='password';$('show-password').setAttribute('aria-pressed','false');$('show-password').setAttribute('aria-label','显示密码');busy(false);}});
+$('legacy-migrate-confirm').addEventListener('click',async()=>{
+ const picked=document.querySelector('input[name="legacy-migrate-choice"]:checked')?.value||'';
+ if(!picked){error('LEGACY_PROFILE_INVALID');return;}
+ busy(true);$('error').textContent='';
+ try{const result=await api.migrateLegacyProfile(picked);if(!result.ok)error(result.error);}
+ catch{error('IDENTITY_UNAVAILABLE');}
+ finally{busy(false);}
+});
+$('legacy-migrate-skip').addEventListener('click',async()=>{
+ busy(true);$('error').textContent='';
+ try{await api.dismissLegacyProfile();}
+ catch{error('IDENTITY_UNAVAILABLE');}
+ finally{busy(false);}
+});
 $('resume').addEventListener('click',()=>api.resumeIdentity());
 $('logout').addEventListener('click',async()=>{busy(true);try{const result=await api.logoutIdentity();if(!result.ok)error(result.error);else await refresh();}catch{error('IDENTITY_UNAVAILABLE');}finally{busy(false);}});
 refresh().catch(()=>error('IDENTITY_UNAVAILABLE'));

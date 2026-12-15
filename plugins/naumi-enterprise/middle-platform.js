@@ -14,7 +14,7 @@ export function createMiddlePlatformTool(runtime) {
   return defineTool({
     name: 'naumi_middle_platform',
     description:
-      'Naumi 多渠道电商企业中台官方互通工具（v0.4.32）。支持：查询中台连接状态(status)、拉取零密钥模型清单(list_models)、列出并调用受 @MallDataScope 数据权限保护的中台原生工具(list_tools/invoke_tool，如查经营利润/查库存/建钉钉协作任务/查知识库SOP)、同步企业 AI 技能库(sync_skills)、将本机采集的 VOC 评价/RPA 投流/选品情报回流中台(ingest_voc/ingest_ad_spend/ingest_market_intel)、以及经用户明确确认后的工作流归档(archive_session)。严禁泄露或猜测任何令牌密钥。',
+      'Naumi 多渠道电商企业中台官方互通工具（v0.4.33）。支持：查询中台连接状态(status)、拉取零密钥模型清单(list_models)、列出并调用受 @MallDataScope 数据权限保护的中台原生工具(list_tools/invoke_tool，如查经营利润/查库存/建钉钉协作任务/查知识库SOP)、同步企业 AI 技能库(sync_skills)、将本机采集的 VOC 评价/RPA 投流/选品情报回流中台(ingest_voc/ingest_ad_spend/ingest_market_intel)、以及经用户明确确认后的工作流归档(archive_session)。严禁泄露或猜测任何令牌密钥。',
     parameters: {
       action: { type: 'string', enum: MIDDLE_PLATFORM_ACTIONS, required: true },
       toolName: { type: 'string' },

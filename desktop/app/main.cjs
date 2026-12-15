@@ -271,6 +271,25 @@ app.whenReady().then(async()=>{
   catch(error){const code=/^(WORKSPACE|INSTALL)_[A-Z_]+$/.test(error.message)?error.message:'WORKSPACE_ACTIVITY_UNKNOWN';if(process.env.NAUMI_TEST_HIDDEN!=='1')await dialog.showMessageBox(window,{type:'info',buttons:['返回工作台'],message:'请先结束当前运行任务和操作，再管理账号'});return {ok:false,error:code};}
  });
  ipcMain.handle('naumi:identity-resume',e=>{if(!accountPage(e)||!identityRuntime?.active)throw Error('INVALID_DESKTOP_SENDER');void showStartup().then(()=>boot());return {ok:true};});
+ ipcMain.handle('naumi:identity-dismiss-legacy',e=>{if(!accountPage(e)||!identityRuntime?.active)throw Error('INVALID_DESKTOP_SENDER');identityRuntime.dismissStandaloneLegacy();void showStartup().then(()=>boot());return {ok:true};});
+ ipcMain.handle('naumi:identity-migrate-legacy',async(e,input)=>{
+  if(!accountPage(e)||!identityRuntime?.active)throw Error('INVALID_DESKTOP_SENDER');
+  if(connecting||booting||closing)return {ok:false,error:'IDENTITY_BUSY'};
+  connecting=true;let ticket=null;
+  try{
+   await assertAccountIdle();
+   if(backend?.owned){ticket=randomUUID().replaceAll('-','')+randomUUID().replaceAll('-','');await performMaintenance('quiesce',ticket,{accountTransition:true});await stopBackend(backend);backend=null;}
+   extensionPopup?.close();browserManager?.close();await browserExtensions?.close();browserExtensions=null;if(guests)guests.extensions=null;
+   await bridge?.close();bridge=null;await creation.release();mpRealtime?.stop();mpRealtime=null;middlePlatform?.disconnect();middlePlatform=null;
+   const {active,result}=identityRuntime.migrateStandaloneLegacy(input?.legacyProfileId);
+   enterprise=null;settings=null;identityUserData=active.root;maintenanceTicket=null;maintenanceUntil=0;
+   void showStartup().then(()=>boot());
+   return {ok:true,migratedFrom:result.sourceEmail,copiedSessions:result.mergeResult?.copiedSessions??0};
+  }catch(error){
+   if(ticket&&backend?.owned)await performMaintenance('resume',ticket).catch(()=>{});
+   return {ok:false,error:/^(IDENTITY|LEGACY_PROFILE|WORKSPACE|INSTALL|BACKEND)_[A-Z_]+$/.test(error.message)?error.message:'IDENTITY_UNAVAILABLE'};
+  }finally{connecting=false;}
+ });
  ipcMain.handle('naumi:identity-logout',async e=>{
   if(!accountPage(e)||!identityRuntime)throw Error('INVALID_DESKTOP_SENDER');if(connecting||booting||closing)return {ok:false,error:'IDENTITY_BUSY'};
   connecting=true;let ticket=null;
@@ -376,6 +395,7 @@ async function boot(){
     identityRuntime??=new IdentityRuntime({userData:app.getPath('userData'),sessionFor:name=>session.fromPartition(name),managedOrigin:process.env.NAUMI_IDENTITY_ORIGIN??(app.isPackaged?DEFAULT_IDENTITY_ORIGIN:''),legacyHome:candidate.isolated?undefined:candidate.home,authMode:middlePlatformModels?'middle-platform':'canvas',safeStorage});
     const active=await identityRuntime.restore();
     if(!active){await window.loadFile(path.join(__dirname,'identity.html'));if(backgroundLaunch&&process.env.NAUMI_TEST_HIDDEN!=='1')showMainWindow();return;}
+    if(candidate.isolated&&identityRuntime.status().legacyMigrationPrompt){await window.loadFile(path.join(__dirname,'identity.html'));if(backgroundLaunch&&process.env.NAUMI_TEST_HIDDEN!=='1')showMainWindow();return;}
     identityUserData=active.root;
     if(candidate.isolated)settings=platformPreview?localSettings(accountApp(),{platformPreview}):localSettings(accountApp());else settings=candidate;
    }else settings=candidate;

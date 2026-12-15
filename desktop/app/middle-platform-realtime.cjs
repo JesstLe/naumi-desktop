@@ -26,7 +26,7 @@ class MiddlePlatformRealtimeClient {
     getAuth,
     deviceId,
     deviceName = os.hostname(),
-    clientVersion = '0.4.32',
+    clientVersion = '0.4.33',
     onCommand,
     onStateChange = () => {},
     onUnauthorized = () => {},
@@ -38,7 +38,7 @@ class MiddlePlatformRealtimeClient {
     this.getAuth = getAuth;
     this.deviceId = String(deviceId || '').trim();
     this.deviceName = String(deviceName || 'Naumi-Desktop').slice(0, 96);
-    this.clientVersion = String(clientVersion || '0.4.32').slice(0, 32);
+    this.clientVersion = String(clientVersion || '0.4.33').slice(0, 32);
     this.onCommand = onCommand;
     this.onStateChange = onStateChange;
     this.onUnauthorized = onUnauthorized;

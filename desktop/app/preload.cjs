@@ -39,6 +39,8 @@ contextBridge.exposeInMainWorld('naumiDesktop',{
   openIdentity:()=>ipcRenderer.invoke('naumi:identity-open'),
   logoutIdentity:()=>ipcRenderer.invoke('naumi:identity-logout'),
   resumeIdentity:()=>ipcRenderer.invoke('naumi:identity-resume'),
+  migrateLegacyProfile:legacyProfileId=>ipcRenderer.invoke('naumi:identity-migrate-legacy',{legacyProfileId}),
+  dismissLegacyProfile:()=>ipcRenderer.invoke('naumi:identity-dismiss-legacy'),
   cloud:value=>ipcRenderer.invoke('naumi:cloud',value),
   creation:value=>ipcRenderer.invoke('naumi:creation',value),
   background:{
