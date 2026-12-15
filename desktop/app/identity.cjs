@@ -4,6 +4,7 @@
 const fs=require('node:fs'),path=require('node:path'),{createHash}=require('node:crypto');
 const {atomic,exists}=require('./profile.cjs');
 const {enterpriseOrigin}=require('./enterprise.cjs');
+const {readProfileLink}=require('./legacy-profile-migration.cjs');
 const MAX_JSON=64*1024;
 const MIDDLE_PLATFORM_IDENTITY_ORIGIN='https://zt.naumi.top';
 const MP_AUTH_FILE='naumi-middle-platform-auth.json';
@@ -54,7 +55,9 @@ function bindAccount(userData,origin,value){
  if(old&&JSON.stringify(old)!==JSON.stringify(owner))throw Error('IDENTITY_OWNER_MISMATCH');
  if(!old)atomic(file,owner);
  atomic(path.join(userData,'naumi-identity.json'),{version:1,origin,...(user.authMode==='middle-platform'?{authMode:'middle-platform'}:{})});
- return {origin,user,profileId:profile.id,root:profile.root};
+ const linked=readProfileLink(profile.root,origin,user.subject);
+ if(linked)return {origin,user,profileId:linked.profileId,root:linked.root,canonicalProfileId:profile.id,canonicalRoot:profile.root,migratedFrom:linked.migratedFrom};
+ return {origin,user,profileId:profile.id,root:profile.root,canonicalProfileId:profile.id,canonicalRoot:profile.root,migratedFrom:''};
 }
 function sessionPartition(origin){return 'persist:naumi-identity-'+createHash('sha256').update(identityOrigin(origin)).digest('hex');}
 async function json(response){
@@ -117,7 +120,7 @@ class MiddlePlatformIdentitySession{
   try{const t=this.safeStorage.decryptString(Buffer.from(record.value,'base64'));return t&&!/\s/.test(t)?t:null;}catch{return null;}
  }
  async _request(endpoint,{method='GET',body,token}={}){
-  const headers={Accept:'application/json','User-Agent':'Mozilla/5.0 NaumiDesktop/0.4.32',...(method==='POST'?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})};
+  const headers={Accept:'application/json','User-Agent':'Mozilla/5.0 NaumiDesktop/0.4.33',...(method==='POST'?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})};
   try{
    return await this.fetcher(this.origin+endpoint,{method,...(body!==undefined?{body:JSON.stringify(body)}:{}),redirect:'error',cache:'no-store',headers,signal:AbortSignal.timeout(15000)});
   }catch{throw Error('IDENTITY_UNAVAILABLE');}
