@@ -73,6 +73,16 @@ test('only a visible busy page mounts the local motion host, with a native fallb
  assert(source.includes('0xFF3FFFFF'));assert(!source.includes('0xF030'));
  assert(!host.includes('Process.Start('));assert(!host.includes('Navigate("http'));
 });
+test('progress keeps native window controls until WebView2 is visible and releases capture before dragging',()=>{
+ const host=read('desktop/installer/MotionWindow.cs');
+ const build=read('desktop/scripts/build-installer-motion.ps1');
+ assert.match(host,/MountHeader\(page, bounds\.Width, minimize, move\);[\s\S]*?CoreWebView2Environment\.CreateAsync/);
+ assert.match(host,/controller\.IsVisible = true;[\s\S]*?header\.Hide\(\);/);
+ assert.match(host,/view\.ProcessFailed[\s\S]*?header\.Show\(\);/);
+ assert.match(host,/ReleaseCapture\(\);\s*PostMessage\(wizard, 0x112, 0xf012, 0\)/);
+ assert(host.includes('button.Click += (s,e) => minimize()'));
+ assert(build.includes('action-minimize.bmp') && build.includes('/resource:$minimize,minimize.bmp'));
+});
 test('maintenance gate, user data retention, product identity and package staging stay enabled',()=>{
  const hook=read('desktop/installer/maintenance.nsh');
  for(const s of ['!macro customCheckAppRunning','SetErrorLevel 42','installer-preflight.cjs','!macro customInstall','!macro customUnInstall'])assert(hook.includes(s));

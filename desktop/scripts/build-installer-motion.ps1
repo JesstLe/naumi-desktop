@@ -19,8 +19,10 @@ try {
 
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework/v4.0.30319/csc.exe'
 $source = (Resolve-Path (Join-Path $PSScriptRoot '../installer/MotionWindow.cs')).Path
+$minimize = Join-Path $PSScriptRoot '../installer/assets/action-minimize.bmp'
 & $compiler /nologo /target:winexe /platform:x86 /codepage:65001 /optimize+ `
     "/reference:$OutputDir/Microsoft.Web.WebView2.Core.dll" `
+    "/resource:$minimize,minimize.bmp" `
     "/resource:$OutputDir/motion.html,motion.html" "/out:$OutputDir/NaumiMotion.exe" `
     $source
 if ($LASTEXITCODE -ne 0) { throw 'INSTALLER_MOTION_BUILD_FAILED' }
