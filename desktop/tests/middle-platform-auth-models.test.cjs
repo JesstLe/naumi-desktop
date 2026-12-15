@@ -383,3 +383,50 @@ test('legacy 47 workspace migrates cleanly to middle-platform on confirmation an
     f.close();
   }
 });
+
+test('middle-platform edition disables legacy connect.html entrypoints and never traps logged-in users', () => {
+  const { legacyEnterpriseConnectionAllowed } = require('../app/enterprise-defaults.cjs');
+  assert.equal(legacyEnterpriseConnectionAllowed({ isolated: true, middlePlatformModels: false, authMode: 'canvas' }), true);
+  assert.equal(legacyEnterpriseConnectionAllowed({ isolated: true, middlePlatformModels: false, authMode: '' }), true);
+  assert.equal(legacyEnterpriseConnectionAllowed({ isolated: true, middlePlatformModels: true, authMode: '' }), false);
+  assert.equal(legacyEnterpriseConnectionAllowed({ isolated: true, middlePlatformModels: false, authMode: 'middle-platform' }), false);
+  assert.equal(legacyEnterpriseConnectionAllowed({ isolated: false, middlePlatformModels: false, authMode: 'canvas' }), false);
+
+  // Verify preload.cjs dynamically hides connectionSettings only when --naumi-middle-platform is passed
+  const vm = require('node:vm');
+  const preloadSrc = fs.readFileSync(path.join(__dirname, '../app/preload.cjs'), 'utf8');
+  function loadPreload(argv) {
+    const exposed = {};
+    const mockElectron = {
+      contextBridge: { exposeInMainWorld: (name, api) => { exposed[name] = api; } },
+      ipcRenderer: { invoke: async () => null, on: () => {}, removeListener: () => {} },
+      webUtils: { getPathForFile: () => '' },
+    };
+    const sandbox = {
+      require: id => (id === 'electron' ? mockElectron : require(id)),
+      process: { argv },
+      console,
+    };
+    vm.runInNewContext(preloadSrc, sandbox, { filename: 'preload.cjs' });
+    return exposed.naumiDesktop;
+  }
+  const mpDesktop = loadPreload(['electron', '--naumi-desktop-version=0.4.30', '--naumi-middle-platform']);
+  assert.equal('connectionSettings' in mpDesktop, false);
+  const legacyDesktop = loadPreload(['electron', '--naumi-desktop-version=0.4.30']);
+  assert.equal(typeof legacyDesktop.connectionSettings, 'function');
+
+  // Verify main.cjs, startup.js and connect.js wiring
+  const mainSrc = fs.readFileSync(path.join(__dirname, '../app/main.cjs'), 'utf8');
+  assert(mainSrc.includes("...middlePlatformModels?['--naumi-middle-platform']:[]"));
+  assert(mainSrc.includes("if(!legacyEnterpriseConnection())return {available:false,canResume};"));
+  assert(mainSrc.includes("if(!legacyEnterpriseConnection())return {ok:false,error:'WORKSPACE_SETTINGS_UNAVAILABLE'};"));
+  assert(mainSrc.includes("middlePlatformModels?'identity.html':'connect.html'"));
+  assert(mainSrc.includes('void showStartup().then(()=>boot());'));
+
+  const startupSrc = fs.readFileSync(path.join(__dirname, '../app/startup.js'), 'utf8');
+  assert(startupSrc.includes('if(error&&window.naumiDesktop.connectionSettings)'));
+
+  const connectSrc = fs.readFileSync(path.join(__dirname, '../app/connect.js'), 'utf8');
+  assert(connectSrc.includes('if(!state.available&&state.canResume){void window.naumiDesktop.resumeWorkspace();return;}'));
+  assert(connectSrc.includes('back.hidden=!(state.configured||state.canResume);'));
+});

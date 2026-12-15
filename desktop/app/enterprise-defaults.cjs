@@ -40,4 +40,7 @@ function allowedEnterpriseNavigation(origin,value){
    (/^\/api\/identity\/(?:auth|session\/end)(?:\/|$)/.test(url.pathname)||interaction.test(url.pathname)||signIn);
  }catch{return false;}
 }
-module.exports={DEFAULT_ENTERPRISE_ORIGIN,CENTRAL_IDENTITY_ORIGIN,enterpriseConnection,allowedEnterpriseNavigation};
+function legacyEnterpriseConnectionAllowed({isolated=false,middlePlatformModels=false,authMode=''}={}){
+ return Boolean(isolated)&&!middlePlatformModels&&authMode!=='middle-platform';
+}
+module.exports={DEFAULT_ENTERPRISE_ORIGIN,CENTRAL_IDENTITY_ORIGIN,enterpriseConnection,allowedEnterpriseNavigation,legacyEnterpriseConnectionAllowed};
