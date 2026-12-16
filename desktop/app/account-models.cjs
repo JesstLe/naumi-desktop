@@ -21,8 +21,22 @@ function validDirectBaseURL(value){
   return !u.username&&!u.password&&!u.search&&!u.hash&&(u.protocol==='https:'||(u.protocol==='http:'&&['localhost','127.0.0.1'].includes(u.hostname)));
  }catch{return false;}
 }
+const PERMANENT_BOOTSTRAP_ERRORS=new Set([
+ 'ACCOUNT_MODEL_LOGIN_REQUIRED',
+ 'ACCOUNT_MODEL_ACCOUNT_DISABLED',
+ 'ACCOUNT_MODEL_SERVICE_REQUIRED',
+ 'ACCOUNT_MODEL_ACCOUNT_CHANGED',
+ 'ACCOUNT_MODEL_REVISION_ROLLBACK',
+ 'ACCOUNT_MODEL_STATE_INVALID',
+]);
+const RETRYABLE_BOOTSTRAP_ERRORS=new Set([
+ 'ACCOUNT_MODEL_UNAVAILABLE',
+ 'ACCOUNT_MODEL_PROVISION_FAILED',
+ 'ACCOUNT_MODEL_REFRESH_TIMEOUT',
+]);
+const sleep=ms=>new Promise(resolve=>{const t=setTimeout(resolve,ms);t.unref?.();});
 class AccountModelsSession{
- constructor({identity,clock=Date.now,fetcher=null}){Object.assign(this,{identity,clock,fetcher});this.running=0;this.value=null;this.owner=null;this.flight=null;}
+ constructor({identity,clock=Date.now,fetcher=null,retryDelays=[700],timeoutMs=18000}){Object.assign(this,{identity,clock,fetcher,retryDelays,timeoutMs});this.running=0;this.value=null;this.owner=null;this.flight=null;}
  async bootstrap({force=false}={}){
   const runtime=this.identity(),active=runtime?.active;if(!active||!runtime.client){this.value=null;throw Error('ACCOUNT_MODEL_LOGIN_REQUIRED');}
   if(this.owner!==active){this.owner=active;this.value=null;}
@@ -51,30 +65,44 @@ class AccountModelsSession{
     const jwt=runtime.client.getToken?.();
     if(!jwt){this.value=null;throw Error('ACCOUNT_MODEL_LOGIN_REQUIRED');}
     const doFetch=this.fetcher??runtime.client.fetcher??globalThis.fetch;
-    const response=await doFetch(active.origin+'/api/open/desktop/models/bootstrap',{method:'POST',redirect:'error',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json',Authorization:'Bearer '+jwt,'User-Agent':'Mozilla/5.0 NaumiDesktop/0.4.34'},body:JSON.stringify({deviceId}),signal:AbortSignal.timeout(18000)});
-    if(this.identity()!==runtime||runtime.active!==active)throw Error('ACCOUNT_MODEL_ACCOUNT_CHANGED');
-    if(response.status===401){await response.body?.cancel().catch(()=>{});this.value=null;throw Error('ACCOUNT_MODEL_LOGIN_REQUIRED');}
-    if(response.status===403){await response.body?.cancel().catch(()=>{});this.value=null;throw Error('ACCOUNT_MODEL_ACCOUNT_DISABLED');}
-    if(response.status===404){await response.body?.cancel().catch(()=>{});this.value=null;throw Error('ACCOUNT_MODEL_SERVICE_REQUIRED');}
-    if(!response.headers.get('content-type')?.includes('application/json'))throw Error('ACCOUNT_MODEL_RESPONSE_INVALID');
-    let n=0,chunks=[];for await(const c of response.body){n+=c.length;if(n>524288)throw Error('ACCOUNT_MODEL_RESPONSE_TOO_LARGE');chunks.push(Buffer.from(c));}
-    let body;try{body=JSON.parse(Buffer.concat(chunks));}catch{throw Error('ACCOUNT_MODEL_RESPONSE_INVALID');}
-    if(!response.ok||body?.code!==200){
-     this.value=null;
-     if(body?.code===401)throw Error('ACCOUNT_MODEL_LOGIN_REQUIRED');
-     if(body?.code===403)throw Error('ACCOUNT_MODEL_ACCOUNT_DISABLED');
-     throw Error(/^ACCOUNT_MODEL_[A-Z_]+$/.test(body?.msg??'')?body.msg:'ACCOUNT_MODEL_UNAVAILABLE');
+    const delays=Array.isArray(this.retryDelays)?this.retryDelays:[];
+    let lastError=null;
+    for(let attempt=0;attempt<=delays.length;attempt++){
+     if(attempt>0)await sleep(delays[attempt-1]);
+     try{
+      const response=await doFetch(active.origin+'/api/open/desktop/models/bootstrap',{method:'POST',redirect:'error',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json',Authorization:'Bearer '+jwt,'User-Agent':'Mozilla/5.0 NaumiDesktop/0.4.34'},body:JSON.stringify({deviceId}),signal:AbortSignal.timeout(this.timeoutMs)});
+      if(this.identity()!==runtime||runtime.active!==active)throw Error('ACCOUNT_MODEL_ACCOUNT_CHANGED');
+      if(response.status===401){await response.body?.cancel().catch(()=>{});this.value=null;throw Error('ACCOUNT_MODEL_LOGIN_REQUIRED');}
+      if(response.status===403){await response.body?.cancel().catch(()=>{});this.value=null;throw Error('ACCOUNT_MODEL_ACCOUNT_DISABLED');}
+      if(response.status===404){await response.body?.cancel().catch(()=>{});this.value=null;throw Error('ACCOUNT_MODEL_SERVICE_REQUIRED');}
+      if(response.status>=500){await response.body?.cancel().catch(()=>{});throw Error('ACCOUNT_MODEL_UNAVAILABLE');}
+      if(!response.headers.get('content-type')?.includes('application/json'))throw Error('ACCOUNT_MODEL_RESPONSE_INVALID');
+      let n=0,chunks=[];for await(const c of response.body){n+=c.length;if(n>524288)throw Error('ACCOUNT_MODEL_RESPONSE_TOO_LARGE');chunks.push(Buffer.from(c));}
+      let body;try{body=JSON.parse(Buffer.concat(chunks));}catch{throw Error('ACCOUNT_MODEL_RESPONSE_INVALID');}
+      if(!response.ok||body?.code!==200){
+       if(body?.code===401){this.value=null;throw Error('ACCOUNT_MODEL_LOGIN_REQUIRED');}
+       if(body?.code===403){this.value=null;throw Error('ACCOUNT_MODEL_ACCOUNT_DISABLED');}
+       const errCode=/^ACCOUNT_MODEL_[A-Z_]+$/.test(body?.msg??'')?body.msg:'ACCOUNT_MODEL_UNAVAILABLE';
+       if(!RETRYABLE_BOOTSTRAP_ERRORS.has(errCode))this.value=null;
+       throw Error(errCode);
+      }
+      const v=body.data;
+      if(!v||v.protocol!==2||v.mode!=='middle-platform-newapi'||v.subject!==expectedSubject||v.deviceId!==deviceId||!Number.isSafeInteger(v.revision)||v.revision<1||!Number.isSafeInteger(v.expiresAt)||v.expiresAt<=this.clock()||v.expiresAt>this.clock()+600000||typeof v.token!=='string'||!v.token.startsWith('sk-')||v.token.length<16||v.token.length>256||/[\s\x00-\x1f\x7f]/.test(v.token)||!Array.isArray(v.routes)||!v.routes.length||v.routes.length>100)throw Error('ACCOUNT_MODEL_RESPONSE_INVALID');
+      for(const row of v.routes){
+       if(!/^[a-zA-Z0-9_-]{1,100}$/.test(row.id)||row.provider!=='naumi-account-'+row.id||!validDirectBaseURL(row.baseURL)||!['openai-completions','openai-responses','anthropic-messages'].includes(row.api)||typeof row.wireModel!=='string'||!row.wireModel.trim()||!row.model?.id||!row.model?.name||!Number.isSafeInteger(row.model.contextWindow)||row.model.contextWindow<=0||!Number.isSafeInteger(row.model.maxTokens)||row.model.maxTokens<=0)throw Error('ACCOUNT_MODEL_RESPONSE_INVALID');
+      }
+      if(new Set(v.routes.map(x=>x.id)).size!==v.routes.length)throw Error('ACCOUNT_MODEL_RESPONSE_INVALID');
+      if(fs.existsSync(marker)){if(fs.lstatSync(marker).isSymbolicLink())throw Error('ACCOUNT_MODEL_STATE_INVALID');const old=JSON.parse(fs.readFileSync(marker,'utf8'));if(!(retiredLegacyMarker&&isLegacy47Marker(old))&&(old.deviceId!==deviceId||old.subject!==v.subject||old.origin!==active.origin||old.revision>v.revision))throw Error('ACCOUNT_MODEL_REVISION_ROLLBACK');}
+      if(this.identity()!==runtime||runtime.active!==active)throw Error('ACCOUNT_MODEL_ACCOUNT_CHANGED');
+      atomic(marker,{version:1,subject:v.subject,origin:active.origin,deviceId,revision:v.revision});
+      this.value=v;return v;
+     }catch(err){
+      const code=/^ACCOUNT_MODEL_[A-Z_]+$/.test(err?.message??'')?err.message:(err?.name==='TimeoutError'||/aborted due to timeout|timed?\s*out/i.test(String(err?.message??''))?'ACCOUNT_MODEL_REFRESH_TIMEOUT':'ACCOUNT_MODEL_UNAVAILABLE');
+      lastError=Error(code);
+      if(PERMANENT_BOOTSTRAP_ERRORS.has(code)||!RETRYABLE_BOOTSTRAP_ERRORS.has(code))throw lastError;
+     }
     }
-    const v=body.data;
-    if(!v||v.protocol!==2||v.mode!=='middle-platform-newapi'||v.subject!==expectedSubject||v.deviceId!==deviceId||!Number.isSafeInteger(v.revision)||v.revision<1||!Number.isSafeInteger(v.expiresAt)||v.expiresAt<=this.clock()||v.expiresAt>this.clock()+600000||typeof v.token!=='string'||!v.token.startsWith('sk-')||v.token.length<16||v.token.length>256||/[\s\x00-\x1f\x7f]/.test(v.token)||!Array.isArray(v.routes)||!v.routes.length||v.routes.length>100)throw Error('ACCOUNT_MODEL_RESPONSE_INVALID');
-    for(const row of v.routes){
-     if(!/^[a-zA-Z0-9_-]{1,100}$/.test(row.id)||row.provider!=='naumi-account-'+row.id||!validDirectBaseURL(row.baseURL)||!['openai-completions','openai-responses','anthropic-messages'].includes(row.api)||typeof row.wireModel!=='string'||!row.wireModel.trim()||!row.model?.id||!row.model?.name||!Number.isSafeInteger(row.model.contextWindow)||row.model.contextWindow<=0||!Number.isSafeInteger(row.model.maxTokens)||row.model.maxTokens<=0)throw Error('ACCOUNT_MODEL_RESPONSE_INVALID');
-    }
-    if(new Set(v.routes.map(x=>x.id)).size!==v.routes.length)throw Error('ACCOUNT_MODEL_RESPONSE_INVALID');
-    if(fs.existsSync(marker)){if(fs.lstatSync(marker).isSymbolicLink())throw Error('ACCOUNT_MODEL_STATE_INVALID');const old=JSON.parse(fs.readFileSync(marker,'utf8'));if(!(retiredLegacyMarker&&isLegacy47Marker(old))&&(old.deviceId!==deviceId||old.subject!==v.subject||old.origin!==active.origin||old.revision>v.revision))throw Error('ACCOUNT_MODEL_REVISION_ROLLBACK');}
-    if(this.identity()!==runtime||runtime.active!==active)throw Error('ACCOUNT_MODEL_ACCOUNT_CHANGED');
-    atomic(marker,{version:1,subject:v.subject,origin:active.origin,deviceId,revision:v.revision});
-    this.value=v;return v;
+    throw lastError;
    }
    // Legacy protocol 1 (Canvas cookie gateway)
    const response=await runtime.client.session.fetch(active.origin+'/api/desktop-models/v1/bootstrap',{method:'POST',credentials:'include',redirect:'error',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json','x-naumi-account-models':'1',Origin:active.origin},body:JSON.stringify({deviceId}),signal:AbortSignal.timeout(10000)});
@@ -89,7 +117,11 @@ class AccountModelsSession{
    if(new Set(v.routes.map(x=>x.id)).size!==v.routes.length)throw Error('ACCOUNT_MODEL_RESPONSE_INVALID');
    if(fs.existsSync(marker)){if(fs.lstatSync(marker).isSymbolicLink())throw Error('ACCOUNT_MODEL_STATE_INVALID');const old=JSON.parse(fs.readFileSync(marker));if(old.deviceId!==deviceId||old.subject!==v.subject||old.origin!==active.origin||old.revision>v.revision)throw Error('ACCOUNT_MODEL_REVISION_ROLLBACK');}
    if(this.identity()!==runtime||runtime.active!==active)throw Error('ACCOUNT_MODEL_ACCOUNT_CHANGED');atomic(marker,{version:1,subject:v.subject,origin:active.origin,deviceId,revision:v.revision});this.value=v;return v;
-  }catch(e){if(this.owner===active)this.value=null;throw Error(/^ACCOUNT_MODEL_[A-Z_]+$/.test(e.message)?e.message:'ACCOUNT_MODEL_UNAVAILABLE');}finally{this.running--;}})();
+  }catch(e){
+   const code=/^ACCOUNT_MODEL_[A-Z_]+$/.test(e.message)?e.message:'ACCOUNT_MODEL_UNAVAILABLE';
+   if(this.owner===active&&(PERMANENT_BOOTSTRAP_ERRORS.has(code)||!this.value||this.value.expiresAt<=this.clock()))this.value=null;
+   throw Error(code);
+  }finally{this.running--;}})();
   const flight={owner:active,promise};this.flight=flight;try{return await promise;}finally{if(this.flight===flight)this.flight=null;}
  }
 }
