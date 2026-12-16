@@ -8,6 +8,29 @@
  * - 遇到 1008 / 401 / 403 立即停止重连（避免停用员工后无效重试风暴）
  */
 const os = require('node:os');
+const fs = require('node:fs');
+const {atomic} = require('./profile.cjs');
+
+// Keep only unsent results. Bind ciphertext to the original employee/device
+// and never persist account tokens, prompts or executable commands here.
+function reportStore({file, vault, owner}) {
+  const available = () => vault?.isEncryptionAvailable() && vault.getSelectedStorageBackend?.() !== 'basic_text';
+  return {
+    load() {
+      if (!fs.existsSync(file)) return [];
+      if (!available() || !fs.lstatSync(file).isFile()) throw Error('REMOTE_OUTBOX_UNAVAILABLE');
+      const record = JSON.parse(fs.readFileSync(file, 'utf8'));
+      const data = JSON.parse(vault.decryptString(Buffer.from(record.value, 'base64')));
+      if (data.owner !== owner || !Array.isArray(data.reports)) throw Error('REMOTE_OUTBOX_MISMATCH');
+      return data.reports;
+    },
+    save(reports) {
+      if (!available()) throw Error('REMOTE_OUTBOX_UNAVAILABLE');
+      const value = vault.encryptString(JSON.stringify({owner,reports})).toString('base64');
+      atomic(file, {version:1,value});
+    },
+  };
+}
 
 const HEARTBEAT_MS = 25000;
 const PONG_TIMEOUT_MS = 15000;
@@ -26,8 +49,10 @@ class MiddlePlatformRealtimeClient {
     getAuth,
     deviceId,
     deviceName = os.hostname(),
-    clientVersion = '0.4.36',
+    clientVersion = '0.4.37',
     onCommand,
+    reportStorage,
+    canExecute = () => true,
     onStateChange = () => {},
     onUnauthorized = () => {},
     fetcher = globalThis.fetch,
@@ -38,8 +63,19 @@ class MiddlePlatformRealtimeClient {
     this.getAuth = getAuth;
     this.deviceId = String(deviceId || '').trim();
     this.deviceName = String(deviceName || 'Naumi-Desktop').slice(0, 96);
-    this.clientVersion = String(clientVersion || '0.4.36').slice(0, 32);
+    this.clientVersion = String(clientVersion || '0.4.37').slice(0, 32);
     this.onCommand = onCommand;
+    this.canExecute = canExecute;
+    this._generation = 0;
+    this._reportStore = reportStorage;
+    this._pendingReports = new Map();
+    this._queued = new Set();
+    this._syncTimer = null;
+    this._syncFlight = null;
+    this._ackUncertain = new Set();
+    try {
+      this._pendingReports = new Map(reportStorage?.load() ?? []);
+    } catch { this._storeUnavailable = true; }
     this.onStateChange = onStateChange;
     this.onUnauthorized = onUnauthorized;
     this.fetcher = fetcher;
@@ -54,7 +90,7 @@ class MiddlePlatformRealtimeClient {
     this._pongTimer = null;
     this._backoffMs = MIN_BACKOFF_MS;
     this._taskQueue = Promise.resolve();
-    this._seenTasks = new Set();
+    this._seenTasks = new Set(this._pendingReports.keys());
     this._recentTasks = [];
     this._state = {
       status: 'disconnected',
@@ -94,12 +130,21 @@ class MiddlePlatformRealtimeClient {
   start() {
     if (!this._stopped) return;
     this._stopped = false;
+    if (this._storeUnavailable) {
+      this._stopped = true;
+      this._setState({status:'disconnected',error:'REMOTE_OUTBOX_UNAVAILABLE'});
+      return;
+    }
     this._backoffMs = MIN_BACKOFF_MS;
     this._connect();
   }
 
   stop() {
+    this._generation++;
+    this._syncFlight=null;
     this._stopped = true;
+    clearTimeout(this._syncTimer);
+    this._syncTimer = null;
     this._clearTimers();
     if (this._ws) {
       try { this._ws.close(1000, 'client shutdown'); } catch {}
@@ -189,6 +234,7 @@ class MiddlePlatformRealtimeClient {
       if (this._stopped) return;
       // 1008 = Policy Violation (invalid/revoked JWT)
       if (ev?.code === 1008) {
+        this._generation++;
         this._stopped = true;
         this._setState({ status: 'unauthorized', error: 'REALTIME_UNAUTHORIZED' });
         try { this.onUnauthorized(); } catch {}
@@ -236,6 +282,7 @@ class MiddlePlatformRealtimeClient {
   async _api(method, endpoint, body) {
     const auth = this.getAuth?.();
     if (!auth?.origin || !auth?.token) throw Error('REALTIME_AUTH_MISSING');
+    const generation = this._generation;
     const resp = await this.fetcher(auth.origin + endpoint, {
       method,
       redirect: 'error',
@@ -249,7 +296,9 @@ class MiddlePlatformRealtimeClient {
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(15000),
     });
+    if (generation !== this._generation || this._stopped) throw Error('REALTIME_STOPPED');
     if (resp.status === 401 || resp.status === 403) {
+      this._generation++;
       this._stopped = true;
       this._clearTimers();
       if (this._ws) { try { this._ws.close(1008); } catch {} this._ws = null; }
@@ -258,99 +307,128 @@ class MiddlePlatformRealtimeClient {
       throw Error('REALTIME_UNAUTHORIZED');
     }
     const json = await resp.json();
+    if (generation !== this._generation || this._stopped) throw Error('REALTIME_STOPPED');
     if (!resp.ok || json?.code !== 200) {
       throw Error(json?.msg || `REALTIME_HTTP_${resp.status}`);
     }
     return json.data;
   }
 
+  _scheduleSync() {
+    if (this._stopped || this._syncTimer) return;
+    this._syncTimer = setTimeout(() => {
+      this._syncTimer = null;
+      void this.catchUpPending();
+    }, 30000);
+    this._syncTimer.unref?.();
+  }
+
+  _saveReports() {
+    try { this._reportStore?.save([...this._pendingReports]); }
+    catch { this._setState({error:'REMOTE_OUTBOX_WRITE_FAILED'}); }
+  }
+
+  async _sendReport(taskId, body, generation) {
+    if (this._stopped || this._generation !== generation) return;
+    try {
+      await this._api('POST', '/api/open/desktop/remote-tasks/'+encodeURIComponent(taskId)+'/report', body);
+      if (generation !== this._generation) return;
+      this._pendingReports.delete(taskId);
+      this._saveReports();
+      this._recordTask({taskId,status:body.status,sessionId:body.sessionId,
+        resultPreview:body.resultText?.slice(0,200),errorMessage:body.errorMessage});
+    } catch {
+      this._recordTask({taskId,status:'REPORT_PENDING',outcome:body.status});
+      this._scheduleSync();
+    }
+  }
+
   async catchUpPending() {
     if (this._stopped) return;
-    try {
-      const qs = new URLSearchParams({ status: 'PENDING', deviceId: this.deviceId, limit: '20' });
-      const items = await this._api('GET', `/api/open/desktop/remote-tasks?${qs.toString()}`);
-      if (Array.isArray(items)) {
-        for (const task of items) {
-          if (task?.taskId) this._enqueueTask(task);
-        }
+    if (this._syncFlight) return this._syncFlight;
+    const generation = this._generation;
+    const sync = async () => {
+      // Serialize retries behind any original report still in flight.
+      for (const [id, body] of this._pendingReports) {
+        this._taskQueue = this._taskQueue.then(async () => {
+          if (this._pendingReports.get(id) === body) await this._sendReport(id,body,generation);
+        });
       }
-    } catch {}
+      const qs = new URLSearchParams({status:'PENDING',deviceId:this.deviceId,limit:'20'});
+      const items = await this._api('GET','/api/open/desktop/remote-tasks?'+qs);
+      if (generation !== this._generation || this._stopped || !Array.isArray(items)) return;
+      for (const task of items) {
+        if (!task?.taskId) continue;
+        this._ackUncertain.delete(String(task.taskId));
+        this._enqueueTask(task);
+      }
+    };
+    const flight=sync().catch(()=>{if(generation===this._generation)this._scheduleSync();})
+      .finally(()=>{if(this._syncFlight===flight)this._syncFlight=null;});
+    this._syncFlight=flight;
+    return this._syncFlight;
   }
 
   _enqueueTask(task) {
-    const taskId = String(task?.taskId || '').trim();
-    if (!taskId || this._seenTasks.has(taskId)) return;
-    this._seenTasks.add(taskId);
-    if (this._seenTasks.size > 512) {
-      this._seenTasks.delete(this._seenTasks.values().next().value);
-    }
-    this._recordTask({
-      taskId,
-      prompt: String(task.prompt || '').slice(0, 200),
-      source: task.source || 'WEB',
-      status: 'QUEUED',
-    });
-    this._taskQueue = this._taskQueue
-      .then(() => this._processTask(task))
-      .catch(() => {});
+    const taskId=String(task?.taskId || '').trim();
+    if (!taskId || this._stopped || this._queued.has(taskId) || this._seenTasks.has(taskId) ||
+        this._pendingReports.has(taskId) || this._ackUncertain.has(taskId)) return;
+    const generation=this._generation;
+    this._queued.add(taskId);
+    this._recordTask({taskId,prompt:String(task.prompt||'').slice(0,200),source:task.source||'WEB',status:'QUEUED'});
+    this._taskQueue=this._taskQueue.then(()=>this._processTask({...task,taskId},generation))
+      .finally(()=>this._queued.delete(taskId)).catch(()=>this._scheduleSync());
   }
 
-  async _processTask(task) {
-    const taskId = String(task.taskId);
-    if (this._stopped) return;
+  async _processTask(task, generation) {
+    const {taskId}=task;
+    const current=()=>!this._stopped && generation===this._generation;
+    if (!current()) return;
+    if (!this.canExecute()) { this._scheduleSync(); return; }
+    this._setState({activeTaskId:taskId});
+    this._recordTask({taskId,status:'CLAIMING'});
     try {
-      const ack = await this._api('POST', `/api/open/desktop/remote-tasks/${encodeURIComponent(taskId)}/ack`, {
-        deviceId: this.deviceId,
-      });
-      if (!ack?.claimed) {
-        this._recordTask({ taskId, status: ack?.status || 'SKIPPED' });
+      let ack;
+      try {
+        ack=await this._api('POST','/api/open/desktop/remote-tasks/'+encodeURIComponent(taskId)+'/ack',{deviceId:this.deviceId});
+        if (typeof ack?.claimed !== 'boolean') throw Error('INVALID_ACK');
+      } catch {
+        if (current()) {
+          this._ackUncertain.add(taskId);
+          this._recordTask({taskId,status:'ACK_UNKNOWN'});
+          this._scheduleSync();
+        }
         return;
       }
-      this._setState({ activeTaskId: taskId, lastCommandAt: new Date().toISOString() });
-      this._recordTask({ taskId, status: 'RUNNING' });
-
-      if (typeof this.onCommand !== 'function') {
-        throw Error('REMOTE_EXECUTOR_UNAVAILABLE');
+      if (!current()) return;
+      if (!ack.claimed) {
+        this._recordTask({taskId,status:ack.status||'SKIPPED'});
+        return;
       }
-      const outcome = await this.onCommand(task);
-      const status = outcome?.status === 'FAILED' || outcome?.status === 'CANCELLED' ? outcome.status : 'COMPLETED';
-      const resultText = typeof outcome?.resultText === 'string' ? outcome.resultText : '';
-      const errorMessage = typeof outcome?.errorMessage === 'string' ? outcome.errorMessage : null;
-      const sessionId = typeof outcome?.sessionId === 'string' ? outcome.sessionId : null;
-
-      await this._api('POST', `/api/open/desktop/remote-tasks/${encodeURIComponent(taskId)}/report`, {
-        deviceId: this.deviceId,
-        status,
-        resultText,
-        errorMessage,
-        sessionId,
-      });
-      this._recordTask({
-        taskId,
-        status,
-        sessionId,
-        resultPreview: resultText.slice(0, 200),
-        errorMessage,
-      });
-    } catch (err) {
-      const msg = String(err?.message || 'REMOTE_EXECUTION_FAILED').slice(0, 480);
-      this._recordTask({ taskId, status: 'FAILED', errorMessage: msg });
-      if (msg !== 'REALTIME_UNAUTHORIZED') {
-        await this._api('POST', `/api/open/desktop/remote-tasks/${encodeURIComponent(taskId)}/report`, {
-          deviceId: this.deviceId,
-          status: 'FAILED',
-          errorMessage: msg,
-        }).catch(() => {});
+      this._seenTasks.add(taskId);
+      if (this._seenTasks.size>512) this._seenTasks.delete(this._seenTasks.values().next().value);
+      this._setState({lastCommandAt:new Date().toISOString()});
+      this._recordTask({taskId,status:'RUNNING'});
+      if (!current()) return;
+      let body;
+      try {
+        if (!this.canExecute()) throw Error('REMOTE_BACKEND_UNAVAILABLE');
+        if (typeof this.onCommand!=='function') throw Error('REMOTE_EXECUTOR_UNAVAILABLE');
+        const outcome=await this.onCommand(task);
+        body={deviceId:this.deviceId,status:['FAILED','CANCELLED'].includes(outcome?.status)?outcome.status:'COMPLETED',
+          resultText:typeof outcome?.resultText==='string'?outcome.resultText:'',
+          errorMessage:typeof outcome?.errorMessage==='string'?outcome.errorMessage:null,
+          sessionId:typeof outcome?.sessionId==='string'?outcome.sessionId:null};
+      } catch (err) {
+        body={deviceId:this.deviceId,status:'FAILED',errorMessage:String(err?.message||'REMOTE_EXECUTION_FAILED').slice(0,480)};
       }
+      this._pendingReports.set(taskId,body);
+      this._saveReports();
+      await this._sendReport(taskId,body,generation);
     } finally {
-      if (this._state.activeTaskId === taskId) {
-        this._setState({ activeTaskId: null });
-      }
+      if (current() && this._state.activeTaskId===taskId) this._setState({activeTaskId:null});
     }
   }
 }
 
-module.exports = {
-  MiddlePlatformRealtimeClient,
-  toWebSocketOrigin,
-};
+module.exports = {MiddlePlatformRealtimeClient,toWebSocketOrigin,reportStore};

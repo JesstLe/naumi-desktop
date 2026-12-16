@@ -430,3 +430,35 @@ test('AccountModelsSession auto-recovers stale legacy 47 account-models-managed.
     f.close();
   }
 });
+
+test('retry repairs a partially copied session directory before linking the account',async()=>{
+  const f=makeFixture();
+  try {
+    const legacy=seedLegacy47Profile(f.root,'fixture@example.test');
+    const runtime=new IdentityRuntime({userData:f.root,managedOrigin:MIDDLE_PLATFORM_IDENTITY_ORIGIN,
+      authMode:'middle-platform',safeStorage:makeSafeStorage(),fetcher:makeMPFetcher()});
+    const initial=await runtime.login({account:'无涯',password:'pass123'});
+    const rel=path.join('sessions','--new-ws--','new-session');
+    const src=path.join(initial.root,'harness',rel),dst=path.join(legacy.home,rel);
+    for(const dir of [src,dst]){
+      fs.mkdirSync(dir,{recursive:true});
+      fs.writeFileSync(path.join(dir,'header.json'),'{}');
+    }
+    fs.writeFileSync(path.join(src,'events.jsonl'),'{"event":1}\n');
+    runtime.migrateStandaloneLegacy(legacy.profileId);
+    assert.equal(fs.readFileSync(path.join(dst,'events.jsonl'),'utf8'),'{"event":1}\n');
+    assert(fs.existsSync(path.join(legacy.root,MIGRATION_RECEIPT_FILE)));
+  }finally{f.close();}
+});
+
+test('an incomplete existing event stream blocks migration without replacing either copy',()=>{
+ const f=makeFixture();
+ try {
+  const homes=['source','target'].map(name=>path.join(f.root,name));
+  const files=homes.map(home=>path.join(home,'sessions','ws','sid','events.jsonl'));
+  for(const file of files)fs.mkdirSync(path.dirname(file),{recursive:true});
+  fs.writeFileSync(files[0],'one\\ntwo\\n');fs.writeFileSync(files[1],'one\\n');
+  assert.throws(()=>require('../app/legacy-profile-migration.cjs').mergeNewSessions(...homes),/FILE_CONFLICT/);
+  assert.deepEqual(files.map(file=>fs.readFileSync(file,'utf8')),['one\\ntwo\\n','one\\n']);
+ }finally{f.close();}
+});

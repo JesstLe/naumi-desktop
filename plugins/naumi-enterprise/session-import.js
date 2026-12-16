@@ -44,6 +44,10 @@ export function importSessionPlan(snapshot,sessionId,cwd){
  return{version:1,sessionId,header:session.header,events,mapping,snapshot,snapshotDigest:digest(JSON.stringify(snapshot)),eventsDigest:digest(JSON.stringify(events))};
 }
 
+function requireSnapshotConsent(snapshot,acknowledged){
+ if((snapshot.incompleteTailBytes||snapshot.stats.attachments||snapshot.stats.unsupported||snapshot.stats.offBranch)&&acknowledged!==true)importError('ACKNOWLEDGEMENT_REQUIRED',409);
+}
+
 export class SessionImporter{
  constructor({ctx,home=process.env.DSH_HOME??path.join(os.homedir(),'.dsh'),sources=new ImportSources(),fault=()=>{}}){this.ctx=ctx;this.sources=sources;this.root=path.join(home,'naumi','session-import');this.tail=Promise.resolve();this.fault=fault;}
  listWorkspaces(){
@@ -112,12 +116,14 @@ export class SessionImporter{
   if(useSourceWorkspace===true){
    if(!snapshot)snapshot=await readImportSnapshot(await this.sources.resolve(sourceId));
    if(snapshot.fingerprint!==fingerprint)importError('SOURCE_CHANGED',409);
-   try{
-    const ensured=await this.ensureWorkspaceForCwd(snapshot.cwd);
+   const real=await resolveRealDirectory(snapshot.cwd);
+   if(!real){
+    if(!workspaceId)importError('SOURCE_CWD_UNAVAILABLE',409);
+    workspace=this.workspace(workspaceId);
+   }else{
+    if(!this.findWorkspaceByPath(real))requireSnapshotConsent(snapshot,acknowledgePartial);
+    const ensured=await this.ensureWorkspaceForCwd(real);
     workspace=ensured.workspace;targetWorkspaceId=ensured.workspaceId;createdWorkspace=ensured.created;
-   }catch(e){
-    if(workspaceId){workspace=this.workspace(workspaceId);targetWorkspaceId=workspaceId;}
-    else throw e;
    }
   }else{
    workspace=this.workspace(workspaceId);
@@ -128,7 +134,7 @@ export class SessionImporter{
   if(!plan){
    if(!snapshot)snapshot=await readImportSnapshot(await this.sources.resolve(sourceId));
    if(snapshot.fingerprint!==fingerprint)importError('SOURCE_CHANGED',409);
-   if((snapshot.incompleteTailBytes||snapshot.stats.attachments||snapshot.stats.unsupported||snapshot.stats.offBranch)&&acknowledgePartial!==true)importError('ACKNOWLEDGEMENT_REQUIRED',409);
+   requireSnapshotConsent(snapshot,acknowledgePartial);
    plan=importSessionPlan(snapshot,'naumi-import-'+key.slice(0,40),workspace.path);plan.key=key;plan.workspaceId=targetWorkspaceId;try{await publish(planFile,plan,{exclusive:true});}catch(e){if(e.code!=='EEXIST')throw e;plan=await readJSON(planFile);}
   }
   this.validate(plan,key,targetWorkspaceId,workspace);
@@ -178,7 +184,8 @@ export class SessionImporter{
   for(const sourceId of unique){
    try{
     const row=await this.sources.resolve(sourceId);
-    const meta=await this.sources.metadata(row);
+    let meta=await this.sources.metadata(row);
+    if(meta.deferredMetadata)meta=await readImportSnapshot(row);
     const realDir=await resolveRealDirectory(meta.cwd);
     if(!realDir){skipped.push({sourceId,title:meta.title,cwd:meta.cwd||'',error:'IMPORT_SOURCE_CWD_UNAVAILABLE'});continue;}
     const key=normPath(realDir);

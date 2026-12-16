@@ -109,7 +109,7 @@ class AccountModelsSession{
     for(let attempt=0;attempt<=delays.length;attempt++){
      if(attempt>0)await sleep(delays[attempt-1]);
      try{
-      const response=await doFetch(active.origin+'/api/open/desktop/models/bootstrap',{method:'POST',redirect:'error',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json',Authorization:'Bearer '+jwt,'User-Agent':'Mozilla/5.0 NaumiDesktop/0.4.36'},body:JSON.stringify({deviceId}),signal:AbortSignal.timeout(this.timeoutMs)});
+      const response=await doFetch(active.origin+'/api/open/desktop/models/bootstrap',{method:'POST',redirect:'error',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json',Authorization:'Bearer '+jwt,'User-Agent':'Mozilla/5.0 NaumiDesktop/0.4.37'},body:JSON.stringify({deviceId}),signal:AbortSignal.timeout(this.timeoutMs)});
       if(this.identity()!==runtime||runtime.active!==active)throw Error('ACCOUNT_MODEL_ACCOUNT_CHANGED');
       if(response.status===401){await response.body?.cancel().catch(()=>{});this.value=null;this.clearCache(active.root);throw Error('ACCOUNT_MODEL_LOGIN_REQUIRED');}
       if(response.status===403){await response.body?.cancel().catch(()=>{});this.value=null;this.clearCache(active.root);throw Error('ACCOUNT_MODEL_ACCOUNT_DISABLED');}
@@ -135,7 +135,7 @@ class AccountModelsSession{
       if(this.identity()!==runtime||runtime.active!==active)throw Error('ACCOUNT_MODEL_ACCOUNT_CHANGED');
       atomic(marker,{version:1,subject:v.subject,origin:active.origin,deviceId,revision:v.revision});
       const now=this.clock();
-      const enriched={...v,fetchedAt:now,nextRefreshAt:Math.max(v.expiresAt,now+this.mpRefreshIntervalMs),graceUntil:Math.max(v.expiresAt,now+this.mpOutageGraceMs)};
+      const enriched={...v,fetchedAt:now,nextRefreshAt:now+this.mpRefreshIntervalMs,graceUntil:Math.max(v.expiresAt,now+this.mpOutageGraceMs)};
       this._saveCache(active.root,active.origin,enriched);
       this.lastFailedAt=0;
       this.value=enriched;return enriched;
@@ -148,7 +148,7 @@ class AccountModelsSession{
     if(!force&&this.value&&Math.max(this.value.graceUntil??0,this.value.expiresAt)>this.clock()){this.lastFailedAt=this.clock();return this.value;}
     if(allowGraceFallback){
      const fallback=(this.value&&Math.max(this.value.graceUntil??0,this.value.expiresAt)>this.clock())?this.value:this._readCache(active.root,active.origin,expectedSubject,deviceId);
-     if(fallback){this.lastFailedAt=this.clock();this.value={...fallback,stale:true};return this.value;}
+     if(fallback){this.lastFailedAt=this.clock();this.value={...fallback,nextRefreshAt:this.clock(),stale:true};return this.value;}
     }
     throw lastError;
    }

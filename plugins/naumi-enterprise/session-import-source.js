@@ -187,6 +187,13 @@ export class ImportSources{
   let handle;
   try{
    handle=await fs.open(row.file,'r');
+   // Discovery is bounded. Large JSON documents are parsed only on explicit
+   // preview/import, never by parsing an incomplete prefix as a document.
+   if((row.provider==='gemini'||row.provider==='cline')&&row.sizeBytes>2*1024*1024){
+    const label=row.sourceSessionId||path.basename(row.file,'.json');
+    return {id:row.id,provider:row.provider,sizeBytes:row.sizeBytes,modifiedAt:row.modifiedAt,
+     title:label.slice(0,72),sourceSessionId:label,cwd:'',deferredMetadata:true};
+   }
    const buffer=Buffer.alloc(Math.min(row.sizeBytes,2*1024*1024)),{bytesRead}=await handle.read(buffer,0,buffer.length,0);
    const text=buffer.subarray(0,bytesRead).toString('utf8');
    if(row.provider==='gemini'){
@@ -261,28 +268,60 @@ function blocks(content,stats){
  return out;
 }
 
-function readOpenCodeSnapshot(row,{maxHistoryBytes=64*1024*1024}={}){
+function readOpenCodeSnapshot(row,{maxBytes=512*1024*1024,maxHistoryBytes=64*1024*1024}={}){
  const db=new DatabaseSync(row.file,{readOnly:true});
  try{
+  db.exec('BEGIN');
+  // Reject over-budget source data before materialising any large records.
+  let rawBytes=0;
+  for(const table of ['message','part']){
+   rawBytes+=db.prepare('SELECT COALESCE(SUM(length(CAST(data AS BLOB))),0) AS bytes FROM '+table+' WHERE session_id=?').get(row.sessionKey).bytes;
+   if(rawBytes>maxBytes)importError('SOURCE_TOO_LARGE',413);
+  }
   const session=db.prepare('SELECT id,directory,title,time_created,time_updated FROM session WHERE id=?').get(row.sessionKey);
   if(!session)importError('SOURCE_CHANGED',409);
-  const msgs=db.prepare('SELECT id,time_created,data FROM message WHERE session_id=? ORDER BY time_created ASC, id ASC').all(row.sessionKey);
-  const parts=db.prepare('SELECT id,message_id,time_created,data FROM part WHERE session_id=? ORDER BY time_created ASC, id ASC').all(row.sessionKey);
+  const msgs=db.prepare('SELECT id,time_created,data FROM message WHERE session_id=? ORDER BY time_created,id');
+  const parts=db.prepare('SELECT id,message_id,time_created,data FROM part WHERE session_id=? ORDER BY time_created,id');
   const hash=createHash('sha256');
-  const rawPayload=JSON.stringify({session,msgs,parts});
-  hash.update(rawPayload);
-  const snapshotBytes=Buffer.byteLength(rawPayload,'utf8');
-  const partsByMsg=new Map();
-  for(const p of parts){let list=partsByMsg.get(p.message_id);if(!list){list=[];partsByMsg.set(p.message_id,list);}list.push(p);}
+  let snapshotBytes=0;
+  const consume=text=>{
+   snapshotBytes+=Buffer.byteLength(text);
+   if(snapshotBytes>maxBytes)importError('SOURCE_TOO_LARGE',413);
+   hash.update(text);
+  };
+  // Keep the byte order of JSON.stringify({session,msgs,parts}) for receipts
+  // made before 0.4.37, without holding either table as a JS array.
+  consume('{"session":'+JSON.stringify(session));
+  for(const [name,stmt] of [['msgs',msgs],['parts',parts]]){
+   consume(',"'+name+'":[');
+   let first=true;
+   for(const value of stmt.iterate(row.sessionKey)){
+    if(!first)consume(',');
+    consume(JSON.stringify(value));first=false;
+   }
+   consume(']');
+  }
+  consume('}');
+  const partRows=db.prepare('SELECT id,message_id,data FROM part WHERE session_id=? AND message_id IS NOT NULL ORDER BY message_id COLLATE BINARY,time_created,id').iterate(row.sessionKey);
+  let part=partRows.next();
+  function* partsFor(id){
+   while(!part.done&&Buffer.compare(Buffer.from(part.value.message_id),Buffer.from(id))<0)part=partRows.next();
+   while(!part.done&&part.value.message_id===id){
+    yield part.value;
+    part=partRows.next();
+   }
+  }
   const records=[],stats={metadata:0,reasoning:0,attachments:0,unsupported:0,offBranch:0};
   let historyBytes=0,line=0;
-  for(const m of msgs){
-   line++;
+  // Merge by message ID, then restore source chronology before exposing it.
+  const ordered=db.prepare('SELECT id,time_created,data,ROW_NUMBER() OVER (ORDER BY time_created,id) AS ordinal FROM message WHERE session_id=? ORDER BY id COLLATE BINARY');
+  for(const m of ordered.iterate(row.sessionKey)){
+   line=m.ordinal;
    let mData;try{mData=JSON.parse(m.data);}catch{stats.unsupported++;continue;}
    const role=mData?.role==='user'?'user':mData?.role==='assistant'?'assistant':null;
    if(!role){stats.metadata++;continue;}
    const b=[];
-   for(const p of partsByMsg.get(m.id)??[]){
+   for(const p of partsFor(m.id)){
     let pData;try{pData=JSON.parse(p.data);}catch{stats.unsupported++;continue;}
     if(pData?.type==='text'&&typeof pData.text==='string'){if(pData.text.trim())b.push({kind:'text',text:pData.text});}
     else if(pData?.type==='reasoning')stats.reasoning++;
@@ -304,6 +343,7 @@ function readOpenCodeSnapshot(row,{maxHistoryBytes=64*1024*1024}={}){
    records.push(item);
   }
   if(!records.length)importError('NO_MESSAGES');
+  records.sort((a,b)=>a.line-b.line);
   const title=cleanTitle(session.title)||pickBestTitle(records);
   return{version:1,provider:'opencode',sourceId:row.id,sourceSessionId:session.id,cwd:typeof session.directory==='string'?session.directory:'',startedAt:isoTime(session.time_created),title,fingerprint:hash.digest('hex'),snapshotBytes,completeBytes:snapshotBytes,incompleteTailBytes:0,stats,messages:records};
  }finally{db.close();}
@@ -371,7 +411,7 @@ async function readJsonFileSnapshot(row,{maxBytes=512*1024*1024,maxHistoryBytes=
 }
 
 export async function readImportSnapshot(row,{maxBytes=512*1024*1024,maxHistoryBytes=64*1024*1024}={}){
- if(row.kind==='opencode-sqlite')return readOpenCodeSnapshot(row,{maxHistoryBytes});
+ if(row.kind==='opencode-sqlite')return readOpenCodeSnapshot(row,{maxBytes,maxHistoryBytes});
  if(row.provider==='gemini'||row.provider==='cline')return readJsonFileSnapshot(row,{maxBytes,maxHistoryBytes});
  const handle=await fs.open(row.file,'r');let snapshotBytes=0,tail=Buffer.alloc(0),lineNumber=0,completeBytes=0,historyBytes=0;const hash=createHash('sha256'),records=[],nodes=new Map(),stats={metadata:0,reasoning:0,attachments:0,unsupported:0,offBranch:0},meta={sourceSessionId:row.provider==='antigravity'?String(row.sourceSessionId??''):'',cwd:'',startedAt:''};let leaf=null;
  const add=(o,role,content,id)=>{const b=blocks(content,stats);if(!b.length)return;const item={sourceId:String(id??'line-'+lineNumber),line:lineNumber,time:String(o.timestamp??o.created_at??''),role,blocks:b};historyBytes+=Buffer.byteLength(JSON.stringify(item));if(historyBytes>maxHistoryBytes)importError('HISTORY_TOO_LARGE',413);records.push(item);};

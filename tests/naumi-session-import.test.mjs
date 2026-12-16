@@ -246,3 +246,35 @@ test('auto-create workspace from source cwd, batch-import, and link-workspaces c
   fs.rmSync(m.dir,{recursive:true,force:true});
  }
 });
+
+test('valid Gemini and Cline files larger than metadata prefix remain selectable',async t=>{
+ const m=multiAgentFixture();t.after(()=>fs.rmSync(m.dir,{recursive:true,force:true}));
+ const sources=new ImportSources(m.roots);
+ const rows=(await sources.scan()).items.filter(r=>['gemini','cline'].includes(r.provider));
+ for(const row of rows){
+  const data=JSON.parse(fs.readFileSync(row.file));
+  (data.messages??data).push({role:'user',type:'user',content:'x'.repeat(2**21)});
+  fs.writeFileSync(row.file,JSON.stringify(data));
+ }
+ const list=await new SessionImporter({ctx:{},home:m.dir,sources}).discover();
+ for(const row of rows){
+  const info=list.items.find(v=>v.id===row.id);
+  assert(!info.unreadable);assert.equal((await readImportSnapshot(row)).messages.length,3);
+ }
+});
+test('OpenCode applies source budget before loading messages',async t=>{
+ const m=multiAgentFixture();t.after(()=>fs.rmSync(m.dir,{recursive:true,force:true}));
+ const row=(await new ImportSources(m.roots).scan()).items.find(r=>r.provider==='opencode');
+ await assert.rejects(readImportSnapshot(row,{maxBytes:10}),/IMPORT_SOURCE_TOO_LARGE/);
+});
+for(const mode of ['rejected partial','creation failure'])test('auto workspace: '+mode+' has no unintended writes',async t=>{
+ const m=multiAgentFixture();t.after(()=>fs.rmSync(m.dir,{recursive:true,force:true}));
+ const fallback={id:'f',path:m.dir};let attempts=0,statCalls=0;
+ const registry={get:()=>fallback,list:()=>[fallback],create:async()=>{attempts++;throw Error('write failed')}};
+ const importer=new SessionImporter({home:m.dir,ctx:{workspaceRegistry:registry,sessionPersistence:{stat(){statCalls++;throw Error('unexpected persistence')}}},sources:new ImportSources(m.roots)});
+ const row=(await importer.discover({provider:'antigravity'})).items[0];
+ const result=await importer.batchImport({sourceIds:[row.id],useSourceWorkspace:true,workspaceId:'f',acknowledgePartial:mode==='creation failure'});
+ assert.equal(attempts,mode==='creation failure'?1:0);assert.equal(statCalls,0);
+ assert.equal(result.failed,1);
+ if(!attempts)assert.equal(result.results[0].error,'IMPORT_ACKNOWLEDGEMENT_REQUIRED');
+});
