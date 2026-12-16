@@ -41,6 +41,10 @@ export function updateView(state) {
   if(error==='UPDATE_INSTALL_BUSY'||error==='UPDATE_ACTIVITY_UNKNOWN')hint=forced?'确认空闲后会自动重试。':'更新已下载。请在当前操作结束后再重启。';
   else if(!error&&ready&&!busy)hint='重启 Naumi 即可完成更新，无需重启电脑。';
   else if(!error&&downloading)hint=forced?'下载完成后需要重启 Naumi。':'正在后台下载，你可以继续使用 Naumi。';
+  if(!error&&downloading&&progress?.bytesPerSecond>0){
+   const speed=progress.bytesPerSecond;
+   hint=progress.percent>=100?'正在校验并准备更新':speed>=1048576?(speed/1048576).toFixed(1)+' MiB/s':Math.ceil(speed/1024)+' KiB/s';
+  }
   const percent=Number.isFinite(progress?.percent)?Math.round(Math.max(0,Math.min(100,progress.percent))):null;
   return {title,hint,busy,percent,ready,downloading,forced:Boolean(forced)};
 }

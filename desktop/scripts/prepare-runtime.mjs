@@ -33,6 +33,25 @@ export function runtimeInventory(target){
   const walk=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))){const file=path.join(dir,entry.name);if(entry.isSymbolicLink())throw Error('RUNTIME_SYMLINK_REMAINING');if(entry.isDirectory())walk(file);else files.push({path:path.relative(target,file).replaceAll('\\','/'),size:fs.statSync(file).size,sha256:sha(file)});}};
   walk(target);return files;
 }
+// The staged Harness graph pins 4.4.3 in dozens of separate packages. Hoist
+// within its scope only. Never change the root zod or the developer checkout.
+export function hoistHarnessZod(staged){
+ const scope=path.join(staged,'node_modules/@deepseek-ai'),dest=path.join(scope,'node_modules/zod');
+ const copies=[];
+ for(const item of fs.readdirSync(scope,{withFileTypes:true})){
+  if(!item.isDirectory()||item.name==='node_modules')continue;
+  const pkg=path.join(scope,item.name),source=path.join(pkg,'node_modules/zod');
+  const dependency=JSON.parse(fs.readFileSync(path.join(pkg,'package.json'))).dependencies?.zod;
+  if(dependency&&!['4.4.3','^4.4.3'].includes(dependency))throw Error('HARNESS_ZOD_CONSTRAINT');
+  if(fs.existsSync(source))copies.push(source);
+ }
+ if(copies.length<2)return;
+ const [first,...rest]=copies,signature=JSON.stringify(runtimeInventory(first));
+ if(fs.existsSync(dest)||JSON.parse(fs.readFileSync(path.join(first,'package.json'))).version!=='4.4.3'||
+    rest.some(src=>JSON.stringify(runtimeInventory(src))!==signature))throw Error('HARNESS_ZOD_MISMATCH');
+ fs.mkdirSync(path.dirname(dest),{recursive:true});fs.renameSync(first,dest);
+ for(const src of rest)fs.rmSync(src,{recursive:true});
+}
 export function scanRuntimeInventory(files){
   const forbidden=/(?:^|\/)(?:\.env(?:\..*)?|\.credentials[^/]*|cookies(?:\.sqlite)?|login data|local state|web data|employee[^/]*\.sqlite(?:-wal|-shm)?|(?:market-publications|operations|model-requests)\.sqlite(?:-wal|-shm)?|sessions|logs|\.git|\.dsh|browser-profiles|enterprise-workspaces|naumi-desktop-bridge\.json|backend-link\.json|naumi-identity\.json|naumi-middle-platform-auth\.json|identity-owner\.json|identity-profiles|desktop-(?:instance|profile|profile-journal|backend|background|enterprise|workspaces|maintenance)\.json|account-models-(?:managed|catalog|runtime\.patch)\.json|creation-private|business-private|[^/]*\.vault|runtime-[^/]*\.token|device-private-key[^/]*|.*\.(?:pem|pfx|key))$/i;
   // SDK source directories named sessions are code, not a copied employee session store.
@@ -68,10 +87,11 @@ export async function prepareRuntime({root=project,platformText=false,middlePlat
     installNativeModelPicker(path.join(staged,'node_modules/@deepseek-ai/dsh-client-ui-model-selection/lib/client.js'));
     installSidebarVisibility(path.join(staged,'node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/client.js'));
     await stageOperationsPython(root);
-    fs.cpSync(path.join(root,'plugins'),path.join(staged,'plugins'),{recursive:true});
+    if(middlePlatformModels)hoistHarnessZod(staged);
+    else fs.cpSync(path.join(root,'plugins'),path.join(staged,'plugins'),{recursive:true});
     for(const [source,name]of [['naumi-enterprise','dsh-enterprise'],['naumi-ui-layout','dsh-ui-layout'],['naumi-sidebar-browser','dsh-sidebar-browser']])fs.cpSync(path.join(root,'plugins',source),path.join(staged,'node_modules/@naumi',name),{recursive:true});
     await stageCuaDriver(path.join(staged,'node_modules/@naumi/dsh-enterprise'));
-    await stageCuaDriver(path.join(staged,'plugins/naumi-enterprise'));
+    if(!middlePlatformModels)await stageCuaDriver(path.join(staged,'plugins/naumi-enterprise'));
     fs.copyFileSync(process.execPath,path.join(staged,'node.exe'));
     const defaults=path.join(staged,'defaults');fs.mkdirSync(defaults);
     fs.writeFileSync(path.join(defaults,'profile.json'),JSON.stringify({name:'naumi-profile-web',private:true,dsh:{profile:{bundles:['@deepseek-ai/dsh-base','@deepseek-ai/dsh-web-app','@deepseek-ai/dsh-experimental-agent-team-profile','@naumi/dsh-enterprise']}}},null,2));
@@ -97,12 +117,13 @@ export async function prepareRuntime({root=project,platformText=false,middlePlat
     }
     if(middlePlatformModels){
       manifest.edition=platform.modelsEdition;
+      manifest.pluginLayout='packages-v1';
       manifest.accountModels={required:true,authority:'middle-platform',origin:'https://zt.naumi.top'};
       manifest.modelControl=platform.modelsControl;
       manifest.modelRecovery={version:1,retiredSelection:'explicit-map',failureMessages:'classified',diagnostics:'account-local-no-content'};
       platform.isMiddlePlatformModelsEdition(manifest,staged);
     }
-    manifest.androidWorkspace={version:1,mode:'optional-on-demand',platform:'win32-x64',androidApi:35,pinSHA256:sha(path.join(staged,'plugins/naumi-enterprise/android-runtime-pin.json')),agentTool:'naumi_android',data:'account-local-persistent',googlePlay:false};
+    manifest.androidWorkspace={version:1,mode:'optional-on-demand',platform:'win32-x64',androidApi:35,pinSHA256:sha(path.join(staged,'node_modules/@naumi/dsh-enterprise/android-runtime-pin.json')),agentTool:'naumi_android',data:'account-local-persistent',googlePlay:false};
     manifest.browserExtensions=browserExtensions;
     manifest.browserExtensionObservation={protocolVersion:1,scope:'current-tab',action:'extensions',prompt:'required-context'};
     manifest.marketPublication={protocolVersion:1,accountBound:true,mode:'conversation-native-tools'};

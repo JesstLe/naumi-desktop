@@ -99,9 +99,9 @@ test('publish script extracts exactly the requested changelog section',async()=>
 });
 
 test('manual checks lock before manifest probing and expose offline state',async()=>{
- let resolve,requests=0;const {updates,updater}=harness({fetcher:()=>{requests++;return new Promise(r=>resolve=r);}});
+ let resolve,requests=0;const pending=new Promise(r=>resolve=r);const {updates,updater}=harness({fetcher:()=>{requests++;return pending;}});
  updates.start();const first=updates.check();assert.equal(updates.snapshot().status,'checking');
- assert.deepEqual(await updates.check(),{ok:true,status:'checking'});assert.equal(requests,1);
+ assert.deepEqual(await updates.check(),{ok:true,status:'checking'});assert.equal(requests,2); // one concurrent probe per feed, shared across checks
  resolve({ok:true,text:async()=>manifest});await first;assert.equal(updater.checks,1);updates.stop();
  const dead=harness({fetcher:feedFetcher([new Error('offline')])});dead.updates.start();await dead.updates.check();
  assert.equal(dead.updates.snapshot().status,'idle');assert.equal(dead.updates.snapshot().error,'UPDATE_FEED_UNREACHABLE');dead.updates.stop();

@@ -68,7 +68,7 @@ export async function buildDesktop(args=process.argv.slice(2)){
     extraResources:pkg.build.extraResources.map(item=>({...item,from:item.from.replace('runtime/desktop-backend','runtime/platform-backend')})),
    }:{},
    ...mpModels?{
-    extraMetadata:{naumiEdition:platform.modelsEdition},
+    extraMetadata:{naumiEdition:platform.modelsEdition,main:'app/component-entry.cjs'},
     extraResources:pkg.build.extraResources.map(item=>({...item,from:item.from.replace('runtime/desktop-backend','runtime/middle-platform-backend')})),
    }:{},
   };

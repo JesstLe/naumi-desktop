@@ -54,13 +54,13 @@ function argValue(name) {
   return index >= 0 ? process.argv[index + 1] : undefined;
 }
 
-export function releaseCommands({existing,existingDraft=false,tag,notesFile,installer,manifest,prerelease=false,targetCommitish}) {
+export function releaseCommands({existing,existingDraft=false,tag,notesFile,installer,manifest,prerelease=false,targetCommitish,extras=[]}) {
   const repo=['--repo',REPO];
   return existing ? [
     ['release','edit',tag,...repo,'--notes-file',notesFile],
-    ['release','upload',tag,...repo,installer,manifest,'--clobber'],
+    ['release','upload',tag,...repo,installer,manifest,...extras,'--clobber'],
     ...(existingDraft?[['release','edit',tag,...repo,'--draft=false',...(prerelease?[]:['--latest'])]]:[]),
-  ] : [['release','create',tag,...repo,'--title','Naumi Desktop '+tag,'--notes-file',notesFile,...(targetCommitish?['--target',targetCommitish]:[]),...(prerelease?['--prerelease']:[]),installer,manifest]];
+  ] : [['release','create',tag,...repo,'--title','Naumi Desktop '+tag,'--notes-file',notesFile,...(targetCommitish?['--target',targetCommitish]:[]),...(prerelease?['--prerelease']:[]),installer,manifest,...extras]];
 }
 
 function run(command, args, {cwd = root, env} = {}) {
@@ -79,7 +79,7 @@ export function assertEmbeddedPublication(manifest,ack=false){if(manifest.editio
 
 export function assertAccountModelsPublication(resource,{bundled=false,middlePlatform=false}={}){if(middlePlatform){if(resource.edition!=='middle-platform-models'||resource.personalCredentials||resource.embeddedModels||resource.bundledModels||resource.trial||resource.accountModels?.required!==true||resource.accountModels?.authority!=='middle-platform')throw Error('MIDDLE_PLATFORM_MODELS_RELEASE_REQUIRED');return;}if(bundled){assertEmbeddedPublication(resource,true);if(resource.edition!=='bundled-models')throw Error('BUNDLED_RELEASE_REQUIRED');return;}if(resource.personalCredentials||resource.embeddedModels||resource.trial||resource.accountModels?.required!==true||resource.accountModels?.protocol!==1)throw Error('ACCOUNT_MODEL_CLOUD_DISTRIBUTION_REQUIRED');}
 
-function main() {
+async function main() {
   const args = process.argv.slice(2);
   const desktop = path.join(root, 'desktop');
   const pkg = JSON.parse(fs.readFileSync(path.join(desktop, 'package.json'), 'utf8'));
@@ -119,9 +119,10 @@ function main() {
   const existing = capture('gh', ['release', 'view', tag, ...ghArgs, '--json','isDraft']);
   const existingDraft=existing.ok&&JSON.parse(existing.output).isDraft===true;
   const targetCommitish=argValue('--target');if(targetCommitish&&!/^[a-f0-9]{40}$/.test(targetCommitish))throw Error('RELEASE_TARGET_INVALID');
-  for(const command of releaseCommands({existing:existing.ok,existingDraft,tag,notesFile,installer,manifest,prerelease:args.includes('--prerelease'),targetCommitish}))run('gh',command);
+  const extras=middlePlatform?await (await import('../desktop/scripts/component-release.cjs')).default.releaseAssets(output,version,installer):[];
+  for(const command of releaseCommands({extras,existing: existing.ok,existingDraft,tag,notesFile,installer,manifest,prerelease:args.includes('--prerelease'),targetCommitish}))run('gh',command);
   const size = (fs.statSync(installer).size / 1024 / 1024).toFixed(1);
   console.log(`RELEASE ${tag} artifacts=Naumi-Setup-${version}-x64.exe(${size}MB)+latest.yml(with releaseNotes) feed=github:${REPO}`);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

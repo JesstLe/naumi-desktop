@@ -70,8 +70,12 @@ async function executeRemoteTask(settings,{taskId,prompt,timeoutMs=240000}={}){
  if(!response.ok||!value?.ok)throw Error(value?.error||'REMOTE_EXECUTION_FAILED');
  return value;
 }
+function enterprisePlugin(root){
+ const legacy=path.join(root,'plugins/naumi-enterprise');
+ return fs.existsSync(legacy)?legacy:path.join(root,'node_modules/@naumi/dsh-enterprise');
+}
 async function logoProbe(settings,{fetcher=fetch}={}){
- const expected=createHash('sha256').update(fs.readFileSync(path.join(settings.root,'plugins/naumi-enterprise/assets/symbol.svg'))).digest('hex');
+ const expected=createHash('sha256').update(fs.readFileSync(path.join(enterprisePlugin(settings.root),'assets/symbol.svg'))).digest('hex');
  try{const r=await fetcher(settings.url+'/naumi/assets/symbol.svg',{signal:AbortSignal.timeout(1500),redirect:'error'});if(!r.ok)return false;return createHash('sha256').update(Buffer.from(await r.arrayBuffer())).digest('hex')===expected;}catch{return false;}
 }
 function portTaken(url){return new Promise(resolve=>{const u=new URL(url),s=net.connect({host:'127.0.0.1',port:Number(u.port)});let done=false;const end=value=>{if(done)return;done=true;s.destroy();resolve(value);};s.setTimeout(500,()=>end(true));s.once('connect',()=>end(true));s.once('error',e=>end(e.code!=='ECONNREFUSED'));});}
@@ -141,7 +145,7 @@ async function ensureBackend(settings,{fetcher=fetch,startTimeoutMs=90000,pollMs
   else if(!settings.platformText)require('./embedded-models.cjs').apply(settings);
   settings.workspace??=path.join(settings.home,'workspace');
   if(profile.exists(settings.workspace)&&(!fs.lstatSync(settings.workspace).isDirectory()||fs.lstatSync(settings.workspace).isSymbolicLink()))throw Error('PROFILE_WORKSPACE_UNMANAGED');
-  if(!settings.linkedService)await require(path.join(settings.root,'plugins/naumi-enterprise/managed-workspace.cjs')).createManagedWorkspace(settings.workspace,{parent:settings.home});
+  if(!settings.linkedService)await require(path.join(enterprisePlugin(settings.root),'managed-workspace.cjs')).createManagedWorkspace(settings.workspace,{parent:settings.home});
  }else{
   if(await logoProbe(settings,{fetcher}))return {launchURL:launchFromLog(settings),owned:false};
   if(await portTaken(settings.url))throw Error('LOCAL_PORT_OCCUPIED');
@@ -196,4 +200,4 @@ async function ensureBackend(settings,{fetcher=fetch,startTimeoutMs=90000,pollMs
   throw e;
  }
 }
-module.exports={backendEnvironment,maintenanceRequest,executeRemoteTask,localSettings,ensureBackend,launchFromLog,localURL,probeIdentity,stopBackend,portTaken,createQuitGate};
+module.exports={enterprisePlugin,backendEnvironment,maintenanceRequest,executeRemoteTask,localSettings,ensureBackend,launchFromLog,localURL,probeIdentity,stopBackend,portTaken,createQuitGate};
