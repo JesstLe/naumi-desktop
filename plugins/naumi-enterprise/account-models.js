@@ -51,7 +51,7 @@ export function accountProfiles(value,_retiredProxy,outputPolicy,retryPolicy=ACC
  return[r.provider,{provider:r.provider,displayName:r.group,api:r.api,baseURL:r.baseURL,streamIdleTimeoutMs:300000,maxRequestImageBytes:8*1024*1024,maxRequestImages:15,imageOffloadCountQuantum:5,requestImagePixelBudget:4194304,requestImageMaxBytes:1048576,retryPolicy,piProvider,modelErrors:new Map(),configuredMaxTokens:new Map(outputPolicy===OUTPUT_POLICY&&['openai-completions','openai-responses'].includes(r.api)?[]:[[m.id,m.maxTokens]])}];}));
 }
 export class AccountModels{
- constructor({initial,home,request=fetch,clock=Date.now,onChange=()=>{},retryDelays=[400,1200],refreshTimeoutMs=20000}){Object.assign(this,{value:initial,home,request,clock,onChange,retryDelays,refreshTimeoutMs});this.flight=null;this.enabled=true;this.lastRefresh=clock();this.recovery=initial?.recovery??null;this.retired=initial?.recovery?.retired??[];this.trace=home&&initial?.mode==='middle-platform-newapi'?new ModelRequestTrace({home,client:this}):null;}
+ constructor({initial,home,request=fetch,clock=Date.now,onChange=()=>{},retryDelays=[400,1200],refreshTimeoutMs=20000,outageCooldownMs=5*60*1000}){Object.assign(this,{value:initial,home,request,clock,onChange,retryDelays,refreshTimeoutMs,outageCooldownMs});this.flight=null;this.enabled=true;this.lastRefresh=clock();this.lastFailedRefresh=0;this.recovery=initial?.recovery??null;this.retired=initial?.recovery?.retired??[];this.trace=home&&initial?.mode==='middle-platform-newapi'?new ModelRequestTrace({home,client:this}):null;}
  allowed(v){return !!v&&this.value.routes.some(r=>r.provider===v.provider&&r.model.id===v.model);}
  resolveSelection(v){
   if(this.allowed(v))return v;
@@ -84,29 +84,38 @@ export class AccountModels{
   let v;try{v=JSON.parse(text);}catch{fail('ACCOUNT_MODEL_RESPONSE_INVALID');}
   if(!res.ok||!v.ok)fail(/^ACCOUNT_MODEL_[A-Z_]+$/.test(v.error)?v.error:'ACCOUNT_MODEL_UNAVAILABLE');
   v=v.data;
-  if(!v||v.subject!==this.value.subject||v.deviceId!==this.value.deviceId||v.revision<this.value.revision||v.expiresAt<=this.clock())fail('ACCOUNT_MODEL_RESPONSE_INVALID');
+  if(!v||v.subject!==this.value.subject||v.deviceId!==this.value.deviceId||v.revision<this.value.revision||Math.max(v.graceUntil??0,v.expiresAt)<=this.clock())fail('ACCOUNT_MODEL_RESPONSE_INVALID');
   return v;
  }
- async refresh(){if(this.value.expiresAt>this.clock()+5000&&this.clock()-this.lastRefresh<60000)return this.value;if(this.flight)return this.flight;const f=(async()=>{const file=path.join(this.home,'naumi-desktop-bridge.json');if(!fs.existsSync(file)){if(this.value.expiresAt>this.clock())return this.value;fail('ACCOUNT_MODEL_CREDENTIAL_EXPIRED');}
- if(fs.lstatSync(file).isSymbolicLink()||fs.statSync(file).size>65536)fail('ACCOUNT_MODEL_BRIDGE_INVALID');const d=JSON.parse(fs.readFileSync(file));if(d.version!==1||!Number.isInteger(d.port)||d.port<1||d.port>65535||!/^[a-f0-9]{64}$/.test(d.token))fail('ACCOUNT_MODEL_BRIDGE_INVALID');
- const delays=Array.isArray(this.retryDelays)?this.retryDelays:[];
- let lastError=null;
- for(let attempt=0;attempt<=delays.length;attempt++){
-  if(attempt>0)await wait(delays[attempt-1]);
-  try{
-   const v=await this._fetchBootstrapOnce(d);
-   const changed=JSON.stringify(this.value.routes)!==JSON.stringify(v.routes);this.value=v;this.recovery=v.recovery??this.recovery;this.retired=this.recovery?.retired??[];this.lastRefresh=this.clock();if(changed)this.onChange();return v;
-  }catch(raw){
-   const err=classifyRefreshError(raw);
-   lastError=err;
-   if(!TRANSIENT_REFRESH_CODES.has(err.code))throw err;
+ async refresh(){
+  const now=this.clock();
+  const isMP=this.value?.mode==='middle-platform-newapi';
+  const softDeadline=isMP&&Number.isSafeInteger(this.value.nextRefreshAt)?this.value.nextRefreshAt:this.value.expiresAt;
+  const hardDeadline=isMP&&Number.isSafeInteger(this.value.graceUntil)?Math.max(this.value.graceUntil,this.value.expiresAt):this.value.expiresAt;
+  if(isMP&&Number.isSafeInteger(this.value.nextRefreshAt)&&softDeadline>now+5000)return this.value;
+  if(isMP&&Number.isSafeInteger(this.value.graceUntil)&&hardDeadline>now&&this.lastFailedRefresh>0&&now-this.lastFailedRefresh<this.outageCooldownMs)return this.value;
+  if(softDeadline>now+5000&&now-this.lastRefresh<60000)return this.value;
+  if(this.flight)return this.flight;
+  const f=(async()=>{const file=path.join(this.home,'naumi-desktop-bridge.json');if(!fs.existsSync(file)){if(hardDeadline>this.clock())return this.value;fail('ACCOUNT_MODEL_CREDENTIAL_EXPIRED');}
+  if(fs.lstatSync(file).isSymbolicLink()||fs.statSync(file).size>65536)fail('ACCOUNT_MODEL_BRIDGE_INVALID');const d=JSON.parse(fs.readFileSync(file));if(d.version!==1||!Number.isInteger(d.port)||d.port<1||d.port>65535||!/^[a-f0-9]{64}$/.test(d.token))fail('ACCOUNT_MODEL_BRIDGE_INVALID');
+  const delays=Array.isArray(this.retryDelays)?this.retryDelays:[];
+  let lastError=null;
+  for(let attempt=0;attempt<=delays.length;attempt++){
+   if(attempt>0)await wait(delays[attempt-1]);
+   try{
+    const v=await this._fetchBootstrapOnce(d);
+    const changed=JSON.stringify(this.value.routes)!==JSON.stringify(v.routes);this.value=v;this.recovery=v.recovery??this.recovery;this.retired=this.recovery?.retired??[];this.lastRefresh=this.clock();this.lastFailedRefresh=0;if(changed)this.onChange();return v;
+   }catch(raw){
+    const err=classifyRefreshError(raw);
+    lastError=err;
+    if(!TRANSIENT_REFRESH_CODES.has(err.code))throw err;
+   }
   }
- }
- // Keep an in-flight turn running when the cached credential is still within TTL;
- // do not bump lastRefresh so the next timer tick or call refreshes quietly.
- if(this.value.expiresAt>this.clock())return this.value;
- throw lastError;
- })();this.flight=f;try{return await f;}finally{if(this.flight===f)this.flight=null;}}
+  // Keep working during middle-platform outages while within graceUntil (or TTL);
+  // record cooldown so chat turns stay zero-latency while background ticks probe quietly.
+  if(hardDeadline>this.clock()){this.lastFailedRefresh=this.clock();return this.value;}
+  throw lastError;
+  })();this.flight=f;try{return await f;}finally{if(this.flight===f)this.flight=null;}}
 }
 export function createAccountAdapter(ctx,client){
  const directOutput=client.mode==='bundled'||client.value?.mode==='middle-platform-newapi';
@@ -142,5 +151,6 @@ export function installModelClient(scope,client,serviceName){
  });
  scope.effect(()=>()=>client.close?.());
  if(client.mode==='bundled')return;
- const timer=setInterval(()=>client.refresh().catch(()=>{}),60000);timer.unref?.();scope.effect(()=>()=>clearInterval(timer));
+ const intervalMs=client.value?.mode==='middle-platform-newapi'?15*60*1000:60000;
+ const timer=setInterval(()=>client.refresh().catch(()=>{}),intervalMs);timer.unref?.();scope.effect(()=>()=>clearInterval(timer));
 }
