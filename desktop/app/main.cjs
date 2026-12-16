@@ -407,7 +407,7 @@ async function boot(){
    settings.enterpriseOrigin=connection?.origin??'';
    if(connection&&!enterprise){const enterpriseBrowser=session.fromPartition('persist:naumi-enterprise-'+(identityRuntime?.active?.profileId??'legacy')+'-'+require('node:crypto').createHash('sha256').update(connection.origin).digest('hex'));const contract=require(path.join(settings.releaseRoot??settings.root,'plugins/naumi-enterprise/business-contract.cjs'));enterprise=new EnterpriseSession({origin:connection.origin,session:enterpriseBrowser,business:new BusinessSession({origin:connection.origin,session:enterpriseBrowser,root:path.join(settings.home,'naumi/business-private'),safeStorage,contract})});}
   }
-  if(identityRuntime?.active&&settings.isolated)await creation.activate(settings.home);
+  if(identityRuntime?.active&&identityRuntime.active.user?.authMode!=='middle-platform'&&settings.isolated)await creation.activate(settings.home);
   if(settings.linkedService)installerState.registerProfile(path.resolve(process.resourcesPath,'..'),app.getPath('userData'));
   const modelManifestPath=path.join(settings.releaseRoot??settings.root,'runtime-manifest.json'),modelManifest=fs.existsSync(modelManifestPath)?JSON.parse(fs.readFileSync(modelManifestPath)):{};
   settings.bundledModels=!!modelManifest.bundledModels;
