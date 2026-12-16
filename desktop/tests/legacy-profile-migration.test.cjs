@@ -355,3 +355,78 @@ test('running backend blocks migration, tampered link fails closed, and dismiss 
     f.close();
   }
 });
+
+test('AccountModelsSession auto-recovers stale legacy 47 account-models-managed.json after migration and preserves strict fail-closed otherwise', async () => {
+  const { AccountModelsSession } = require('../app/account-models.cjs');
+  const f = makeFixture();
+  const fetcher = makeMPFetcher();
+  try {
+    const legacy = seedLegacy47Profile(f.root, 'emp@company.com');
+    const stale47Marker = {
+      version: 1,
+      subject: 'emp@company.com',
+      origin: LEGACY_CANVAS_ORIGIN,
+      deviceId: 'a'.repeat(64),
+      revision: 9,
+    };
+    fs.writeFileSync(path.join(legacy.root, 'account-models-managed.json'), JSON.stringify(stale47Marker));
+
+    const runtime = new IdentityRuntime({
+      userData: f.root,
+      managedOrigin: MIDDLE_PLATFORM_IDENTITY_ORIGIN,
+      authMode: 'middle-platform',
+      safeStorage: makeSafeStorage(),
+      fetcher,
+    });
+    const active = await runtime.login({ account: '无涯', password: 'pass123', legacyProfileId: legacy.profileId });
+    // Fresh migration archives stale 47 marker and removes it so bootstrap starts cleanly
+    assert.equal(fs.existsSync(path.join(legacy.root, 'account-models-managed.legacy-47.json')), true);
+    assert.equal(fs.existsSync(path.join(legacy.root, 'account-models-managed.json')), false);
+
+    // Also simulate a user already migrated under v0.4.33 where stale 47 marker was left behind in active.root
+    fs.writeFileSync(path.join(legacy.root, 'account-models-managed.json'), JSON.stringify(stale47Marker));
+    const modelFetcher = async (_url, opts) => {
+      const body = JSON.parse(opts.body);
+      return Response.json({
+        code: 200,
+        data: {
+          protocol: 2,
+          mode: 'middle-platform-newapi',
+          subject: 'zt-user:84',
+          deviceId: body.deviceId,
+          revision: 1,
+          expiresAt: Date.now() + 300000,
+          token: 'sk-fixture0123456789abcdef0123456789abcdef',
+          routes: [{
+            id: 'm1',
+            provider: 'naumi-account-m1',
+            api: 'openai-completions',
+            baseURL: 'https://api.example.com/v1',
+            wireModel: 'claude-fable',
+            model: { id: 'm1', name: 'claude fable', contextWindow: 200000, maxTokens: 16384 },
+          }],
+        },
+      });
+    };
+    const models = new AccountModelsSession({ identity: () => runtime, fetcher: modelFetcher });
+    const granted = await models.bootstrap({ force: true });
+    assert.equal(granted.subject, 'zt-user:84');
+    assert.notEqual(granted.deviceId, 'a'.repeat(64));
+    const updatedMarker = JSON.parse(fs.readFileSync(path.join(active.root, 'account-models-managed.json'), 'utf8'));
+    assert.equal(updatedMarker.origin, MIDDLE_PLATFORM_IDENTITY_ORIGIN);
+    assert.equal(updatedMarker.subject, 'zt-user:84');
+    assert.equal(updatedMarker.revision, 1);
+
+    // Non-legacy corrupted/foreign marker must still fail closed with ACCOUNT_MODEL_STATE_INVALID
+    fs.writeFileSync(path.join(active.root, 'account-models-managed.json'), JSON.stringify({
+      version: 1,
+      subject: 'zt-user:999',
+      origin: MIDDLE_PLATFORM_IDENTITY_ORIGIN,
+      deviceId: 'b'.repeat(64),
+      revision: 1,
+    }));
+    await assert.rejects(models.bootstrap({ force: true }), /ACCOUNT_MODEL_STATE_INVALID/);
+  } finally {
+    f.close();
+  }
+});

@@ -452,6 +452,31 @@ function migrateLegacyProfile({ userData, origin, publicSubject, ztProfileId, le
   if (!ztOwner) atomic(ztOwnerFile, newOwner);
 
   const mergeResult = mergeNewSessions(ztHomes.activeHome, legacyHomes.activeHome);
+  // Transition stale legacy 47 account-models-managed.json so middle-platform bootstrap does not fail with ACCOUNT_MODEL_STATE_INVALID.
+  const legacyModelMarker = path.join(legacyRoot, 'account-models-managed.json');
+  const ztModelMarker = path.join(ztRoot, 'account-models-managed.json');
+  const expectedMpSubject = 'zt-user:' + publicSubject.value;
+  if (exists(legacyModelMarker) && !fs.lstatSync(legacyModelMarker).isSymbolicLink()) {
+    let oldMarker = null;
+    try { oldMarker = readJsonSmall(legacyModelMarker); } catch {}
+    if (oldMarker && oldMarker.version === 1 && oldMarker.origin === LEGACY_CANVAS_ORIGIN) {
+      const markerBackup = path.join(legacyRoot, 'account-models-managed.legacy-47.json');
+      if (!exists(markerBackup)) {
+        try { fs.copyFileSync(legacyModelMarker, markerBackup, fs.constants.COPYFILE_EXCL); } catch {}
+      }
+      let adoptedZtMarker = null;
+      if (exists(ztModelMarker) && !fs.lstatSync(ztModelMarker).isSymbolicLink()) {
+        try {
+          const candidate = readJsonSmall(ztModelMarker);
+          if (candidate && candidate.version === 1 && candidate.origin === origin && candidate.subject === expectedMpSubject && Number.isSafeInteger(candidate.revision) && HEX64.test(candidate.deviceId)) {
+            adoptedZtMarker = candidate;
+          }
+        } catch {}
+      }
+      if (adoptedZtMarker) atomic(legacyModelMarker, adoptedZtMarker);
+      else fs.unlinkSync(legacyModelMarker);
+    }
+  }
   fault('after-merge');
 
   atomic(receiptFile, {

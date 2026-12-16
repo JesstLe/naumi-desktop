@@ -2,6 +2,19 @@
 const fs=require('node:fs'),path=require('node:path');
 const {atomic}=require('./profile.cjs');
 const {randomBytes}=require('node:crypto');
+const LEGACY_CANVAS_ORIGIN='https://47.105.59.142';
+function isLegacy47Marker(value){
+ return Boolean(value&&value.version===1&&value.origin===LEGACY_CANVAS_ORIGIN&&typeof value.subject==='string'&&value.subject.includes('@')&&Number.isSafeInteger(value.revision)&&/^[a-f0-9]{64}$/.test(value.deviceId));
+}
+function validManagedMarker(value,subject,origin){
+ return Boolean(value&&value.version===1&&value.subject===subject&&value.origin===origin&&Number.isSafeInteger(value.revision)&&/^[a-f0-9]{64}$/.test(value.deviceId));
+}
+function readCanonicalMiddlePlatformMarker(active,expectedSubject){
+ if(!active?.canonicalRoot||active.canonicalRoot===active.root)return null;
+ const file=path.join(active.canonicalRoot,'account-models-managed.json');
+ if(!fs.existsSync(file)||fs.lstatSync(file).isSymbolicLink()||fs.statSync(file).size>16384)return null;
+ try{const v=JSON.parse(fs.readFileSync(file,'utf8'));return validManagedMarker(v,expectedSubject,active.origin)?v:null;}catch{return null;}
+}
 function validDirectBaseURL(value){
  try{
   const u=new URL(value);
@@ -17,15 +30,28 @@ class AccountModelsSession{
   if(this.flight){if(this.flight.owner===active)return this.flight.promise;throw Error('ACCOUNT_MODEL_ACCOUNT_CHANGED');}
   const isMiddlePlatform=active.user?.authMode==='middle-platform';
   const expectedSubject=isMiddlePlatform?('zt-user:'+active.user.userId):active.user.email;
-  const marker=path.join(active.root,'account-models-managed.json');let previous=null;
-  if(fs.existsSync(marker)){if(fs.lstatSync(marker).isSymbolicLink()||fs.statSync(marker).size>16384)throw Error('ACCOUNT_MODEL_STATE_INVALID');previous=JSON.parse(fs.readFileSync(marker));if(previous.version!==1||previous.subject!==expectedSubject||previous.origin!==active.origin||!Number.isSafeInteger(previous.revision)||!/^[a-f0-9]{64}$/.test(previous.deviceId))throw Error('ACCOUNT_MODEL_STATE_INVALID');}
+  const marker=path.join(active.root,'account-models-managed.json');let previous=null;let retiredLegacyMarker=false;
+  if(fs.existsSync(marker)){
+   if(fs.lstatSync(marker).isSymbolicLink()||fs.statSync(marker).size>16384)throw Error('ACCOUNT_MODEL_STATE_INVALID');
+   let parsed;try{parsed=JSON.parse(fs.readFileSync(marker,'utf8'));}catch{throw Error('ACCOUNT_MODEL_STATE_INVALID');}
+   const isMigratedLegacy=isMiddlePlatform&&isLegacy47Marker(parsed)&&(Boolean(active.migratedFrom)||fs.existsSync(path.join(active.root,'identity-migration-receipt.json')));
+   if(isMigratedLegacy){
+    retiredLegacyMarker=true;
+    const backup=path.join(active.root,'account-models-managed.legacy-47.json');
+    if(!fs.existsSync(backup)){try{fs.copyFileSync(marker,backup,fs.constants.COPYFILE_EXCL);}catch{}}
+    previous=readCanonicalMiddlePlatformMarker(active,expectedSubject);
+   }else{
+    if(!validManagedMarker(parsed,expectedSubject,active.origin))throw Error('ACCOUNT_MODEL_STATE_INVALID');
+    previous=parsed;
+   }
+  }
   const deviceId=previous?.deviceId??randomBytes(32).toString('hex');
   const promise=(async()=>{this.running++;try{
    if(isMiddlePlatform){
     const jwt=runtime.client.getToken?.();
     if(!jwt){this.value=null;throw Error('ACCOUNT_MODEL_LOGIN_REQUIRED');}
     const doFetch=this.fetcher??runtime.client.fetcher??globalThis.fetch;
-    const response=await doFetch(active.origin+'/api/open/desktop/models/bootstrap',{method:'POST',redirect:'error',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json',Authorization:'Bearer '+jwt,'User-Agent':'Mozilla/5.0 NaumiDesktop/0.4.33'},body:JSON.stringify({deviceId}),signal:AbortSignal.timeout(18000)});
+    const response=await doFetch(active.origin+'/api/open/desktop/models/bootstrap',{method:'POST',redirect:'error',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json',Authorization:'Bearer '+jwt,'User-Agent':'Mozilla/5.0 NaumiDesktop/0.4.34'},body:JSON.stringify({deviceId}),signal:AbortSignal.timeout(18000)});
     if(this.identity()!==runtime||runtime.active!==active)throw Error('ACCOUNT_MODEL_ACCOUNT_CHANGED');
     if(response.status===401){await response.body?.cancel().catch(()=>{});this.value=null;throw Error('ACCOUNT_MODEL_LOGIN_REQUIRED');}
     if(response.status===403){await response.body?.cancel().catch(()=>{});this.value=null;throw Error('ACCOUNT_MODEL_ACCOUNT_DISABLED');}
@@ -45,7 +71,7 @@ class AccountModelsSession{
      if(!/^[a-zA-Z0-9_-]{1,100}$/.test(row.id)||row.provider!=='naumi-account-'+row.id||!validDirectBaseURL(row.baseURL)||!['openai-completions','openai-responses','anthropic-messages'].includes(row.api)||typeof row.wireModel!=='string'||!row.wireModel.trim()||!row.model?.id||!row.model?.name||!Number.isSafeInteger(row.model.contextWindow)||row.model.contextWindow<=0||!Number.isSafeInteger(row.model.maxTokens)||row.model.maxTokens<=0)throw Error('ACCOUNT_MODEL_RESPONSE_INVALID');
     }
     if(new Set(v.routes.map(x=>x.id)).size!==v.routes.length)throw Error('ACCOUNT_MODEL_RESPONSE_INVALID');
-    if(fs.existsSync(marker)){if(fs.lstatSync(marker).isSymbolicLink())throw Error('ACCOUNT_MODEL_STATE_INVALID');const old=JSON.parse(fs.readFileSync(marker));if(old.deviceId!==deviceId||old.subject!==v.subject||old.origin!==active.origin||old.revision>v.revision)throw Error('ACCOUNT_MODEL_REVISION_ROLLBACK');}
+    if(fs.existsSync(marker)){if(fs.lstatSync(marker).isSymbolicLink())throw Error('ACCOUNT_MODEL_STATE_INVALID');const old=JSON.parse(fs.readFileSync(marker,'utf8'));if(!(retiredLegacyMarker&&isLegacy47Marker(old))&&(old.deviceId!==deviceId||old.subject!==v.subject||old.origin!==active.origin||old.revision>v.revision))throw Error('ACCOUNT_MODEL_REVISION_ROLLBACK');}
     if(this.identity()!==runtime||runtime.active!==active)throw Error('ACCOUNT_MODEL_ACCOUNT_CHANGED');
     atomic(marker,{version:1,subject:v.subject,origin:active.origin,deviceId,revision:v.revision});
     this.value=v;return v;
