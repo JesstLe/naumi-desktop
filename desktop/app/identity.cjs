@@ -8,6 +8,7 @@ const {readProfileLink}=require('./legacy-profile-migration.cjs');
 const MAX_JSON=64*1024;
 const MIDDLE_PLATFORM_IDENTITY_ORIGIN='https://zt.naumi.top';
 const MP_AUTH_FILE='naumi-middle-platform-auth.json';
+const MP_IDENTITY_GRACE_MS=24*60*60*1000;
 function identityOrigin(value){try{return enterpriseOrigin(value);}catch{throw Error('IDENTITY_ORIGIN_INVALID');}}
 function plain(file){if(!exists(file))return null;if(!fs.lstatSync(file).isFile()||fs.lstatSync(file).isSymbolicLink()||fs.statSync(file).size>16384)throw Error('IDENTITY_CONFIG_INVALID');try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch{throw Error('IDENTITY_CONFIG_INVALID');}}
 function readIdentityConfig(userData){const value=plain(path.join(userData,'naumi-identity.json'));if(!value)return null;if(value.version!==1||identityOrigin(value.origin)!==value.origin)throw Error('IDENTITY_CONFIG_INVALID');return {version:1,origin:value.origin,...(value.authMode==='middle-platform'?{authMode:'middle-platform'}:{})};}
@@ -90,12 +91,14 @@ class IdentitySession{
 }
 
 class MiddlePlatformIdentitySession{
- constructor({origin,userData,safeStorage,fetcher,session,sessionFor}){
+ constructor({origin,userData,safeStorage,fetcher,session,sessionFor,clock=Date.now,offlineGraceMs=MP_IDENTITY_GRACE_MS}){
   this.origin=identityOrigin(origin);
   this.userData=path.resolve(userData);
   this.safeStorage=safeStorage;
   this.session=session||null;
   this._sessionFor=sessionFor||null;
+  this.clock=clock;
+  this.offlineGraceMs=offlineGraceMs;
   this.fetcher=fetcher||((u,o)=>globalThis.fetch(u,o).catch(err=>{const s=this.session||(this._sessionFor?this._sessionFor():null);if(s){this.session=s;return s.fetch(u,o);}throw err;}));
   this.tokenPath=path.join(this.userData,MP_AUTH_FILE);
   this.running=false;
@@ -103,11 +106,24 @@ class MiddlePlatformIdentitySession{
  _canEncrypt(){
   try{return Boolean(this.safeStorage&&typeof this.safeStorage.isEncryptionAvailable==='function'&&this.safeStorage.isEncryptionAvailable()&&this.safeStorage.getSelectedStorageBackend?.()!=='basic_text');}catch{return false;}
  }
- _saveToken(token){
+ _saveToken(token,cachedUser=null){
   if(!this._canEncrypt())throw Error('IDENTITY_VAULT_UNAVAILABLE');
   const encrypted=this.safeStorage.encryptString(token).toString('base64');
+  const userCache=cachedUser?this.safeStorage.encryptString(JSON.stringify({version:1,origin:this.origin,user:cachedUser,verifiedAt:this.clock()})).toString('base64'):undefined;
   fs.mkdirSync(this.userData,{recursive:true});
-  atomic(this.tokenPath,{version:1,origin:this.origin,encrypted:true,value:encrypted,savedAt:new Date().toISOString()});
+  atomic(this.tokenPath,{version:1,origin:this.origin,encrypted:true,value:encrypted,...(userCache?{userCache}:{}),savedAt:new Date(this.clock()).toISOString()});
+ }
+ _readCachedUser(){
+  if(!(this.offlineGraceMs>0)||!this._canEncrypt())return null;
+  const record=plain(this.tokenPath);
+  if(!record||record.version!==1||record.origin!==this.origin||record.encrypted!==true||typeof record.userCache!=='string')return null;
+  try{
+   const parsed=JSON.parse(this.safeStorage.decryptString(Buffer.from(record.userCache,'base64')));
+   if(!parsed||parsed.version!==1||parsed.origin!==this.origin||!Number.isSafeInteger(parsed.verifiedAt))return null;
+   const age=this.clock()-parsed.verifiedAt;
+   if(age<0||age>this.offlineGraceMs)return null;
+   return publicUser({...parsed.user,authMode:'middle-platform'});
+  }catch{return null;}
  }
  _clearToken(){
   try{if(exists(this.tokenPath))fs.unlinkSync(this.tokenPath);}catch{}
@@ -128,15 +144,29 @@ class MiddlePlatformIdentitySession{
  async inspect(){
   const token=this.getToken();
   if(!token)return null;
-  const response=await this._request('/api/auth/me',{token});
+  let response;
+  try{
+   response=await this._request('/api/auth/me',{token});
+  }catch(err){
+   const cached=this._readCachedUser();
+   if(cached)return cached;
+   throw err;
+  }
   if(response.status===401){await response.body?.cancel().catch(()=>{});this._clearToken();return null;}
   if(response.status===403){await response.body?.cancel().catch(()=>{});this._clearToken();throw Error('IDENTITY_ACCOUNT_UNAVAILABLE');}
-  if(!response.ok){await response.body?.cancel().catch(()=>{});throw Error('IDENTITY_UNAVAILABLE');}
+  if(!response.ok){
+   await response.body?.cancel().catch(()=>{});
+   const cached=this._readCachedUser();
+   if(cached)return cached;
+   throw Error('IDENTITY_UNAVAILABLE');
+  }
   const value=await json(response);
   if(value?.code===401){this._clearToken();return null;}
   if(value?.code===403){this._clearToken();throw Error('IDENTITY_ACCOUNT_UNAVAILABLE');}
   if(value?.code!==200||!value?.data?.user)throw Error('IDENTITY_RESPONSE_INVALID');
-  return publicUser({...value.data.user,authMode:'middle-platform'});
+  const user=publicUser({...value.data.user,authMode:'middle-platform'});
+  try{this._saveToken(token,user);}catch{}
+  return user;
  }
  async login(input){
   if(this.running)throw Error('IDENTITY_BUSY');
@@ -155,6 +185,7 @@ class MiddlePlatformIdentitySession{
    try{
     const user=value?.data?.user?publicUser({...value.data.user,authMode:'middle-platform'}):await this.inspect();
     if(!user){this._clearToken();throw Error('IDENTITY_LOGIN_REQUIRED');}
+    this._saveToken(token.trim(),user);
     return user;
    }catch(err){
     this._clearToken();

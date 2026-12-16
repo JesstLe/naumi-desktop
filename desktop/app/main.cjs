@@ -41,7 +41,7 @@ const locked=app.requestSingleInstanceLock();
 let identityRuntime=null,identityUserData=null;
 const market=new MarketSession({identity:()=>identityRuntime});
 const cloud=new CloudSession({identity:()=>identityRuntime});
-const accountModels=new AccountModelsSession({identity:()=>identityRuntime});
+const accountModels=new AccountModelsSession({identity:()=>identityRuntime,safeStorage});
 const creation=new CreationVault({identity:()=>identityRuntime,safeStorage});
 const DEFAULT_IDENTITY_ORIGIN=middlePlatformModels?MIDDLE_PLATFORM_IDENTITY_ORIGIN:'https://47.105.59.142';
 const {enterpriseConnection,allowedEnterpriseNavigation,legacyEnterpriseConnectionAllowed}=require('./enterprise-defaults.cjs');
@@ -98,6 +98,7 @@ app.whenReady().then(async()=>{
    if(settings&&(settings.isolated||settings.linkedService)){
     const ok=await probeIdentity(settings).catch(()=>null);
     if(!ok)await boot().catch(()=>{});
+    if(identityRuntime?.active?.user?.authMode==='middle-platform')void accountModels.bootstrap().catch(()=>{});
    }
    mpRealtime?.reconnectNow();
   },
@@ -298,7 +299,7 @@ app.whenReady().then(async()=>{
    if(backend?.owned){ticket=randomUUID().replaceAll('-','')+randomUUID().replaceAll('-','');await performMaintenance('quiesce',ticket,{accountTransition:true});await stopBackend(backend);backend=null;}
    extensionPopup?.close();browserManager?.close();await browserExtensions?.close();browserExtensions=null;if(guests)guests.extensions=null;
    await guests?.reset({hostURL:settings?.url??'http://127.0.0.1:3080',account:'signed-out-'+randomUUID()});await bridge?.close();bridge=null;
-   await creation.release();mpRealtime?.stop();mpRealtime=null;middlePlatform?.disconnect();middlePlatform=null;await primarySession.clearStorageData();await primarySession.clearCache();const result=await identityRuntime.logout();
+   await creation.release();accountModels.clearCache(identityRuntime?.active?.root);mpRealtime?.stop();mpRealtime=null;middlePlatform?.disconnect();middlePlatform=null;await primarySession.clearStorageData();await primarySession.clearCache();const result=await identityRuntime.logout();
    enterprise=null;settings=null;identityUserData=null;maintenanceTicket=null;maintenanceUntil=0;trayController?.refresh();return {ok:true,...result};
   }catch(error){if(ticket&&backend?.owned)await performMaintenance('resume',ticket).catch(()=>{});return {ok:false,error:/^(IDENTITY|WORKSPACE|INSTALL|BACKEND)_[A-Z_]+$/.test(error.message)?error.message:'IDENTITY_UNAVAILABLE'};}
   finally{connecting=false;}
@@ -415,7 +416,7 @@ async function boot(){
   if(platformPreview&&(!settings.platformText||!settings.isolated))throw Error('PLATFORM_TEXT_ISOLATION_REQUIRED');
   setStartupStage('正在同步动态模型配置…');
   try{
-   settings.accountModels=!settings.platformText&&!settings.bundledModels&&identityRuntime?.active?await accountModels.bootstrap({force:true}):null;
+   settings.accountModels=!settings.platformText&&!settings.bundledModels&&identityRuntime?.active?await accountModels.bootstrap({force:true,allowGraceFallback:true}):null;
   }catch(err){
    if(identityRuntime?.active?.user?.authMode==='middle-platform'&&['ACCOUNT_MODEL_LOGIN_REQUIRED','ACCOUNT_MODEL_ACCOUNT_DISABLED'].includes(err.message)){
     await identityRuntime.logout().catch(()=>{});

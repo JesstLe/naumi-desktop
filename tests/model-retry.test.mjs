@@ -400,3 +400,50 @@ test('AccountModelsSession.bootstrap retries transient timeout once, preserves u
   assert.equal(bootCalls, 1);
   assert.equal(session.value, null);
 });
+
+test('AccountModels.refresh skips bridge calls within 1h nextRefreshAt and uses 5m cooldown during 24h outage grace', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'naumi-mp-grace-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  writeBridge(home);
+
+  let now = 2_000_000;
+  let calls = 0;
+  const initial = {
+    ...makeInitial({ expiresAt: now + 300_000, revision: 1 }),
+    nextRefreshAt: now + 60 * 60 * 1000,
+    graceUntil: now + 24 * 60 * 60 * 1000,
+  };
+  const client = new AccountModels({
+    initial,
+    home,
+    clock: () => now,
+    retryDelays: [5],
+    request: async () => {
+      calls++;
+      throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+    },
+  });
+
+  // Within 1h nextRefreshAt (even 40m past 5m server expiresAt): 0 bridge calls
+  now += 40 * 60 * 1000;
+  const fast = await client.refresh();
+  assert.equal(calls, 0);
+  assert.equal(fast.token, initial.token);
+
+  // Past 1h nextRefreshAt while middle platform is down -> probes once (+1 retry), falls back to grace cache
+  now += 25 * 60 * 1000; // +65m total
+  const duringOutage = await client.refresh();
+  assert.equal(calls, 2);
+  assert.equal(duringOutage.token, initial.token);
+
+  // 1 minute later (within 5m outage cooldown): 0 bridge calls, zero chat latency!
+  now += 60 * 1000;
+  const zeroLatency = await client.refresh();
+  assert.equal(calls, 2);
+  assert.equal(zeroLatency.token, initial.token);
+
+  // Past 24h graceUntil: fails cleanly with ACCOUNT_MODEL_REFRESH_TIMEOUT
+  now += 24 * 60 * 60 * 1000;
+  await assert.rejects(client.refresh(), err => err instanceof LlmError && err.code === 'ACCOUNT_MODEL_REFRESH_TIMEOUT');
+  client.close();
+});
