@@ -4,7 +4,7 @@ const {randomUUID}=require('node:crypto');
 const {session}=require('electron');
 const {partitionFor,browserURL,isAppHost,binding}=require('./policy.cjs');
 class Guests {
-  constructor({hostURL,account='local',timeout=30000,extensions=null}){this.hostURL=hostURL;this.account=account;this.timeout=timeout;this.extensions=extensions;this.leases=new Map();this.partitions=new Set();this.sequence=0;this.pluginOperations=new Map();this.downloadHandlers=new WeakMap();}
+  constructor({hostURL,account='local',timeout=30000,extensions=null,middlePlatformAuth=null}){this.hostURL=hostURL;this.account=account;this.timeout=timeout;this.extensions=extensions;this.middlePlatformAuth=typeof middlePlatformAuth==='function'?middlePlatformAuth:null;this.syncedMiddlePlatform=new Map();this.lastMiddlePlatformOrigin=null;this.leases=new Map();this.partitions=new Set();this.sequence=0;this.pluginOperations=new Map();this.downloadHandlers=new WeakMap();}
   acquire(owner,workspace){
     const partition=partitionFor(this.account,workspace);
     if(!this.partitions.has(partition)){this.configureSession(session.fromPartition(partition));this.partitions.add(partition);}
@@ -35,7 +35,8 @@ class Guests {
           if(!mainFrame)return;this.issue(entry,null);clearTimeout(entry.timer);
           entry.timer=setTimeout(()=>{if(guest.isDestroyed())return;guest.stop();this.issue(entry,'页面加载超时，请重试');},this.timeout);
         });
-        guest.on('did-stop-loading',()=>clearTimeout(entry.timer));
+        guest.on('did-stop-loading',()=>{clearTimeout(entry.timer);void this.syncMiddlePlatformSSO(entry);});
+        guest.on('did-navigate',()=>{void this.syncMiddlePlatformSSO(entry);});
         guest.on('did-fail-load',(_event,code,description,_url,mainFrame)=>{if(mainFrame&&code!==-3){clearTimeout(entry.timer);this.issue(entry,description+' ('+code+')');}});
         guest.on('render-process-gone',()=>{clearTimeout(entry.timer);this.issue(entry,'页面进程已退出，请刷新');});
         guest.on('before-input-event',(_event,input)=>{if(input.type==='keyDown'&&input.key==='F5'){guest.reload();_event.preventDefault();}});
@@ -61,7 +62,41 @@ class Guests {
   }
   entries(sessionId){return [...this.leases.values()].filter(e=>e.sessionId===sessionId&&e.guest&&!e.guest.isDestroyed());}
   selected(sessionId){return this.entries(sessionId).sort((a,b)=>(b.selectedAt??0)-(a.selectedAt??0))[0];}
+  async syncMiddlePlatformSSO(entry){
+    const guest=entry?.guest;
+    if(!guest||guest.isDestroyed()||!this.middlePlatformAuth)return false;
+    let auth;try{auth=this.middlePlatformAuth();}catch{return false;}
+    if(!auth||typeof auth.origin!=='string'||typeof auth.token!=='string'||!auth.token||/\s/.test(auth.token))return false;
+    let currentOrigin;
+    try{const u=new URL(guest.getURL());currentOrigin=u.origin;}catch{return false;}
+    if(currentOrigin!==auth.origin)return false;
+    if(this.syncedMiddlePlatform.get(entry.partition)===auth.token)return false;
+    this.syncedMiddlePlatform.set(entry.partition,auth.token);
+    this.lastMiddlePlatformOrigin=auth.origin;
+    const code=`(()=>{if(location.origin!==${JSON.stringify(auth.origin)})return 'mismatch';const k='zt_token',t=${JSON.stringify(auth.token)};if(localStorage.getItem(k)===t)return 'same';localStorage.setItem(k,t);return location.pathname.startsWith('/login')?'login':'updated';})()`;
+    try{
+      const status=await guest.executeJavaScript(code,false);
+      if(guest.isDestroyed())return false;
+      try{if(new URL(guest.getURL()).origin!==auth.origin)return false;}catch{return false;}
+      if(status==='login')void guest.loadURL(auth.origin+'/').catch(()=>{});
+      else if(status==='updated')guest.reload();
+      return status==='login'||status==='updated';
+    }catch{
+      if(this.syncedMiddlePlatform.get(entry.partition)===auth.token)this.syncedMiddlePlatform.delete(entry.partition);
+      return false;
+    }
+  }
+  async clearMiddlePlatformSSO(origin){
+    const targetOrigin=origin||this.lastMiddlePlatformOrigin;
+    if(targetOrigin){
+      for(const partition of new Set([...this.syncedMiddlePlatform.keys(),...this.partitions])){
+        try{await session.fromPartition(partition).clearStorageData({origin:targetOrigin,storages:['localstorage']});}catch{}
+      }
+    }
+    this.syncedMiddlePlatform.clear();
+    this.lastMiddlePlatformOrigin=null;
+  }
   async flush(){for(const partition of this.partitions)await session.fromPartition(partition).cookies.flushStore();}
-  async reset({hostURL,account}){await this.flush();for(const entry of [...this.leases.values()])await this.release(entry.owner,entry.lease);this.hostURL=hostURL;this.account=account;}
+  async reset({hostURL,account}){let origin=this.lastMiddlePlatformOrigin;try{origin=this.middlePlatformAuth?.()?.origin||origin;}catch{}await this.clearMiddlePlatformSSO(origin);await this.flush();for(const entry of [...this.leases.values()])await this.release(entry.owner,entry.lease);this.hostURL=hostURL;this.account=account;}
 }
 module.exports={Guests};

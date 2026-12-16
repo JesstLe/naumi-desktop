@@ -578,3 +578,134 @@ test('middle-platform auth & models decouple 1h refresh from 5m TTL, survive 24h
     f.close();
   }
 });
+
+test('Guests.syncMiddlePlatformSSO injects zt_token strictly on exact middle-platform origin, respects manual logout, and clears on reset', async () => {
+  const vm = require('node:vm');
+  const cleared = [];
+  const mockElectron = {
+    session: {
+      fromPartition: partition => ({
+        clearStorageData: async opts => { cleared.push({ partition, opts }); },
+        cookies: { flushStore: async () => {} },
+      }),
+    },
+  };
+  const guestsSrc = fs.readFileSync(path.join(__dirname, '../app/guests.cjs'), 'utf8');
+  const mod = { exports: {} };
+  vm.runInNewContext(guestsSrc, {
+    require: id => (id === 'electron' ? mockElectron : id.startsWith('./') ? require(path.join(__dirname, '../app', id)) : require(id)),
+    module: mod,
+    exports: mod.exports,
+    URL,
+    Map,
+    Set,
+    JSON,
+    Date,
+    setTimeout,
+    clearTimeout,
+    Promise,
+  }, { filename: 'guests.cjs' });
+  const { Guests } = mod.exports;
+
+  const token = 'eyJhbGciOiJIUzI1NiJ9.browser-sso-jwt.sig';
+  const guests = new Guests({
+    hostURL: 'http://127.0.0.1:3080',
+    account: 'identity-test',
+    middlePlatformAuth: () => ({ origin: MIDDLE_PLATFORM_IDENTITY_ORIGIN, token }),
+  });
+
+  // 1. Foreign origin must NEVER execute JS or receive token
+  let foreignCalls = 0;
+  for (const foreignUrl of ['https://baidu.com/', 'https://zt.naumi.top.evil.example/login']) {
+    const ok = await guests.syncMiddlePlatformSSO({
+      partition: 'persist:p1',
+      guest: {
+        isDestroyed: () => false,
+        getURL: () => foreignUrl,
+        executeJavaScript: async () => { foreignCalls++; return 'updated'; },
+        loadURL: async () => {},
+        reload: () => {},
+      },
+    });
+    assert.equal(ok, false);
+  }
+  assert.equal(foreignCalls, 0);
+
+  // 2. Exact origin /login injects zt_token and navigates to /
+  const store = new Map();
+  let loadedUrl = null;
+  let reloads = 0;
+  const runInPage = (url) => async (code) => {
+    const u = new URL(url);
+    return vm.runInNewContext(code, {
+      location: { origin: u.origin, pathname: u.pathname },
+      localStorage: {
+        getItem: k => store.get(k) ?? null,
+        setItem: (k, v) => { store.set(k, String(v)); },
+      },
+    });
+  };
+  const syncedLogin = await guests.syncMiddlePlatformSSO({
+    partition: 'persist:p1',
+    guest: {
+      isDestroyed: () => false,
+      getURL: () => 'https://zt.naumi.top/login',
+      executeJavaScript: runInPage('https://zt.naumi.top/login'),
+      loadURL: async u => { loadedUrl = u; },
+      reload: () => { reloads++; },
+    },
+  });
+  assert.equal(syncedLogin, true);
+  assert.equal(store.get('zt_token'), token);
+  assert.equal(loadedUrl, 'https://zt.naumi.top/');
+  assert.equal(reloads, 0);
+
+  // 3. Respects manual webpage logout (same partition + token does not re-inject)
+  store.clear();
+  const resync = await guests.syncMiddlePlatformSSO({
+    partition: 'persist:p1',
+    guest: {
+      isDestroyed: () => false,
+      getURL: () => 'https://zt.naumi.top/login',
+      executeJavaScript: runInPage('https://zt.naumi.top/login'),
+      loadURL: async () => { assert.fail('must not loop re-login'); },
+      reload: () => { assert.fail('must not reload'); },
+    },
+  });
+  assert.equal(resync, false);
+  assert.equal(store.get('zt_token'), undefined);
+
+  // 4. Different partition on /dashboard injects and reloads once
+  const store2 = new Map();
+  const syncedDash = await guests.syncMiddlePlatformSSO({
+    partition: 'persist:p2',
+    guest: {
+      isDestroyed: () => false,
+      getURL: () => 'https://zt.naumi.top/dashboard',
+      executeJavaScript: async code => {
+        const u = new URL('https://zt.naumi.top/dashboard');
+        return vm.runInNewContext(code, {
+          location: { origin: u.origin, pathname: u.pathname },
+          localStorage: { getItem: k => store2.get(k) ?? null, setItem: (k, v) => store2.set(k, String(v)) },
+        });
+      },
+      loadURL: async () => {},
+      reload: () => { reloads++; },
+    },
+  });
+  assert.equal(syncedDash, true);
+  assert.equal(store2.get('zt_token'), token);
+  assert.equal(reloads, 1);
+
+  // 5. Logout/reset clears localStorage strictly for zt.naumi.top across synced partitions
+  await guests.reset({ hostURL: 'http://127.0.0.1:3080', account: 'signed-out-1' });
+  assert.equal(cleared.length, 2);
+  assert.deepEqual(
+    cleared.map(x => [x.partition, x.opts.origin, Array.from(x.opts.storages)]),
+    [
+      ['persist:p1', 'https://zt.naumi.top', ['localstorage']],
+      ['persist:p2', 'https://zt.naumi.top', ['localstorage']],
+    ],
+  );
+  assert.equal(guests.syncedMiddlePlatform.size, 0);
+});
