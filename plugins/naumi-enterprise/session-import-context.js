@@ -37,7 +37,7 @@ export function importCheckpoint(range,sessionId,maxBytes=IMPORT_CHECKPOINT_MAX_
  for(const m of range.messages.filter(m=>m.text.startsWith('[来源压缩摘要]')).slice(-2))add(m,2048);
  const recent=range.messages.filter(m=>!/^\[历史工具(?:调用|结果)/.test(m.text)).slice(-8);
  for(const m of recent.reverse())add(m,m.role==='user'?1536:2048);
- add(range.messages.find(m=>m.role==='user'&&!m.text.startsWith('[codex 历史会话')&&!m.text.startsWith('[claude 历史会话')),768);
+ add(range.messages.find(m=>m.role==='user'&&!/^\[[a-z0-9_-]+ 历史会话/.test(m.text)),768);
  for(const {m,cap}of chosen){const header=`\n[原序号 ${m.seq} / ${m.role}]\n`,left=maxBytes-bytes(out)-bytes(header)-64;if(left<=0)break;out+=header+excerpt(m.text,Math.min(cap,left));if(bytes(m.text)>Math.min(cap,left))out+='\n[节选，完整内容请检索原历史]';}
  return excerpt(out,maxBytes);
 }
