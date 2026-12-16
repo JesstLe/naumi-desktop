@@ -56,13 +56,15 @@ export function installSessionImportUI(ctx,React){
    const [batchMode,setBatchMode]=useState('source-cwd');
    const [batchProgress,setBatchProgress]=useState(null);
    const [batchReport,setBatchReport]=useState(null);
-   const [workspaceId,setWorkspace]=useState('');
+   const [manualWorkspace,setWorkspace]=useState(null);
+   const [fallbackWorkspace,setFallbackWorkspace]=useState('');
+   const [fixedWorkspace,setFixedWorkspace]=useState('');
    const [epoch,setEpoch]=useState(0);
    const [warning,setWarning]=useState(false);
    const flight=useRef(false),generation=useRef(0);
    const catalog=useSyncExternalStore(wsSubscribe,wsSnapshot,wsSnapshot),workspaces=catalog.items;
 
-   useEffect(()=>{if(!workspaceId&&workspaces.length)setWorkspace(workspaces[0].workspaceId);},[workspaces,workspaceId]);
+
    useEffect(()=>{
     const ac=new AbortController();setLoading(true);setError('');
     request({action:'discover',provider,limit:80},ac.signal).then(v=>{
@@ -73,7 +75,9 @@ export function installSessionImportUI(ctx,React){
    },[epoch,provider]);
 
    const activeItem=useMemo(()=>items.find(i=>i.id===sourceId)??null,[items,sourceId]);
-   const effectivePreviewWs=workspaceId&&workspaceId!==AUTO_WS?workspaceId:(activeItem?.matchedWorkspaceId||undefined);
+   const workspaceId=manualWorkspace??activeItem?.matchedWorkspaceId??workspaces[0]?.workspaceId??'';
+   const effectivePreviewWs=workspaceId&&workspaceId!==AUTO_WS?workspaceId:undefined;
+   const batchWorkspace=batchMode==='source-cwd'?fallbackWorkspace:fixedWorkspace;
 
    useEffect(()=>{
     const ac=new AbortController(),g=++generation.current;
@@ -82,8 +86,8 @@ export function installSessionImportUI(ctx,React){
      request({action:'preview',sourceId,workspaceId:effectivePreviewWs},ac.signal).then(v=>{
       if(g!==generation.current)return;
       setPreview(v);
-      if(v.matchedWorkspaceId)setWorkspace(v.matchedWorkspaceId);
-      else if(!workspaceId&&v.cwdExists)setWorkspace(AUTO_WS);
+      if(manualWorkspace===null&&v.matchedWorkspaceId&&workspaceId!==v.matchedWorkspaceId)setWorkspace(v.matchedWorkspaceId);
+      else if(manualWorkspace===null&&!workspaceId&&v.cwdExists)setWorkspace(AUTO_WS);
      }).catch(e=>{if(!ac.signal.aborted)setError(e.message);});
     }
     return()=>ac.abort();
@@ -158,7 +162,7 @@ export function installSessionImportUI(ctx,React){
    const runBatchImport=async()=>{
     if(flight.current||!selectedList.length)return;
     const useSourceWorkspace=batchMode==='source-cwd';
-    const fallbackWs=workspaceId&&workspaceId!==AUTO_WS?workspaceId:undefined;
+    const fallbackWs=batchWorkspace||undefined;
     if(!useSourceWorkspace&&!fallbackWs){setError('请先选择一个目标工作区');return;}
     flight.current=true;setBusy(true);setError('');setBatchReport(null);
     const ids=selectedList.map(i=>i.id),batches=chunk(ids,20);
@@ -216,7 +220,7 @@ export function installSessionImportUI(ctx,React){
 
    const renderRow=item=>h('div',{key:item.id,className:'nsi-row','data-selected':selectedIds.has(item.id)?'true':'false'},
     h('input',{type:'checkbox',className:'nsi-check','aria-label':'选择 '+item.title,disabled:busy||item.unreadable,checked:selectedIds.has(item.id),onChange:e=>{setBatchReport(null);toggleOne(item.id,e.target.checked);}}),
-    h('button',{type:'button',className:'nsi-source','aria-pressed':sourceId===item.id&&!showBatchPane,disabled:busy||item.unreadable,onClick:()=>{setError('');setBatchReport(null);setSourceId(item.id);if(selectedIds.size>1)setSelectedIds(new Set());}},
+    h('button',{type:'button',className:'nsi-source','aria-pressed':sourceId===item.id&&!showBatchPane,disabled:busy||item.unreadable,onClick:()=>{setError('');setBatchReport(null);if(item.id!==sourceId)setWorkspace(null);setSourceId(item.id);if(selectedIds.size>1)setSelectedIds(new Set());}},
      h('div',null,
       h('span',{className:'nsi-provider','data-provider':item.provider},providerLabel(item.provider)),
       h('time',null,new Date(item.modifiedAt).toLocaleDateString())
@@ -301,7 +305,7 @@ export function installSessionImportUI(ctx,React){
            ),
            h('div',{className:'nsi-target'},
             h('label',null,batchMode==='source-cwd'?'兜底工作区（当会话未记录目录或原目录已删除时使用，可选）':'目标工作区',
-             h('select',{'aria-label':'批量目标工作区',disabled:busy,value:workspaceId===AUTO_WS?'':workspaceId,onChange:e=>setWorkspace(e.target.value)},
+             h('select',{'aria-label':'批量目标工作区',disabled:busy,value:batchWorkspace,onChange:e=>(batchMode==='source-cwd'?setFallbackWorkspace:setFixedWorkspace)(e.target.value)},
               h('option',{value:''},batchMode==='source-cwd'?'不设置兜底（跳过无目录会话）':'选择工作区'),
               ...workspaces.map(w=>h('option',{key:w.workspaceId,value:w.workspaceId},w.title??w.path))
              )
@@ -348,7 +352,7 @@ export function installSessionImportUI(ctx,React){
          ),
          h('footer',{className:'nsi-import'},
           h('button',{type:'button',disabled:busy||!selectedList.length,onClick:runLinkWorkspaces},busy?'处理中…':'仅添加项目工作区'),
-          h('button',{type:'button',className:'nsi-primary',disabled:busy||!selectedList.length||(batchMode==='fixed'&&(!workspaceId||workspaceId===AUTO_WS)),onClick:runBatchImport},busy?'导入中…':`批量导入（${selectedList.length} 个会话）`)
+          h('button',{type:'button',className:'nsi-primary',disabled:busy||!selectedList.length||(batchMode==='fixed'&&!batchWorkspace),onClick:runBatchImport},busy?'导入中…':`批量导入（${selectedList.length} 个会话）`)
          )
         )
        :!preview

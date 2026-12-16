@@ -498,13 +498,19 @@ function startRealtimeIfNeeded(){
  }
  const deviceId=settings.accountModels?.deviceId||settings.identity?.id;
  if(!deviceId)return;
- if(mpRealtime&&mpRealtime.deviceId===deviceId&&!mpRealtime._stopped)return;
+ if(mpRealtime&&mpRealtime.deviceId===deviceId&&mpRealtime.isBound?.()&&!mpRealtime._stopped)return;
  mpRealtime?.stop();
+ const boundBackend=backend;
  mpRealtime=new MiddlePlatformRealtimeClient({
+  reportStorage:require('./middle-platform-realtime.cjs').reportStore({
+   file:path.join(active.root,'remote-results-'+require('node:crypto').createHash('sha256').update(deviceId).digest('hex')+'.vault'),
+   vault:safeStorage,owner:JSON.stringify([active.origin,active.user.userId,deviceId]),
+  }),
+  canExecute:()=>identityRuntime?.active===active&&backend===boundBackend&&!connecting&&!closing&&!booting&&!maintenanceBlocked(),
   getAuth:()=>{
    const cur=identityRuntime?.active;
    const jwt=identityRuntime?.client?.getToken?.();
-   return cur&&jwt?{origin:cur.origin,token:jwt}:null;
+   return cur===active&&jwt?{origin:cur.origin,token:jwt}:null;
   },
   deviceId,
   deviceName:os.hostname(),
@@ -521,6 +527,7 @@ function startRealtimeIfNeeded(){
    trayController?.refresh();
   },
  });
+ mpRealtime.isBound=()=>identityRuntime?.active===active&&backend===boundBackend;
  mpRealtime.start();
 }
 async function middlePlatformOpenApi(method,endpoint,body){

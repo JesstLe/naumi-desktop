@@ -136,7 +136,7 @@ class MiddlePlatformIdentitySession{
   try{const t=this.safeStorage.decryptString(Buffer.from(record.value,'base64'));return t&&!/\s/.test(t)?t:null;}catch{return null;}
  }
  async _request(endpoint,{method='GET',body,token}={}){
-  const headers={Accept:'application/json','User-Agent':'Mozilla/5.0 NaumiDesktop/0.4.36',...(method==='POST'?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})};
+  const headers={Accept:'application/json','User-Agent':'Mozilla/5.0 NaumiDesktop/0.4.37',...(method==='POST'?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})};
   try{
    return await this.fetcher(this.origin+endpoint,{method,...(body!==undefined?{body:JSON.stringify(body)}:{}),redirect:'error',cache:'no-store',headers,signal:AbortSignal.timeout(15000)});
   }catch{throw Error('IDENTITY_UNAVAILABLE');}

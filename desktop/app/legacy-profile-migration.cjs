@@ -246,17 +246,46 @@ function dismissMigration(canonicalRoot) {
   });
 }
 
+function sameContent(a, b) {
+  if (fs.statSync(a).size !== fs.statSync(b).size) return false;
+  const left = Buffer.allocUnsafe(128 * 1024), right = Buffer.allocUnsafe(left.length);
+  const fd = fs.openSync(a, 'r');
+  try {
+    const other = fs.openSync(b, 'r');
+    try {
+      for (;;) {
+        const n = fs.readSync(fd, left);
+        if (fs.readSync(other, right) !== n || !left.subarray(0,n).equals(right.subarray(0,n))) return false;
+        if (!n) return true;
+      }
+    } finally { fs.closeSync(other); }
+  } finally { fs.closeSync(fd); }
+}
+
+// Only publish a fully copied file. A crash before publication leaves no final
+// name; a retry walks existing directories again, without replacing originals.
 function copyTreeNoClobber(src, dst) {
   if (!exists(src)) return 0;
   const st = fs.lstatSync(src);
   if (st.isSymbolicLink()) return 0;
   if (st.isFile()) {
-    if (exists(dst)) return 0;
+    if (exists(dst)) {
+      const target = fs.lstatSync(dst);
+      if (!target.isFile() || target.isSymbolicLink()) throw Error('LEGACY_PROFILE_FILE_CONFLICT');
+      if (!sameContent(src, dst)) throw Error('LEGACY_PROFILE_FILE_CONFLICT');
+      return 0;
+    }
     fs.mkdirSync(path.dirname(dst), { recursive: true });
-    fs.copyFileSync(src, dst, fs.constants.COPYFILE_EXCL);
+    const tmp = path.join(path.dirname(dst), '.migration-' + randomUUID() + '.tmp');
+    try {
+      fs.copyFileSync(src, tmp, fs.constants.COPYFILE_EXCL);
+      if (!sameContent(src, tmp)) throw Error('LEGACY_PROFILE_COPY_INCOMPLETE');
+      fs.linkSync(tmp, dst);
+    } finally { if (exists(tmp)) fs.unlinkSync(tmp); }
     return 1;
   }
   if (!st.isDirectory()) return 0;
+  assertNotSymlinkDir(dst);
   fs.mkdirSync(dst, { recursive: true });
   let count = 0;
   for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
@@ -280,19 +309,33 @@ function mergeNewSessions(sourceHome, targetHome) {
   const srcSessions = path.join(sourceHome, 'sessions');
   const dstSessions = path.join(targetHome, 'sessions');
   if (isRealDir(srcSessions)) {
+    assertNotSymlinkDir(dstSessions);
     for (const wsEntry of fs.readdirSync(srcSessions, { withFileTypes: true })) {
       if (wsEntry.isSymbolicLink() || !wsEntry.isDirectory()) continue;
       const srcWsDir = path.join(srcSessions, wsEntry.name);
       const dstWsDir = path.join(dstSessions, wsEntry.name);
+      assertNotSymlinkDir(dstWsDir);
       for (const item of fs.readdirSync(srcWsDir, { withFileTypes: true })) {
         if (item.isSymbolicLink()) continue;
         const srcItem = path.join(srcWsDir, item.name);
         const dstItem = path.join(dstWsDir, item.name);
-        if (exists(dstItem)) continue;
-        if (item.isDirectory() || (item.isFile() && item.name.endsWith('.jsonl'))) {
-          copyTreeNoClobber(srcItem, dstItem);
-          result.copiedSessions++;
+        if (!item.isDirectory() && !(item.isFile() && item.name.endsWith('.jsonl'))) continue;
+        if (item.isDirectory()) {
+          assertNotSymlinkDir(srcItem);
+          assertNotSymlinkDir(dstItem);
+          const a = path.join(srcItem, 'events.jsonl'), b = path.join(dstItem, 'events.jsonl');
+          // A pre-existing independent session wins. Never mix its files with
+          // another session. A torn prefix, however, is not a complete session.
+          if (exists(a) && exists(b)) {
+            const sa = fs.lstatSync(a), sb = fs.lstatSync(b);
+            if (!sa.isFile() || !sb.isFile()) throw Error('LEGACY_PROFILE_FILE_CONFLICT');
+            if (!sameContent(a, b)) {
+              if (sb.size < sa.size) throw Error('LEGACY_PROFILE_FILE_CONFLICT');
+              continue;
+            }
+          }
         }
+        if (copyTreeNoClobber(srcItem, dstItem) > 0) result.copiedSessions++;
       }
     }
   }
@@ -311,7 +354,7 @@ function mergeNewSessions(sourceHome, targetHome) {
     let srcWs = null;
     try {
       srcWs = JSON.parse(fs.readFileSync(srcWsFile, 'utf8'));
-    } catch {}
+    } catch { throw Error('LEGACY_PROFILE_WORKSPACE_INVALID'); }
     const srcTables = srcWs?.tables?.workspaces;
     if (srcTables && typeof srcTables === 'object') {
       const nonEmptyWorkspaces = Object.entries(srcTables).filter(
@@ -326,7 +369,8 @@ function mergeNewSessions(sourceHome, targetHome) {
           let dstWs = null;
           try {
             dstWs = JSON.parse(fs.readFileSync(dstWsFile, 'utf8'));
-          } catch {}
+          } catch { throw Error('LEGACY_PROFILE_WORKSPACE_INVALID'); }
+          if (!dstWs?.tables?.workspaces || typeof dstWs.tables.workspaces !== 'object') throw Error('LEGACY_PROFILE_WORKSPACE_INVALID');
           if (dstWs?.tables?.workspaces && typeof dstWs.tables.workspaces === 'object') {
             const backupFile = path.join(targetHome, 'storages', 'workspace.pre-migration.json');
             if (!exists(backupFile)) {

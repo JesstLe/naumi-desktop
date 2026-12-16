@@ -282,3 +282,65 @@ test('ModelRequestTrace redacts AccountModels value.token without requiring Bund
   assert.equal(rows.length, 1);
   assert.equal(rows[0].note, '[REDACTED]');
 });
+
+function taskFixture(t, {ack, report, reportStorage}={}) {
+  const calls=[], runs=[];
+  const client=new MiddlePlatformRealtimeClient({
+    reportStorage,deviceId:'device-A',getAuth:()=>({origin:'https://fixture.invalid',token:'local'}),
+    WebSocketImpl:class extends EventEmitter {close(){}},
+    fetcher:async(url,opts)=>{
+      const ok=data=>Response.json({code:200,data});
+      if(opts.method==='GET')return ok([{taskId:'job-1'}]);
+      if(url.endsWith('/ack')){calls.push('ack');return ok(ack?await ack():{claimed:true});}
+      const body=JSON.parse(opts.body);
+      calls.push(body.status); if(report)await report(body);
+      return ok({});
+    },
+    onCommand:async task=>{runs.push(task.taskId);return {status:'COMPLETED',resultText:'done'};}
+  });
+  client.start();t.after(()=>client.stop());
+  const poll=async()=>{await client.catchUpPending();await client._taskQueue;};
+  return {client,calls,runs,poll};
+}
+test('lost completion report is retried without changing the outcome or executing twice',async t=>{
+  const bodies=[];
+  const f=taskFixture(t,{report:b=>{bodies.push(b);if(bodies.length===1)throw Error('timeout')}});
+  await f.poll();
+  assert.equal(f.client.state().recentTasks[0].status,'REPORT_PENDING');
+  await f.poll();
+  assert.deepEqual(f.calls,['ack','COMPLETED','COMPLETED']);
+  assert.deepEqual(bodies[0],bodies[1]);assert.equal(f.runs.length,1);
+  assert.equal(f.client.state().recentTasks[0].status,'COMPLETED');
+});
+test('ack timeout only reconsiders a fresh pending task, without sending a failure report',async t=>{
+  let attempts=0;
+  const f=taskFixture(t,{ack:()=>{if(++attempts===1)throw Error('timeout');return {claimed:true}}});
+  await f.poll();await f.poll();await f.poll();
+  assert.deepEqual(f.calls,['ack','ack','COMPLETED']);assert.equal(f.runs.length,1);
+});
+test('claim in flight counts as busy, stop prevents late dispatch even after restart',async t=>{
+  const gate=Promise.withResolvers(),entered=Promise.withResolvers();
+  const f=taskFixture(t,{ack:()=>{entered.resolve();return gate.promise;}});
+  const task=f.poll();await entered.promise;
+  const busy=f.client.state().activeTaskId;
+  f.client.stop();f.client.start();gate.resolve({claimed:true});await task;
+  assert.equal(f.runs.length,0);assert.equal(busy,'job-1');
+});
+
+test('restarting only flushes original encrypted result for the same owner',async t=>{
+  const {reportStore}=require('../app/middle-platform-realtime.cjs');
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'naumi-outbox-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const file=path.join(root,'results.vault');
+  const vault={isEncryptionAvailable:()=>true,encryptString:s=>Buffer.from(s),decryptString:b=>b.toString()};
+  const store=owner=>reportStore({file,vault,owner});
+  const first=taskFixture(t,{reportStorage:store('a'),report:()=>{throw Error('offline')}});
+  await first.poll();first.client.stop();
+  assert.equal(store('a').load().length,1);
+  assert.throws(()=>store('b').load(),/MISMATCH/);
+  const second=taskFixture(t,{reportStorage:store('a')});
+  await second.poll();
+  assert.deepEqual(second.calls,['COMPLETED']);
+  assert.equal(second.runs.length,0);
+  assert.deepEqual(store('a').load(),[]);
+});

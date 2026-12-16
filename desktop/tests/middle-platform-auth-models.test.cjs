@@ -538,6 +538,11 @@ test('middle-platform auth & models decouple 1h refresh from 5m TTL, survive 24h
     const recovered = await coldModels.bootstrap({ force: true, allowGraceFallback: true });
     assert.equal(recovered.expiresAt, now + 24 * 60 * 60 * 1000);
     assert.equal(recovered.stale, undefined);
+    assert.equal(recovered.nextRefreshAt,now+3600000);
+    const before=bootCalls;
+    now+=65*60000;
+    await coldModels.bootstrap();
+    assert.equal(bootCalls,before+1);
 
     // 6. Explicit 403 revocation IMMEDIATELY wipes DPAPI caches and never falls back to offline cache
     forceAuthStatus = 403;
@@ -630,6 +635,14 @@ test('Guests.syncMiddlePlatformSSO injects zt_token strictly on exact middle-pla
     assert.equal(ok, false);
   }
   assert.equal(foreignCalls, 0);
+
+  const transient=new Guests({hostURL:'http://127.0.0.1:3080',middlePlatformAuth:()=>({origin:MIDDLE_PLATFORM_IDENTITY_ORIGIN,token})});
+  let attempts=0;
+  const entry={partition:'transient',guest:{getURL:()=>MIDDLE_PLATFORM_IDENTITY_ORIGIN+'/',isDestroyed:()=>false,
+    executeJavaScript:async()=>++attempts===1?'mismatch':'updated',reload(){}}};
+  assert.equal(await transient.syncMiddlePlatformSSO(entry),false);
+  assert.equal(await transient.syncMiddlePlatformSSO(entry),true);
+  assert.equal(attempts,2);
 
   // 2. Exact origin /login injects zt_token and navigates to /
   const store = new Map();
