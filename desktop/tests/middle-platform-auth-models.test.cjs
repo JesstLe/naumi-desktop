@@ -722,3 +722,61 @@ test('Guests.syncMiddlePlatformSSO injects zt_token strictly on exact middle-pla
   );
   assert.equal(guests.syncedMiddlePlatform.size, 0);
 });
+
+async function damagedAccount(t){
+ const fixture=makeFixture();t.after(()=>fixture.close());
+ const server=makeMiddlePlatformServer(),vault=makeSafeStorage();
+ const runtime=new IdentityRuntime({userData:fixture.root,managedOrigin:MIDDLE_PLATFORM_IDENTITY_ORIGIN,
+  authMode:'middle-platform',safeStorage:vault,fetcher:server.fetcher});
+ const active=await runtime.login({account:'无涯',password:'fixture-password'});
+ const file=path.join(active.root,'account-models-managed.json');
+ const models=(fetcher=server.fetcher)=>new AccountModelsSession({identity:()=>runtime,safeStorage:vault,fetcher,retryDelays:[]});
+ const boot=(fetcher)=>models(fetcher).bootstrap({force:true,allowGraceFallback:true});
+ const first=await boot();
+ return {file,server,boot,first,active,marker:JSON.parse(fs.readFileSync(file))};
+}
+
+for(const [name,damage] of [
+ ['empty',()=>''],['torn',()=>'{"version":1,'],['bom',m=>'\uFEFF'+JSON.stringify(m)],
+ ['partial',m=>JSON.stringify({...m,deviceId:null})],
+ ['old-format',m=>JSON.stringify({...m,version:0})],
+ ['legacy-in-canonical',()=>JSON.stringify({version:1,origin:'https://47.105.59.142',subject:'legacy@example.test',deviceId:'c'.repeat(64),revision:82})]
+])test('online bootstrap repairs '+name+' marker and retains owner device and original bytes',async t=>{
+ const {file,boot,marker,first}=await damagedAccount(t);
+ const original=damage(marker);fs.writeFileSync(file,original);
+ const recovered=await boot();
+ assert.equal(recovered.deviceId,first.deviceId);
+ assert.deepEqual(JSON.parse(fs.readFileSync(file)),marker);
+ const backups=fs.readdirSync(path.dirname(file)).filter(x=>x.startsWith('account-models-managed.recovery-'));
+ assert.equal(backups.length,1);
+ assert.equal(fs.readFileSync(path.join(path.dirname(file),backups[0]),'utf8'),original);
+ await boot();assert.equal(fs.readdirSync(path.dirname(file)).filter(x=>x.startsWith('account-models-managed.recovery-')).length,1);
+});
+
+test('state repair requires online authority and exact matching account, never reuses offline cache',async t=>{
+ const {file,boot,marker}=await damagedAccount(t);
+ fs.writeFileSync(file,'{');
+ await assert.rejects(boot(async()=>new Response('',{status:503})),/ACCOUNT_MODEL_UNAVAILABLE/);
+ assert.equal(fs.readFileSync(file,'utf8'),'{');
+ await assert.rejects(boot(async()=>new Response('',{status:403})),/ACCOUNT_MODEL_ACCOUNT_DISABLED/);
+ assert.equal(fs.readFileSync(file,'utf8'),'{');
+ for(const x of [{...marker,subject:'zt-user:123'},{...marker,origin:'https://foreign.invalid'},{...marker,version:3}]){
+  fs.writeFileSync(file,JSON.stringify(x));
+  await assert.rejects(boot(),/ACCOUNT_MODEL_STATE_INVALID/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file)),x);
+ }
+});
+test('repair rejects directory, owner drift, revision regression and concurrent change',async t=>{
+ const {file,boot,marker,server,active}=await damagedAccount(t);
+ fs.writeFileSync(file,JSON.stringify({...marker,deviceId:'',revision:50}));
+ await assert.rejects(boot(),/ACCOUNT_MODEL_REVISION_ROLLBACK/);
+ fs.writeFileSync(file,'{');
+ await assert.rejects(boot(async(...args)=>{fs.writeFileSync(file,'concurrent');return server.fetcher(...args)}),/ACCOUNT_MODEL_STATE_INVALID/);
+ assert.equal(fs.readFileSync(file,'utf8'),'concurrent');
+ fs.unlinkSync(file);fs.mkdirSync(file);
+ await assert.rejects(boot(),/ACCOUNT_MODEL_STATE_INVALID/);
+ fs.rmdirSync(file);fs.writeFileSync(file,'{');
+ fs.writeFileSync(path.join(active.root,'identity-owner.json'),'{}');
+ await assert.rejects(boot(),/ACCOUNT_MODEL_STATE_INVALID/);
+ assert.equal(fs.readFileSync(file,'utf8'),'{');
+});

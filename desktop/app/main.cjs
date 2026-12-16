@@ -267,7 +267,9 @@ app.whenReady().then(async()=>{
   finally{connecting=false;}
  });
  ipcMain.handle('naumi:identity-open',async e=>{
-  trusted(e);if(!identityRuntime)return {ok:false,error:'IDENTITY_UNAVAILABLE'};
+  if(!localPage(e,['startup.html']))trusted(e);
+  if(!identityRuntime)return {ok:false,error:'IDENTITY_UNAVAILABLE'};
+  if(booting||connecting||closing||maintenanceBlocked())return {ok:false,error:'WORKSPACE_SETTINGS_BUSY'};
   try{await assertAccountIdle();editingConnection=true;if(login&&!login.isDestroyed())login.destroy();await window.loadFile(path.join(__dirname,'identity.html'));return {ok:true};}
   catch(error){const code=/^(WORKSPACE|INSTALL)_[A-Z_]+$/.test(error.message)?error.message:'WORKSPACE_ACTIVITY_UNKNOWN';if(process.env.NAUMI_TEST_HIDDEN!=='1')await dialog.showMessageBox(window,{type:'info',buttons:['返回工作台'],message:'请先结束当前运行任务和操作，再管理账号'});return {ok:false,error:code};}
  });
