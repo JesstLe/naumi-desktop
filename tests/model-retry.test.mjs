@@ -447,3 +447,26 @@ test('AccountModels.refresh skips bridge calls within 1h nextRefreshAt and uses 
   await assert.rejects(client.refresh(), err => err instanceof LlmError && err.code === 'ACCOUNT_MODEL_REFRESH_TIMEOUT');
   client.close();
 });
+
+test('AccountModels.refresh maps permanent ACCOUNT_MODEL_LOGIN_REQUIRED and ACCOUNT_MODEL_ACCOUNT_DISABLED to clear Chinese messages', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'naumi-mp-auth-msg-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  writeBridge(home);
+
+  for (const [code, expectedSnippet] of [
+    ['ACCOUNT_MODEL_LOGIN_REQUIRED', '登录态已失效'],
+    ['ACCOUNT_MODEL_ACCOUNT_DISABLED', '账号已停用'],
+  ]) {
+    const client = new AccountModels({
+      initial: makeInitial({ expiresAt: Date.now() - 10_000, revision: 1 }),
+      home,
+      retryDelays: [5],
+      request: async () => new Response(JSON.stringify({ ok: false, error: code }), { status: 503 }),
+    });
+    await assert.rejects(
+      client.refresh(),
+      err => err instanceof LlmError && err.code === code && err.message.includes(expectedSnippet) && err.message !== code,
+    );
+    client.close();
+  }
+});

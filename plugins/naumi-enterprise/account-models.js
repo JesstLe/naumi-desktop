@@ -33,14 +33,24 @@ export const ACCOUNT_RETRY_POLICY=resolveRetryPolicy({
 const TRANSIENT_REFRESH_CODES=new Set(['ACCOUNT_MODEL_REFRESH_TIMEOUT','ACCOUNT_MODEL_UNAVAILABLE','ACCOUNT_MODEL_PROVISION_FAILED']);
 const wait=ms=>new Promise(resolve=>{const t=setTimeout(resolve,ms);t.unref?.();});
 const fail=(code,message=code)=>{throw new LlmError(message,code);};
+const REFRESH_ERROR_MESSAGES={
+ ACCOUNT_MODEL_LOGIN_REQUIRED:'企业账号登录态已失效，请重新登录。',
+ ACCOUNT_MODEL_ACCOUNT_DISABLED:'当前企业账号已停用，请联系管理员。',
+ ACCOUNT_MODEL_REFRESH_TIMEOUT:'模型凭据刷新超时，请稍后重试。',
+ ACCOUNT_MODEL_UNAVAILABLE:'模型配置服务暂不可用，请稍后重试。',
+ ACCOUNT_MODEL_PROVISION_FAILED:'模型配置服务暂时繁忙，请稍后重试。',
+};
 function classifyRefreshError(error){
- if(error instanceof LlmError&&/^ACCOUNT_MODEL_[A-Z_]+$/.test(error.code))return error;
- const msg=String(error?.message??'');
- if(/^ACCOUNT_MODEL_[A-Z_]+$/.test(msg))return new LlmError(msg,msg);
- if(error?.name==='TimeoutError'||error?.name==='AbortError'||/aborted due to timeout|timed?\s*out/i.test(msg)){
-  return new LlmError('模型凭据刷新超时，请稍后重试。','ACCOUNT_MODEL_REFRESH_TIMEOUT',{cause:error});
+ if(error instanceof LlmError&&/^ACCOUNT_MODEL_[A-Z_]+$/.test(error.code)){
+  const mapped=REFRESH_ERROR_MESSAGES[error.code];
+  return mapped&&error.message===error.code?new LlmError(mapped,error.code,{cause:error}):error;
  }
- return new LlmError('模型配置服务暂不可用，请稍后重试。','ACCOUNT_MODEL_UNAVAILABLE',{cause:error});
+ const msg=String(error?.message??'');
+ if(/^ACCOUNT_MODEL_[A-Z_]+$/.test(msg))return new LlmError(REFRESH_ERROR_MESSAGES[msg]??msg,msg,{cause:error});
+ if(error?.name==='TimeoutError'||error?.name==='AbortError'||/aborted due to timeout|timed?\s*out/i.test(msg)){
+  return new LlmError(REFRESH_ERROR_MESSAGES.ACCOUNT_MODEL_REFRESH_TIMEOUT,'ACCOUNT_MODEL_REFRESH_TIMEOUT',{cause:error});
+ }
+ return new LlmError(REFRESH_ERROR_MESSAGES.ACCOUNT_MODEL_UNAVAILABLE,'ACCOUNT_MODEL_UNAVAILABLE',{cause:error});
 }
 export function accountProfiles(value,_retiredProxy,outputPolicy,retryPolicy=ACCOUNT_RETRY_POLICY){
  return new Map(value.routes.map(r=>{const m={...r.model,provider:r.provider,baseUrl:r.baseURL,api:r.api,reasoning:r.model.reasoning??false,cost:r.model.cost??{input:0,output:0,cacheRead:0,cacheWrite:0}},api=({'openai-completions':openAICompletionsApi,'openai-responses':openAIResponsesApi,'anthropic-messages':anthropicMessagesApi})[r.api];
