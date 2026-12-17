@@ -474,19 +474,21 @@ test('middle-platform auth & models decouple 1h refresh from 5m TTL, survive 24h
     // Save fresh verifiedAt under test clock
     await rt.client.inspect();
 
+    const expiredCallbacks = [];
     const session = new AccountModelsSession({
       identity: () => rt,
       clock: () => now,
       fetcher,
       safeStorage: vault,
+      onAuthExpired: code => expiredCallbacks.push(code),
       retryDelays: [5],
     });
 
-    // 1. Initial bootstrap succeeds, writes DPAPI cache with no plaintext API key
+    // 1. Initial bootstrap succeeds, writes DPAPI cache with 7-day outage grace and no plaintext API key
     const first = await session.bootstrap({ force: true, allowGraceFallback: true });
     assert.equal(bootCalls, 1);
     assert.equal(first.nextRefreshAt, now + 60 * 60 * 1000);
-    assert.equal(first.graceUntil, now + 24 * 60 * 60 * 1000);
+    assert.equal(first.graceUntil, now + 7 * 24 * 60 * 60 * 1000);
     const cacheFile = path.join(active.root, 'account-models-cache.vault');
     assert(fs.existsSync(cacheFile));
     const cacheRaw = fs.readFileSync(cacheFile, 'utf8');
@@ -526,11 +528,13 @@ test('middle-platform auth & models decouple 1h refresh from 5m TTL, survive 24h
       clock: () => now,
       fetcher,
       safeStorage: vault,
+      onAuthExpired: code => expiredCallbacks.push(code),
       retryDelays: [5],
     });
     const offlineModels = await coldModels.bootstrap({ force: true, allowGraceFallback: true });
     assert.equal(offlineModels.token, first.token);
     assert.equal(offlineModels.stale, true);
+    assert.deepEqual(expiredCallbacks, []); // outage must NEVER fire onAuthExpired
 
     // 5. Server returns 24h expiresAt when back online -> accepted cleanly
     outage = false;
@@ -544,25 +548,47 @@ test('middle-platform auth & models decouple 1h refresh from 5m TTL, survive 24h
     await coldModels.bootstrap();
     assert.equal(bootCalls,before+1);
 
-    // 6. Explicit 403 revocation IMMEDIATELY wipes DPAPI caches and never falls back to offline cache
+    // 6. Explicit 401/403 revocation IMMEDIATELY wipes DPAPI caches, fires onAuthExpired, and never falls back to offline cache
     forceAuthStatus = 403;
     await assert.rejects(coldSession.inspect(), /IDENTITY_ACCOUNT_UNAVAILABLE/);
     assert.equal(fs.existsSync(path.join(f.root, 'naumi-middle-platform-auth.json')), false);
-    // Re-seed token to test models 403 wipe independently
+    // Re-seed token to test models 403 & 401 wipe independently
     forceAuthStatus = null;
     await rt.client.login({ account: '无涯', password: 'fixture-password' });
     forceAuthStatus = 403;
     await assert.rejects(coldModels.bootstrap({ force: true, allowGraceFallback: true }), /ACCOUNT_MODEL_ACCOUNT_DISABLED/);
     assert.equal(fs.existsSync(cacheFile), false);
+    assert.deepEqual(expiredCallbacks, ['ACCOUNT_MODEL_ACCOUNT_DISABLED']);
+    forceAuthStatus = 401;
+    await assert.rejects(coldModels.bootstrap({ force: true, allowGraceFallback: true }), /ACCOUNT_MODEL_LOGIN_REQUIRED/);
+    assert.deepEqual(expiredCallbacks, ['ACCOUNT_MODEL_ACCOUNT_DISABLED', 'ACCOUNT_MODEL_LOGIN_REQUIRED']);
 
-    // 7. After >24h outage, cold start fails closed (no infinite offline grant)
+    // 7. Survives 6-day outage, then fails closed after >7 days (no infinite offline grant)
     forceAuthStatus = null;
     await rt.client.login({ account: '无涯', password: 'fixture-password' });
     rt.client.clock = () => now;
     await rt.client.inspect();
     await coldModels.bootstrap({ force: true, allowGraceFallback: true });
-    now += 25 * 60 * 60 * 1000;
+    now += 6 * 24 * 60 * 60 * 1000;
     outage = true;
+    const day6Identity = new MiddlePlatformIdentitySession({
+      origin: MIDDLE_PLATFORM_IDENTITY_ORIGIN,
+      userData: f.root,
+      safeStorage: vault,
+      fetcher,
+      clock: () => now,
+    });
+    assert.equal((await day6Identity.inspect()).userId, 84);
+    const day6Models = new AccountModelsSession({
+      identity: () => rt,
+      clock: () => now,
+      fetcher,
+      safeStorage: vault,
+      retryDelays: [5],
+    });
+    assert.equal((await day6Models.bootstrap({ force: true, allowGraceFallback: true })).stale, true);
+
+    now += 2 * 24 * 60 * 60 * 1000; // 8 days total > 7-day grace
     const expiredIdentity = new MiddlePlatformIdentitySession({
       origin: MIDDLE_PLATFORM_IDENTITY_ORIGIN,
       userData: f.root,

@@ -47,14 +47,14 @@ const locked=Boolean(components)||app.requestSingleInstanceLock();
 let identityRuntime=null,identityUserData=null;
 const market=new MarketSession({identity:()=>identityRuntime});
 const cloud=new CloudSession({identity:()=>identityRuntime});
-const accountModels=new AccountModelsSession({identity:()=>identityRuntime,safeStorage});
+const accountModels=new AccountModelsSession({identity:()=>identityRuntime,safeStorage,onAuthExpired:code=>{void handleRuntimeAuthExpired(code);}});
 const creation=new CreationVault({identity:()=>identityRuntime,safeStorage});
 const DEFAULT_IDENTITY_ORIGIN=middlePlatformModels?MIDDLE_PLATFORM_IDENTITY_ORIGIN:'https://47.105.59.142';
 const {enterpriseConnection,allowedEnterpriseNavigation,legacyEnterpriseConnectionAllowed}=require('./enterprise-defaults.cjs');
 let cloudBusy=0,browserPluginBusy=0;
 let browserManager=null,browserManagerConnection=null,browserManagerSession=null;
 let browserExtensions=null,extensionPopup=null,browserManagerTab=null;
-let window,primarySession,guests,bridge,backend,settings,enterprise,middlePlatform=null,mpRealtime=null,trayController=null,stopPowerWatch=null,bgConfig=null,forceQuit=false,pendingDeepLink=extractDeepLinkFromArgv(process.argv),login,loginAfterBoot=false,booting=false,closing=false,connecting=false,editingConnection=false,connectionFlight,maintenanceTicket=null,maintenanceUntil=0,updates=null,quitGate;
+let window,primarySession,guests,bridge,backend,settings,enterprise,middlePlatform=null,mpRealtime=null,mpKeepaliveTimer=null,authExpiring=false,trayController=null,stopPowerWatch=null,bgConfig=null,forceQuit=false,pendingDeepLink=extractDeepLinkFromArgv(process.argv),login,loginAfterBoot=false,booting=false,closing=false,connecting=false,editingConnection=false,connectionFlight,maintenanceTicket=null,maintenanceUntil=0,updates=null,quitGate;
 const backgroundLaunch=isBackgroundLaunch(process.argv);
 if(!locked){app.quit();}else{
 try{if(!platformPreview&&app.isPackaged&&process.env.NAUMI_TEST!=='1')app.setAsDefaultProtocolClient('naumi-agent');}catch{}
@@ -104,7 +104,7 @@ app.whenReady().then(async()=>{
    if(settings&&(settings.isolated||settings.linkedService)){
     const ok=await probeIdentity(settings).catch(()=>null);
     if(!ok)await boot().catch(()=>{});
-    if(identityRuntime?.active?.user?.authMode==='middle-platform')void accountModels.bootstrap().catch(()=>{});
+    if(identityRuntime?.active?.user?.authMode==='middle-platform'){void keepaliveMiddlePlatformSession();void accountModels.bootstrap().catch(()=>{});}
    }
    mpRealtime?.reconnectNow();
   },
@@ -307,7 +307,7 @@ app.whenReady().then(async()=>{
    if(backend?.owned){ticket=randomUUID().replaceAll('-','')+randomUUID().replaceAll('-','');await performMaintenance('quiesce',ticket,{accountTransition:true});await stopBackend(backend);backend=null;}
    extensionPopup?.close();browserManager?.close();await browserExtensions?.close();browserExtensions=null;if(guests)guests.extensions=null;
    await guests?.reset({hostURL:settings?.url??'http://127.0.0.1:3080',account:'signed-out-'+randomUUID()});await bridge?.close();bridge=null;
-   await creation.release();accountModels.clearCache(identityRuntime?.active?.root);mpRealtime?.stop();mpRealtime=null;middlePlatform?.disconnect();middlePlatform=null;await primarySession.clearStorageData();await primarySession.clearCache();const result=await identityRuntime.logout();
+   await creation.release();accountModels.clearCache(identityRuntime?.active?.root);stopKeepalive();mpRealtime?.stop();mpRealtime=null;middlePlatform?.disconnect();middlePlatform=null;await primarySession.clearStorageData();await primarySession.clearCache();const result=await identityRuntime.logout();
    enterprise=null;settings=null;identityUserData=null;maintenanceTicket=null;maintenanceUntil=0;trayController?.refresh();return {ok:true,...result};
   }catch(error){if(ticket&&backend?.owned)await performMaintenance('resume',ticket).catch(()=>{});return {ok:false,error:/^(IDENTITY|WORKSPACE|INSTALL|BACKEND)_[A-Z_]+$/.test(error.message)?error.message:'IDENTITY_UNAVAILABLE'};}
   finally{connecting=false;}
@@ -382,7 +382,7 @@ app.whenReady().then(async()=>{
  if(process.env.NAUMI_TEST_HIDDEN!=='1'&&!backgroundLaunch)window.show();
  await boot();
 }).catch(error=>{if(rollbackComponent())return;console.error('NAUMI_DESKTOP_START_FAILED',error.message);app.quit();});
-quitGate=createQuitGate({shutdown:async()=>{try{stopPowerWatch?.();stopPowerWatch=null;mpRealtime?.stop();mpRealtime=null;trayController?.destroy();trayController=null;middlePlatform?.stopHeartbeatLoop();connectionFlight?.abort();if(login&&!login.isDestroyed()){login.webContents.stop();login.destroy();}await guests?.flush();await primarySession?.cookies.flushStore();await enterprise?.session.cookies.flushStore();await identityRuntime?.client?.session?.cookies?.flushStore();}finally{await bridge?.close();await stopBackend(backend);await creation.release();}},onReady:()=>app.quit(),onError:()=>app.exit(1)});
+quitGate=createQuitGate({shutdown:async()=>{try{stopKeepalive();stopPowerWatch?.();stopPowerWatch=null;mpRealtime?.stop();mpRealtime=null;trayController?.destroy();trayController=null;middlePlatform?.stopHeartbeatLoop();connectionFlight?.abort();if(login&&!login.isDestroyed()){login.webContents.stop();login.destroy();}await guests?.flush();await primarySession?.cookies.flushStore();await enterprise?.session.cookies.flushStore();await identityRuntime?.client?.session?.cookies?.flushStore();}finally{await bridge?.close();await stopBackend(backend);await creation.release();}},onReady:()=>app.quit(),onError:()=>app.exit(1)});
 app.on('before-quit',event=>{forceQuit=true;closing=true;quitGate.beforeQuit(event);});
 app.on('window-all-closed',()=>{if(forceQuit||!bgConfig?.keepRunningInBackground||process.env.NAUMI_TEST==='1')app.quit();});
 }
@@ -469,6 +469,7 @@ async function boot(){
    }
   }
   startRealtimeIfNeeded();
+  startKeepaliveIfNeeded();
   trayController?.refresh();
   setStartupStage('正在打开工作台…');
   if(!bridge)bridge=await startBridge({home:settings.home,guests,window,enterprise,market,middlePlatform,accountModels:settings.bundledModels||settings.platformText?null:accountModels,browserConnections:new BrowserConnections({root:path.join(identityRuntime?.active?.root??identityUserData??app.getPath('userData'),'browser-private'),hostURL:settings.url,safeStorage}),maintenance:{blocked:maintenanceBlocked,perform:performMaintenance,quit:ticket=>{if(maintenanceBlocked()&&ticket===maintenanceTicket)quitCompletely();}}});
@@ -534,10 +535,54 @@ function startRealtimeIfNeeded(){
   },
   onUnauthorized:()=>{
    trayController?.refresh();
+   void keepaliveMiddlePlatformSession();
   },
  });
  mpRealtime.isBound=()=>identityRuntime?.active===active&&backend===boundBackend;
  mpRealtime.start();
+}
+function stopKeepalive(){
+ if(mpKeepaliveTimer){clearInterval(mpKeepaliveTimer);mpKeepaliveTimer=null;}
+}
+function startKeepaliveIfNeeded(){
+ stopKeepalive();
+ if(identityRuntime?.active?.user?.authMode!=='middle-platform')return;
+ mpKeepaliveTimer=setInterval(()=>{void keepaliveMiddlePlatformSession();},2*60*60*1000);
+ mpKeepaliveTimer.unref?.();
+}
+async function keepaliveMiddlePlatformSession(){
+ const active=identityRuntime?.active;
+ if(!active||active.user?.authMode!=='middle-platform'||booting||connecting||closing||authExpiring)return;
+ try{
+  const user=await identityRuntime.client?.inspect?.();
+  if(!user)await handleRuntimeAuthExpired('ACCOUNT_MODEL_LOGIN_REQUIRED');
+ }catch(err){
+  if(err?.message==='IDENTITY_ACCOUNT_UNAVAILABLE')await handleRuntimeAuthExpired('ACCOUNT_MODEL_ACCOUNT_DISABLED');
+ }
+}
+async function handleRuntimeAuthExpired(code){
+ if(booting||connecting||closing||authExpiring)return;
+ const active=identityRuntime?.active;
+ if(!active||active.user?.authMode!=='middle-platform')return;
+ authExpiring=true;
+ try{
+  stopKeepalive();
+  mpRealtime?.stop();mpRealtime=null;
+  middlePlatform?.stopHeartbeatLoop();middlePlatform?.disconnect();middlePlatform=null;
+  accountModels.clearCache(active.root);
+  if(backend?.owned){await stopBackend(backend).catch(()=>{});backend=null;}
+  await guests?.reset({hostURL:settings?.url??'http://127.0.0.1:3080',account:'expired-'+randomUUID()}).catch(()=>{});
+  await bridge?.close().catch(()=>{});bridge=null;
+  await creation.release().catch(()=>{});
+  await identityRuntime.logout().catch(()=>{});
+  identityRuntime.error=code||'ACCOUNT_MODEL_LOGIN_REQUIRED';
+  enterprise=null;settings=null;identityUserData=null;
+  trayController?.refresh();
+  if(window&&!window.isDestroyed()){
+   await window.loadFile(path.join(__dirname,'identity.html')).catch(()=>{});
+   showMainWindow();
+  }
+ }finally{authExpiring=false;}
 }
 async function middlePlatformOpenApi(method,endpoint,body){
  const active=identityRuntime?.active;

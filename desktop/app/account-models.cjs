@@ -5,8 +5,8 @@ const {randomBytes,createHash}=require('node:crypto');
 const LEGACY_CANVAS_ORIGIN='https://47.105.59.142';
 const MP_CACHE_FILE='account-models-cache.vault';
 const MP_REFRESH_INTERVAL_MS=60*60*1000;
-const MP_OUTAGE_GRACE_MS=24*60*60*1000;
-const MP_MAX_TTL_MS=24*60*60*1000+600000;
+const MP_OUTAGE_GRACE_MS=7*24*60*60*1000;
+const MP_MAX_TTL_MS=7*24*60*60*1000+600000;
 const deviceIdValid=id=>typeof id==='string'&&/^[a-f0-9]{64}$/.test(id);
 function invalidState(){throw Error('ACCOUNT_MODEL_STATE_INVALID');}
 function markerBytes(file){
@@ -70,7 +70,7 @@ const RETRYABLE_BOOTSTRAP_ERRORS=new Set([
 ]);
 const sleep=ms=>new Promise(resolve=>{const t=setTimeout(resolve,ms);t.unref?.();});
 class AccountModelsSession{
- constructor({identity,clock=Date.now,fetcher=null,safeStorage=null,retryDelays=[700],timeoutMs=18000,mpRefreshIntervalMs=MP_REFRESH_INTERVAL_MS,mpOutageGraceMs=MP_OUTAGE_GRACE_MS,outageCooldownMs=5*60*1000}){Object.assign(this,{identity,clock,fetcher,safeStorage,retryDelays,timeoutMs,mpRefreshIntervalMs,mpOutageGraceMs,outageCooldownMs});this.running=0;this.value=null;this.owner=null;this.flight=null;this.lastFailedAt=0;}
+ constructor({identity,clock=Date.now,fetcher=null,safeStorage=null,onAuthExpired=null,retryDelays=[700],timeoutMs=18000,mpRefreshIntervalMs=MP_REFRESH_INTERVAL_MS,mpOutageGraceMs=MP_OUTAGE_GRACE_MS,outageCooldownMs=5*60*1000}){Object.assign(this,{identity,clock,fetcher,safeStorage,onAuthExpired,retryDelays,timeoutMs,mpRefreshIntervalMs,mpOutageGraceMs,outageCooldownMs});this.running=0;this.value=null;this.owner=null;this.flight=null;this.lastFailedAt=0;}
  _canEncrypt(){
   try{return Boolean(this.safeStorage&&typeof this.safeStorage.isEncryptionAvailable==='function'&&this.safeStorage.isEncryptionAvailable()&&this.safeStorage.getSelectedStorageBackend?.()!=='basic_text');}catch{return false;}
  }
@@ -153,16 +153,16 @@ class AccountModelsSession{
      try{
       const response=await doFetch(active.origin+'/api/open/desktop/models/bootstrap',{method:'POST',redirect:'error',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json',Authorization:'Bearer '+jwt,'User-Agent':'Mozilla/5.0 NaumiDesktop/0.4.39'},body:JSON.stringify({deviceId}),signal:AbortSignal.timeout(this.timeoutMs)});
       if(this.identity()!==runtime||runtime.active!==active)throw Error('ACCOUNT_MODEL_ACCOUNT_CHANGED');
-      if(response.status===401){await response.body?.cancel().catch(()=>{});this.value=null;this.clearCache(active.root);throw Error('ACCOUNT_MODEL_LOGIN_REQUIRED');}
-      if(response.status===403){await response.body?.cancel().catch(()=>{});this.value=null;this.clearCache(active.root);throw Error('ACCOUNT_MODEL_ACCOUNT_DISABLED');}
+      if(response.status===401){await response.body?.cancel().catch(()=>{});this.value=null;this.clearCache(active.root);try{this.onAuthExpired?.('ACCOUNT_MODEL_LOGIN_REQUIRED');}catch{}throw Error('ACCOUNT_MODEL_LOGIN_REQUIRED');}
+      if(response.status===403){await response.body?.cancel().catch(()=>{});this.value=null;this.clearCache(active.root);try{this.onAuthExpired?.('ACCOUNT_MODEL_ACCOUNT_DISABLED');}catch{}throw Error('ACCOUNT_MODEL_ACCOUNT_DISABLED');}
       if(response.status===404){await response.body?.cancel().catch(()=>{});this.value=null;throw Error('ACCOUNT_MODEL_SERVICE_REQUIRED');}
       if(response.status>=500){await response.body?.cancel().catch(()=>{});throw Error('ACCOUNT_MODEL_UNAVAILABLE');}
       if(!response.headers.get('content-type')?.includes('application/json'))throw Error('ACCOUNT_MODEL_RESPONSE_INVALID');
       let n=0,chunks=[];for await(const c of response.body){n+=c.length;if(n>524288)throw Error('ACCOUNT_MODEL_RESPONSE_TOO_LARGE');chunks.push(Buffer.from(c));}
       let body;try{body=JSON.parse(Buffer.concat(chunks));}catch{throw Error('ACCOUNT_MODEL_RESPONSE_INVALID');}
       if(!response.ok||body?.code!==200){
-       if(body?.code===401){this.value=null;this.clearCache(active.root);throw Error('ACCOUNT_MODEL_LOGIN_REQUIRED');}
-       if(body?.code===403){this.value=null;this.clearCache(active.root);throw Error('ACCOUNT_MODEL_ACCOUNT_DISABLED');}
+       if(body?.code===401){this.value=null;this.clearCache(active.root);try{this.onAuthExpired?.('ACCOUNT_MODEL_LOGIN_REQUIRED');}catch{}throw Error('ACCOUNT_MODEL_LOGIN_REQUIRED');}
+       if(body?.code===403){this.value=null;this.clearCache(active.root);try{this.onAuthExpired?.('ACCOUNT_MODEL_ACCOUNT_DISABLED');}catch{}throw Error('ACCOUNT_MODEL_ACCOUNT_DISABLED');}
        const errCode=/^ACCOUNT_MODEL_[A-Z_]+$/.test(body?.msg??'')?body.msg:'ACCOUNT_MODEL_UNAVAILABLE';
        if(!RETRYABLE_BOOTSTRAP_ERRORS.has(errCode))this.value=null;
        throw Error(errCode);

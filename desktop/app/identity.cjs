@@ -8,7 +8,7 @@ const {readProfileLink}=require('./legacy-profile-migration.cjs');
 const MAX_JSON=64*1024;
 const MIDDLE_PLATFORM_IDENTITY_ORIGIN='https://zt.naumi.top';
 const MP_AUTH_FILE='naumi-middle-platform-auth.json';
-const MP_IDENTITY_GRACE_MS=24*60*60*1000;
+const MP_IDENTITY_GRACE_MS=7*24*60*60*1000;
 function identityOrigin(value){try{return enterpriseOrigin(value);}catch{throw Error('IDENTITY_ORIGIN_INVALID');}}
 function plain(file){if(!exists(file))return null;if(!fs.lstatSync(file).isFile()||fs.lstatSync(file).isSymbolicLink()||fs.statSync(file).size>16384)throw Error('IDENTITY_CONFIG_INVALID');try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch{throw Error('IDENTITY_CONFIG_INVALID');}}
 function readIdentityConfig(userData){const value=plain(path.join(userData,'naumi-identity.json'));if(!value)return null;if(value.version!==1||identityOrigin(value.origin)!==value.origin)throw Error('IDENTITY_CONFIG_INVALID');return {version:1,origin:value.origin,...(value.authMode==='middle-platform'?{authMode:'middle-platform'}:{})};}
