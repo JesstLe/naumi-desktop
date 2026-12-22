@@ -76,7 +76,8 @@ export class ModelRequestTrace {
       throw new LlmError(failure.message??'模型响应未完整返回。',chunk.reason.kind==='aborted'?'ABORTED':failure.code??'MODEL_STREAM_INCOMPLETE',{
        ...(Number.isInteger(failure.status)?{status:failure.status}:{}),
        ...(failure.providerRetryAfterMs?{providerRetryAfterMs:failure.providerRetryAfterMs}:{}),
-       ...(failure.requestId?{requestId:failure.requestId}:{})});
+       ...(failure.requestId?{requestId:failure.requestId}:{}),
+       ...(Number.isSafeInteger(failure.offloadImages)&&failure.offloadImages>0?{offloadImages:failure.offloadImages}:{})});
      }
      finished=true;record.finish=chunk.reason?.kind??null;record.responseId=scalar(chunk.replayState?.response?.responseId);
     }
@@ -93,6 +94,7 @@ export class ModelRequestTrace {
    record.status=record.dispatched?failure.outcome:'NOT_SENT';record.phase='TERMINAL';
    record.errorCode=failure.code;record.httpStatus=failure.status??null;
    record.upstreamRequestId=failure.requestId;record.cfRay=failure.rayId;record.retryAfterMs=failure.retryAfterMs??null;
+   if(failure.offloadImages)record.offloadImages=failure.offloadImages;
    record.completedAt=new Date().toISOString();try{this.write(record);}catch{}terminal=true;
    throw publicModelFailure(error,record.id);
   }finally {
