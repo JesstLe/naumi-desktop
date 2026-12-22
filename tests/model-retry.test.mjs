@@ -8,13 +8,14 @@ import { createRequire } from 'node:module';
 import { Session } from '@deepseek-ai/dsh-session';
 import { createUserMessage, LlmError } from '@deepseek-ai/dsh-llm';
 import { apply as applyLlmRetry } from '@deepseek-ai/dsh-llm-retry';
+import { apply as applyImageOffload } from '@deepseek-ai/dsh-compaction-image-offload';
 import {
   ACCOUNT_RETRY_POLICY,
   AccountModels,
   accountProfiles,
   createAccountAdapter,
 } from '../plugins/naumi-enterprise/account-models.js';
-import { classifyModelFailure } from '../plugins/naumi-enterprise/model-failure.js';
+import { classifyModelFailure, publicModelFailure } from '../plugins/naumi-enterprise/model-failure.js';
 
 const require = createRequire(import.meta.url);
 const { AccountModelsSession } = require('../desktop/app/account-models.cjs');
@@ -469,4 +470,191 @@ test('AccountModels.refresh maps permanent ACCOUNT_MODEL_LOGIN_REQUIRED and ACCO
     );
     client.close();
   }
+});
+
+test('classifyModelFailure and publicModelFailure preserve IMAGE_OFFLOAD_REQUIRED, map STREAM_CLOSED to retryable connection error, and separate 413/400', () => {
+  const retryable = new Set(ACCOUNT_RETRY_POLICY.retryableCodes);
+
+  const offloadSrc = new LlmError('pi-ai request images exceed the route image budget; 5 more oldest occurrence(s) must be offloaded.', 'IMAGE_OFFLOAD_REQUIRED', { offloadImages: 5 });
+  const offload = classifyModelFailure(offloadSrc);
+  assert.equal(offload.code, 'IMAGE_OFFLOAD_REQUIRED');
+  assert.equal(offload.outcome, 'NOT_SENT');
+  assert.equal(offload.offloadImages, 5);
+  assert.equal(retryable.has(offload.code), false);
+  const pubOffload = publicModelFailure(offloadSrc, 'ref-offload-1');
+  assert.equal(pubOffload.code, 'IMAGE_OFFLOAD_REQUIRED');
+  assert.equal(pubOffload.failure.offloadImages, 5);
+  assert.equal(pubOffload.failure.requestId, 'ref-offload-1');
+  assert(!pubOffload.message.includes('pi-ai'));
+
+  const streamClosed = classifyModelFailure(new LlmError('pi-ai event stream ended without done/error', 'STREAM_CLOSED'));
+  assert.equal(streamClosed.code, 'MODEL_CONNECTION_UNKNOWN');
+  assert.equal(retryable.has(streamClosed.code), true);
+
+  const tooLarge = classifyModelFailure(new LlmError('413 Payload Too Large', 'INVALID_REQUEST', { status: 413 }));
+  assert.equal(tooLarge.code, 'MODEL_REQUEST_TOO_LARGE');
+  assert.equal(tooLarge.outcome, 'REJECTED');
+  assert.equal(retryable.has(tooLarge.code), false);
+
+  const badReq = classifyModelFailure(new LlmError('400 invalid_request_error', 'INVALID_REQUEST', { status: 400 }));
+  assert.equal(badReq.code, 'MODEL_INVALID_REQUEST');
+  assert.equal(badReq.outcome, 'REJECTED');
+  assert.equal(retryable.has(badReq.code), false);
+
+  const ctx400 = classifyModelFailure(new LlmError('400 maximum context length exceeded', 'CONTEXT_WINDOW_EXCEEDED', { status: 400 }));
+  assert.equal(ctx400.code, 'CONTEXT_WINDOW_EXCEEDED');
+  assert.equal(retryable.has(ctx400.code), false);
+});
+
+test('ModelRequestTrace preserves IMAGE_OFFLOAD_REQUIRED so native @deepseek-ai/dsh-compaction-image-offload offloads oldest screenshots and continues the turn', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'naumi-image-offload-'));
+  let hits = 0;
+  let lastRequestImageParts = 0;
+  const server = http.createServer(async (req, res) => {
+    let raw = '';
+    for await (const chunk of req) raw += chunk;
+    hits++;
+    const body = JSON.parse(raw);
+    lastRequestImageParts = 0;
+    for (const msg of body.messages ?? []) {
+      if (Array.isArray(msg.content)) {
+        lastRequestImageParts += msg.content.filter(p => p.type === 'image_url').length;
+      }
+    }
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    res.write('data: ' + JSON.stringify({ id: 'img-ok-1', choices: [{ index: 0, delta: { role: 'assistant', content: 'IMAGE_OFFLOAD_RECOVERED' }, finish_reason: null }] }) + '\n\n');
+    res.write('data: ' + JSON.stringify({ id: 'img-ok-1', choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] }) + '\n\n');
+    return res.end('data: [DONE]\n\n');
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+
+  const initial = makeInitial({ baseURL: `http://127.0.0.1:${server.address().port}/v1` });
+  initial.routes[0].model.input = ['text', 'image'];
+  const client = new AccountModels({ initial, home });
+
+  const pngBytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+  const attachments = {
+    async readImageRequest(ref) {
+      return {
+        data: new Uint8Array(pngBytes),
+        mediaType: 'image/png',
+        bytes: pngBytes.length,
+        width: ref.width,
+        height: ref.height,
+      };
+    },
+    imageHostPath(ref) {
+      return path.join(home, 'attachments', `${ref.attachmentId}.png`);
+    },
+  };
+  const adapter = createAccountAdapter({
+    get(name) {
+      if (name === 'attachments') return attachments;
+      return undefined;
+    },
+  }, client);
+
+  let requestErrorListener = null;
+  let summaryErrorListener = null;
+  const projections = [];
+  const offloadCtx = {
+    sessions: {
+      registerMessageProjection(projection) {
+        projections.push(projection);
+      },
+    },
+    on(event, listener) {
+      if (event === 'agent/request-error') requestErrorListener = listener;
+      if (event === 'compaction/summary-error') summaryErrorListener = listener;
+      return () => {};
+    },
+  };
+  applyImageOffload(offloadCtx);
+
+  t.after(async () => {
+    client.close();
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+
+  const session = Session.create('image-offload-session', undefined, undefined, undefined, projections);
+  for (let i = 0; i < 16; i++) {
+    session.append('user/message', createUserMessage({
+      source: { kind: 'user' },
+      content: [
+        { type: 'text', text: `screenshot ${i + 1}` },
+        {
+          type: 'image',
+          attachment: {
+            attachmentId: `att-${String(i + 1).padStart(2, '0')}`,
+            mediaType: 'image/png',
+            bytes: pngBytes.length,
+            width: 1,
+            height: 1,
+          },
+        },
+      ],
+    }), { surfaceOp: 'append' });
+  }
+
+  const signal = new AbortController().signal;
+  let caughtOffloadError = null;
+  let completed = false;
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const messages = session.surface.nodes.map(seq => session.deriveEventMessage(session.eventAt(seq)));
+    const options = {
+      provider: PROVIDER_ID,
+      model: ROUTE_ID,
+      sessionId: 'image-offload-session',
+      signal,
+      messages,
+    };
+    try {
+      const prepared = await adapter.prepareCall(PROVIDER_ID, ROUTE_ID, signal);
+      for await (const _chunk of prepared.stream(options)) {}
+      completed = true;
+      break;
+    } catch (err) {
+      caughtOffloadError = err;
+      assert.equal(hits, 0, 'IMAGE_OFFLOAD_REQUIRED must happen before any upstream HTTP dispatch');
+      assert(err instanceof LlmError);
+      assert.equal(err.code, 'IMAGE_OFFLOAD_REQUIRED');
+      assert.equal(err.failure.offloadImages, 5);
+      const action = await requestErrorListener(
+        { agent: { session }, turn: 1, step: 1, provider: PROVIDER_ID, failure: err.failure, retryPolicy: ACCOUNT_RETRY_POLICY, signal },
+        () => Promise.resolve(undefined),
+      );
+      assert.deepEqual(action, { kind: 'retry' });
+    }
+  }
+
+  assert.equal(completed, true);
+  assert.equal(hits, 1);
+  assert.equal(lastRequestImageParts, 11, '5 oldest screenshots must be offloaded, leaving 11 retained images');
+  assert.equal(session.snapshotEvents().filter(e => e.type === 'image/offload').length, 1);
+
+  const traceRows = client.trace.list().filter(r => r.sessionId === 'image-offload-session');
+  assert.equal(traceRows.length, 2);
+  assert.equal(traceRows[0].status, 'NOT_SENT');
+  assert.equal(traceRows[0].errorCode, 'IMAGE_OFFLOAD_REQUIRED');
+  assert.equal(traceRows[0].offloadImages, 5);
+  assert.equal(traceRows[1].status, 'COMPLETED');
+
+  // Verify compaction/summary-error also accepts the LlmError produced by ModelRequestTrace
+  const summarySession = Session.create('summary-offload-session', undefined, undefined, undefined, projections);
+  summarySession.append('user/message', createUserMessage({
+    source: { kind: 'user' },
+    content: [{
+      type: 'image',
+      attachment: { attachmentId: 'att-summary', mediaType: 'image/png', bytes: pngBytes.length, width: 1, height: 1 },
+    }],
+  }), { surfaceOp: 'append' });
+  const summaryRecovered = summaryErrorListener(
+    { session: summarySession, sourceEventSeqs: summarySession.surface.nodes, error: caughtOffloadError, signal },
+    () => false,
+  );
+  assert.equal(summaryRecovered, true);
+  assert.equal(summarySession.snapshotEvents().filter(e => e.type === 'image/offload').length, 1);
 });
