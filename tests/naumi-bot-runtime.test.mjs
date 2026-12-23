@@ -9,7 +9,8 @@ const input={name:'运营助手',kind:'agent',purpose:'运营规划与复盘'};
 for(const lateAgent of [false,true])test(`real Cordis dependency injection creates Bot (lateAgent=${lateAgent})`,async()=>{
   const f=await botRuntime(module,{lateAgent});
   try{
-    assert.equal(f.tools.size,6);
+    assert.equal(f.tools.size,7);
+    assert(f.tools.has('bot_delete'));
     assert(f.tools.has('bot_group_list'));assert(f.tools.has('bot_group_rename'));
     assert.match(f.prompts.get('naumi:group-management').text,/use those tools directly/);
     const bot=await f.invoke('bot_create',input);
@@ -82,5 +83,27 @@ test('creation is documented as a bounded product operation, not a source-code r
     assert.match(policy,/bot_create directly/);assert.match(policy,/check bot_directory once/);
     assert.match(policy,/do not search source code, run shell commands or edit internal files/);
     assert.match(policy,/without additional setup interviews/);
+  }finally{await f.dispose();}
+});
+test('owner HTTP /naumi/bots delete action enforces header, primary protection, CAS 409, and 404 after removal',async()=>{
+  const f=await botRuntime(module);
+  try{
+    const primary=await f.directory.create({sessionId:'primary-s',cwd:f.dir},{name:'主助手',kind:'agent',purpose:'接待'});
+    await f.directory.choosePrimary(primary.id,f.directory.list().revision);
+    const worker=await f.directory.create({sessionId:'worker-s',cwd:f.dir},{name:'临时助手',kind:'agent',purpose:'测试'});
+    const handler=f.routes.get('/naumi/bots');
+    const post=async(body,headers={'x-naumi-bots':'1',host:'127.0.0.1:3080',origin:'http://127.0.0.1:3080'})=>{
+      const payload=Buffer.from(JSON.stringify(body));
+      const req={method:'POST',headers,async *[Symbol.asyncIterator](){yield payload;}};
+      let status=0,raw='';const res={destroyed:false,setHeader(){},writeHead(code){status=code;return res;},end(text=''){raw=text;}};
+      await handler(req,res);return {status,json:JSON.parse(raw)};
+    };
+    assert.equal((await post({action:'delete',botId:worker.id,expectedRevision:1},{host:'127.0.0.1:3080'})).status,403);
+    assert.equal((await post({action:'delete',botId:primary.id,expectedRevision:1})).status,400);
+    assert.equal((await post({action:'delete',botId:worker.id,expectedRevision:99})).status,409);
+    const ok=await post({action:'delete',botId:worker.id,expectedRevision:1});
+    assert.equal(ok.status,200);assert.equal(ok.json.deleted,true);assert.equal(ok.json.bot.id,worker.id);
+    assert.equal((await post({action:'delete',botId:worker.id,expectedRevision:1})).status,404);
+    assert.equal(f.directory.list().bots.length,1);
   }finally{await f.dispose();}
 });

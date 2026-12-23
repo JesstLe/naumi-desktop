@@ -90,6 +90,10 @@ export function createBotCatalog({fetcher=globalThis.fetch,eventSource=url=>new 
       const response=await fetcher('/naumi/bots',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','x-naumi-bots':'1'},body:JSON.stringify({action:'bind',botId:bot.id,sessionId,expectedRevision:bot.revision}),signal:AbortSignal.timeout(12000)});
       const value=await response.json().catch(()=>({error:response.status===401||response.status===403?'BOT_AUTH_REQUIRED':'BOT_BIND_FAILED'}));if(!response.ok){await refresh();throw Error(value.error??'BOT_BIND_FAILED');}await refresh();return value;
     },
+    async deleteBot(bot){
+      const response=await fetcher('/naumi/bots',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','x-naumi-bots':'1'},body:JSON.stringify({action:'delete',botId:bot.id,expectedRevision:bot.revision}),signal:AbortSignal.timeout(15000)});
+      const value=await response.json().catch(()=>({error:response.status===401||response.status===403?'BOT_AUTH_REQUIRED':'BOT_DELETE_FAILED'}));if(!response.ok){await refresh();throw Error(value.error??'BOT_DELETE_FAILED');}await refresh();return value;
+    },
   };
 }
 let shared;
@@ -98,7 +102,7 @@ export function botCatalog(){return shared??=createBotCatalog();}
 /** Success messages expire; drag guidance/errors have their own lifetime. */
 export function transientDragNotice(publish,{schedule=setTimeout,cancel=clearTimeout}={}){
  let timer=null;const clear=()=>{if(timer!==null)cancel(timer);timer=null;};
- return {set(value){clear();publish(value);if(['群聊已创建','成员已加入群聊','顺序已保存'].includes(value))timer=schedule(()=>{timer=null;publish('');},3000);},dispose:clear};
+ return {set(value){clear();publish(value);if(['群聊已创建','成员已加入群聊','顺序已保存'].includes(value)||typeof value==='string'&&value.startsWith('已删除 '))timer=schedule(()=>{timer=null;publish('');},3000);},dispose:clear};
 }
 
 export function archivedBotRows(bots,pinned=null){return bots.filter(bot=>bot.status==='archived').map(bot=>({kind:'bot',id:bot.id,bot,name:bot.name,pinned:bot.id===pinned}));}

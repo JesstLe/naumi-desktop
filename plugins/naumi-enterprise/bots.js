@@ -167,6 +167,18 @@ export class BotDirectory {
       next.primaryBotId=bot.id;return {bot};
     });
   }
+  deleteBot(botId,expectedRevision){
+    id.parse(botId);revision.parse(expectedRevision);
+    return this.transact(next=>{
+      const index=next.bots.findIndex(b=>b.id===botId);if(index<0)fail('BOT_NOT_FOUND');
+      const bot=next.bots[index];
+      if(bot.id===next.primaryBotId)fail('BOT_PRIMARY_REQUIRED');
+      if(bot.revision!==expectedRevision)fail('BOT_CONFLICT');
+      next.bots.splice(index,1);
+      if(next.creations)next.creations=next.creations.filter(c=>c.botId!==botId);
+      return {bot};
+    });
+  }
   async close(){this.closed=true;await this.tail;this.listeners.clear();}
 }
 
@@ -195,6 +207,49 @@ export class PrimaryBotService{
     if(patch.status!=='archived')return this.directory.updateBot(botId,patch);
     if(busy()||this.directory.lifecycleLocks.has(botId))fail('BOT_BUSY');this.directory.lifecycleLocks.add(botId);
     try{await service?.store.tail;if(busy())fail('BOT_BUSY');return await this.directory.updateBot(botId,patch);}finally{this.directory.lifecycleLocks.delete(botId);}
+  }
+  async deleteBot(botId,expectedRevision){
+    id.parse(botId);revision.parse(expectedRevision);
+    const snapshot=this.directory.list(),current=snapshot.bots.find(b=>b.id===botId);
+    if(!current)fail('BOT_NOT_FOUND');
+    if(current.id===snapshot.primaryBotId)fail('BOT_PRIMARY_REQUIRED');
+    if(current.revision!==expectedRevision)fail('BOT_CONFLICT');
+    const service=this.getTasks?.(),groups=this.getGroups?.(),runtime=this.getRuntime?.(),agents=this.context?.get?.('agents');
+    const busy=()=>{
+      if(service?.store.read().tasks.some(t=>[t.sourceBotId,t.targetBotId].includes(botId)&&['queued','starting','running','waiting'].includes(t.status)))return true;
+      try{if(groups?.store?.db?.prepare("SELECT 1 FROM replies r JOIN members m ON m.session_id=r.session_id WHERE m.bot_id=? AND r.state IN ('queued','starting','sent') LIMIT 1").get(botId))return true;}catch{}
+      const latest=this.directory.list().bots.find(b=>b.id===botId);
+      if(latest?.sessionIds.some(sid=>runtime?.isRunning?.(sid)===true||agents?.get?.(sid)?.status==='running'))return true;
+      return false;
+    };
+    if(busy()||this.directory.lifecycleLocks.has(botId))fail('BOT_BUSY');
+    this.directory.lifecycleLocks.add(botId);
+    let deleted;
+    try{
+      await service?.store.tail;
+      if(busy())fail('BOT_BUSY');
+      deleted=await this.directory.deleteBot(botId,expectedRevision);
+    }finally{this.directory.lifecycleLocks.delete(botId);}
+    // Non-destructive native cleanup: hide deleted Bot sessions from Threads mode and
+    // unregister only this Bot's own managed workspace directory; never delete user files on disk.
+    const registry=this.workspaceRegistry??this.context?.get?.('workspaceRegistry');
+    const ownedSessions=new Set([deleted.homeSessionId,...(deleted.sessionIds??[])]);
+    for(const task of service?.store.read().tasks??[])if(task.targetBotId===deleted.id&&task.targetSessionId)ownedSessions.add(task.targetSessionId);
+    if(registry?.archiveSession){
+      for(const sid of ownedSessions)await Promise.resolve(registry.archiveSession(sid)).catch(()=>{});
+    }
+    if(registry?.list&&registry?.delete){
+      const managedPath=path.resolve(path.dirname(this.directory.file),'workspaces',deleted.id);
+      let managedRoot=managedPath;try{managedRoot=fs.realpathSync(managedPath);}catch{}
+      const normalize=p=>path.resolve(p).toLowerCase();
+      const archivedSet=new Set(registry.archivedSessionIds??[]);
+      const ws=registry.list().find(w=>typeof w?.path==='string'&&(normalize(w.path)===normalize(managedRoot)||normalize(w.path)===normalize(managedPath)));
+      const wsSessions=ws?.sessionIds??[];
+      if(ws&&wsSessions.every(sid=>ownedSessions.has(sid)||archivedSet.has(sid))){
+        await Promise.resolve(registry.delete(ws.id??ws.workspaceId)).catch(()=>{});
+      }
+    }
+    return {deleted:true,bot:deleted};
   }
   async perform(input){
     if(input.action==='select-primary'){
@@ -249,6 +304,12 @@ export function createBotTools(ctx,directory,operations){
       return operations?operations.manageBot(target,patch):directory.updateBot(target,patch);
     }}),
     defineTool({name:'bot_use',description:'Associate this root task with an existing active Bot at the user\'s request. Use bot_directory first. This task must use the Bot\'s working directory and must not already belong to another Bot. No model, permissions or task contents are changed.',parameters:{botId:{type:'string',required:true},expectedRevision:{type:'integer',required:true}},output,execute:(args,exec)=>{const root=lead(exec);return directory.bind(args.botId,root.id,args.expectedRevision,root.session.header.cwd);}}),
+    defineTool({name:'bot_delete',description:'Delete a non-primary Bot from the local directory when explicitly requested by the user. Only the account primary Bot Lead may call this tool. Refuses to delete the primary Bot or a Bot with active tasks/chats; hides its internal sessions from Threads mode while preserving local workspace files on disk.',parameters:{targetBotId:{type:'string',required:true},expectedRevision:{type:'integer',required:true}},output,execute:(args,exec)=>{
+      const root=lead(exec);exec.signal?.throwIfAborted();const caller=directory.forSession(root.id);if(!caller)fail('BOT_NOT_BOUND');
+      if(caller.id!==directory.primary()?.id)fail('BOT_PRIMARY_MANAGER_REQUIRED');
+      if(args.targetBotId===caller.id)fail('BOT_PRIMARY_REQUIRED');
+      return operations?operations.deleteBot(args.targetBotId,args.expectedRevision):directory.deleteBot(args.targetBotId,args.expectedRevision).then(bot=>({deleted:true,bot}));
+    }}),
   ];
 }
 
@@ -261,13 +322,13 @@ export function installBots(ctx,{directory,collaborationOrigin}={}){
     const imRuntime=installIMGateway(scope,store,()=>taskService,()=>groupService);
     const employeeRuntime=installEmployees(scope,store,{collaborationOrigin,onReady:({store:data})=>{employeeWork=new EmployeeWorkStore(data);taskService?.kick();}});
     const primary=new PrimaryBotService({directory:store,context:scope,getRuntime:()=>taskService?.runtime,
-      workspaceRegistry:scope.get?.('workspaceRegistry'),workspaceController:scope.get?.('workspaceController'),agentPresets:scope.agentPresets,agentDefaultModel:scope.get?.('agentDefaultModel'),getTasks:()=>taskService});
+      workspaceRegistry:scope.get?.('workspaceRegistry'),workspaceController:scope.get?.('workspaceController'),agentPresets:scope.agentPresets,agentDefaultModel:scope.get?.('agentDefaultModel'),getTasks:()=>taskService,getGroups:()=>groupService});
     const installed=new Map(),streams=new Set();
     const install=agent=>{
       if(installed.has(agent)||!scope.agentTeams.tryMembership(agent))return;const disposers=[];
       try{
         for(const tool of createBotTools(scope,store,primary))disposers.push(agent.ctx.tools.register(tool));
-        disposers.push(agent.ctx.systemPrompt.section({name:'naumi:bots',order:agent.ctx.systemPrompt.getSectionOrder('TEAM_POLICY')+2,text:'Naumi has Thread and Bot navigation modes over the same Session engine. Only establish a persistent Bot when the user requests a reusable agent/team; use bot_create directly and choose its name and responsibilities yourself from that request. Creating a Bot is an existing product operation, not a software development task: do not search source code, run shell commands or edit internal files to create it. If creation fails, check bot_directory once for a saved identity, report the actual failure and stop this creation attempt; do not improvise a file-based replacement. A successful bot_create completes identity creation; report it concisely and wait for the user task, without additional setup interviews or claiming that external integrations were provisioned. Never promote every temporary teammate or ordinary chat into a Bot. Use bot_directory / bot_update / bot_use to manage the real directory. The primary Bot may create other Bots without changing its own identity, and manage a specific targetBotId using bot_update; only do so on the user request. Reuse creation idempotencyKey for retries. Never use bot_use to become an employee you just created. The name is not a model tool address. Starting a new task for an existing Bot creates another Session linked to the same Bot ID. Do not claim cross-session memory beyond the Bot purpose and the actually available linked resources/history.'}));
+        disposers.push(agent.ctx.systemPrompt.section({name:'naumi:bots',order:agent.ctx.systemPrompt.getSectionOrder('TEAM_POLICY')+2,text:'Naumi has Thread and Bot navigation modes over the same Session engine. Only establish a persistent Bot when the user requests a reusable agent/team; use bot_create directly and choose its name and responsibilities yourself from that request. Creating a Bot is an existing product operation, not a software development task: do not search source code, run shell commands or edit internal files to create it. If creation fails, check bot_directory once for a saved identity, report the actual failure and stop this creation attempt; do not improvise a file-based replacement. A successful bot_create completes identity creation; report it concisely and wait for the user task, without additional setup interviews or claiming that external integrations were provisioned. Never promote every temporary teammate or ordinary chat into a Bot. Use bot_directory / bot_update / bot_delete / bot_use to manage the real directory. The primary Bot may create other Bots without changing its own identity, and manage or delete a specific targetBotId using bot_update / bot_delete; only do so on the user request. Reuse creation idempotencyKey for retries. Never use bot_use to become an employee you just created. The name is not a model tool address. Starting a new task for an existing Bot creates another Session linked to the same Bot ID. Do not claim cross-session memory beyond the Bot purpose and the actually available linked resources/history.'}));
         disposers.push(agent.ctx.systemPrompt.context({name:'naumi:bot-identity',order:agent.ctx.systemPrompt.getContextOrder('TEAM_IDENTITY')+1,required:true,text:()=>{try{const m=scope.agentTeams.membership(agent),bot=store.forSession(m.root.id);return bot?`Persistent Naumi Bot: ${JSON.stringify({id:bot.id,name:bot.name,kind:bot.kind,purpose:bot.purpose,status:bot.status,isPrimary:store.primary()?.id===bot.id})}\nThis is the identity for this task; preserve its stable ID across tasks. Use bot_update for name/purpose changes, not a conversation-title rename. ${store.primary()?.id===bot.id?'You are this owner account primary reception Bot. Receive the user request, coordinate EXISTING Bots for independent work, promptly acknowledge durable dispatch and continue chatting. Amend the same task via bot_task_continue from its original sender Session. Do not create staff or external accounts unless requested; primary status grants no extra model, tool or filesystem permissions.':''}`:'';}catch{return '';}}}));
         installed.set(agent,()=>{for(const dispose of disposers.reverse())dispose();});
       }catch(error){for(const dispose of disposers.reverse())dispose();throw error;}
@@ -292,6 +353,7 @@ export function installBots(ctx,{directory,collaborationOrigin}={}){
         let input;try{input=z.discriminatedUnion('action',[
           z.object({action:z.literal('create'),requestId:z.uuid(),expectedRevision:z.number().int().nonnegative(),fields:creationFields}).strict(),
           z.object({action:z.literal('update'),botId:id,patch:updateFields}).strict(),
+          z.object({action:z.literal('delete'),botId:id,expectedRevision:revision}).strict(),
           z.object({action:z.literal('bind'),botId:id,sessionId:id,expectedRevision:revision}).strict(),
           z.object({action:z.literal('appearance'),botId:id,expectedRevision:revision,appearance:appearanceSchema}).strict(),
           z.object({action:z.literal('select-primary'),botId:id,expectedRevision:z.number().int().nonnegative()}).strict(),
@@ -299,6 +361,7 @@ export function installBots(ctx,{directory,collaborationOrigin}={}){
         ]).parse(JSON.parse(text));}catch{send(400,{error:'BOT_INVALID_REQUEST'});return;}
         if(input.action==='create'){send(200,await primary.createBot(input));return;}
         if(input.action==='update'){send(200,await primary.manageBot(input.botId,input.patch));return;}
+        if(input.action==='delete'){send(200,await primary.deleteBot(input.botId,input.expectedRevision));return;}
         if(input.action==='appearance'){send(200,await store.appearance(input.botId,input.expectedRevision,input.appearance));return;}
         if(['create-primary','select-primary'].includes(input.action)){send(200,await primary.execute(input));return;}
         const header=scope.sessions.get(input.sessionId)?.header??(await scope.sessionPersistence.stat(input.sessionId))?.header;

@@ -3,6 +3,7 @@ import {createBotAvatar} from './bot-avatar.js';
 import {BOT_FORMS,BOT_PALETTES} from './bot-appearance-model.js';
 export const PRIMARY_PANEL='naumi-primary-bot';
 export const CREATE_BOT_EVENT='naumi:create-bot';
+export const DELETE_BOT_EVENT='naumi:delete-bot';
 export function primaryBot(catalog){return catalog.bots.find(b=>b.id===catalog.primaryBotId&&b.status==='active')??null;}
 export function enterBotMode(ctx,catalog){
  if(catalog.status!=='ready')throw Error('BOT_DIRECTORY_UNAVAILABLE');
@@ -10,11 +11,59 @@ export function enterBotMode(ctx,catalog){
  if(bot)return Promise.resolve((ctx.get?.('sessions')??ctx.sessions)?.refresh?.()).then(()=>{if(!navigation?.aborted)ctx.uiWorkspace.openSession(bot.homeSessionId);});ctx.layout.selectPanel(PRIMARY_PANEL);return Promise.resolve();
 }
 export function installPrimaryBotUI(ctx,React){
- const h=React.createElement,Dialog=createEmployeeDialog(ctx,React);
- function CreationOverlay(){const [open,setOpen]=React.useState(false);React.useEffect(()=>{const show=e=>setOpen({fields:e.detail?.fields});window.addEventListener(CREATE_BOT_EVENT,show);return()=>window.removeEventListener(CREATE_BOT_EVENT,show);},[]);return open?h(Dialog,{initialFields:open.fields,onClose:()=>setOpen(false)}):null;}
+ const h=React.createElement,Dialog=createEmployeeDialog(ctx,React),DeleteDialog=createDeleteBotDialog(ctx,React);
+ function CreationOverlay(){const [open,setOpen]=React.useState(false),[deleting,setDeleting]=React.useState(null);React.useEffect(()=>{const show=e=>setOpen({fields:e.detail?.fields}),showDelete=e=>{if(e.detail?.bot?.id)setDeleting(e.detail);};window.addEventListener(CREATE_BOT_EVENT,show);window.addEventListener(DELETE_BOT_EVENT,showDelete);return()=>{window.removeEventListener(CREATE_BOT_EVENT,show);window.removeEventListener(DELETE_BOT_EVENT,showDelete);};},[]);return h(React.Fragment,null,open&&h(Dialog,{initialFields:open.fields,onClose:()=>setOpen(false)}),deleting&&h(DeleteDialog,{key:deleting.bot.id,bot:deleting.bot,active:!!deleting.active,onDeleted:deleting.onDeleted,onClose:()=>setDeleting(null)}));}
  const main=ctx.slots.inject('main',()=>ctx.slots.register({name:'main',key:PRIMARY_PANEL},createPrimaryBotPage(ctx,React)));
  const overlay=ctx.slots.inject('shell.overlay',()=>ctx.slots.register({name:'shell.overlay',id:'naumi-create-bot',order:95},CreationOverlay));
  return()=>{main();overlay();};
+}
+export const deleteBotError=e=>({BOT_PRIMARY_REQUIRED:'主 Bot 不能删除。',BOT_BUSY:'这个 Bot 仍有进行中的任务或对话，请先停止后再删除。',BOT_CONFLICT:'Bot 信息已更新，请重新确认后再删除。',BOT_NOT_FOUND:'这个 Bot 已被删除。',BOT_AUTH_REQUIRED:'连接已失效，请重新进入工作台。'}[e?.message]??'删除未完成，请重试。');
+export function createDeleteBotDialog(ctx,React){
+ const h=React.createElement,source=botCatalog(),Avatar=createBotAvatar(React);
+ return function DeleteBotDialog({bot,active=false,onDeleted,onClose}){
+  const catalog=React.useSyncExternalStore(source.subscribe,source.getSnapshot,source.getSnapshot);
+  const current=catalog.bots.find(b=>b.id===bot.id)??bot,gone=catalog.status==='ready'&&!catalog.bots.some(b=>b.id===bot.id);
+  const [busy,setBusy]=React.useState(false),[error,setError]=React.useState('');
+  const dialog=React.useRef(null),cancelBtn=React.useRef(null),flight=React.useRef(false),alive=React.useRef(true),prior=React.useRef(document.activeElement);
+  React.useEffect(()=>{alive.current=true;cancelBtn.current?.focus({preventScroll:true});return()=>{alive.current=false;if(prior.current?.isConnected)prior.current.focus({preventScroll:true});};},[]);
+  const confirm=async()=>{
+   if(flight.current||gone)return;flight.current=true;setBusy(true);setError('');
+   try{
+    await source.deleteBot(current);
+    if(!alive.current)return;
+    await Promise.all([
+     Promise.resolve((ctx.get?.('sessions')??ctx.sessions)?.refresh?.()).catch(()=>{}),
+     Promise.resolve((ctx.get?.('workspaces')??ctx.workspaces)?.refresh?.()).catch(()=>{}),
+    ]);
+    onDeleted?.(current);
+    if(active){
+     const snap=source.getSnapshot();
+     if(primaryBot(snap))await enterBotMode(ctx,snap).catch(()=>{});
+     else ctx.layout?.selectPanel?.('naumi-workbench');
+    }
+    onClose();
+   }catch(e){if(alive.current)setError(deleteBotError(e));}
+   finally{flight.current=false;if(alive.current)setBusy(false);}
+  };
+  const keys=e=>{
+   if(e.key==='Escape'&&!busy){e.preventDefault();onClose();}
+   if(e.key==='Tab'&&dialog.current){
+    const list=[...dialog.current.querySelectorAll('button:not(:disabled)')],first=list[0],last=list.at(-1);
+    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}
+    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}
+   }
+  };
+  return h('div',{className:'nx-backdrop',onMouseDown:e=>{if(e.target===e.currentTarget&&!busy)onClose();}},
+   h('section',{ref:dialog,className:'nx-dialog',role:'dialog','aria-modal':true,'aria-label':'删除 Bot','data-delete-bot':current.id,onKeyDown:keys},
+    h('header',null,h('div',null,h('h2',null,'删除 Bot'),h('span',{className:'nx-bot'},'此操作不可撤销')),h('button',{type:'button',className:'nx-close','aria-label':'关闭删除确认',disabled:busy,onClick:onClose},'×')),
+    h('div',{className:'nx-body'},
+     h('div',{className:'nx-delete-summary'},h(Avatar,{bot:current,staticPreview:true}),h('div',null,h('strong',null,current.name),h('span',null,current.status==='archived'?'已归档 Bot':current.kind==='team'?'团队 Bot':'智能体 Bot'))),
+     h('p',{className:'nx-delete-note'},gone?'这个 Bot 已被删除。':'删除后将从 Bot 列表中移除，其内部会话会自动归档隐藏，本地工作区文件会保留。'),
+     error&&h('p',{className:'nbc-error',role:'alert'},error)),
+    h('footer',{className:'nx-delete-footer'},
+     h('button',{ref:cancelBtn,type:'button',disabled:busy,onClick:onClose},gone?'关闭':'取消'),
+     !gone&&h('button',{type:'button',className:'nx-danger',disabled:busy||catalog.status!=='ready',onClick:confirm},busy?'删除中…':'确认删除'))));
+ };
 }
 export function createEmployeeDialog(ctx,React){
  const h=React.createElement,source=botCatalog();return function EmployeeDialog({onClose,initialFields}){
