@@ -240,7 +240,7 @@ class MiddlePlatformSession {
     const headers = {
       Accept: 'application/json',
       ...(!exchange && { Authorization: `Bearer ${cfg.pat}` }),
-      'X-Naumi-Desktop-Version': '0.4.42',
+      'X-Naumi-Desktop-Version': '0.4.43',
       ...(method !== 'GET' ? { 'Content-Type': 'application/json' } : {}),
     };
     // The gateway waits up to 60 seconds for a full non-streaming upstream reply.
@@ -609,7 +609,7 @@ class MiddlePlatformSession {
       body: {
         deviceName: this.readConfig()?.deviceName || this.deviceName,
         activity: String(activity || 'Naumi 桌面端运行中').slice(0, 150),
-        clientVersion: '0.4.42',
+        clientVersion: '0.4.43',
       },
       signal,
     });
