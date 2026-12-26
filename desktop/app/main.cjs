@@ -201,7 +201,7 @@ app.whenReady().then(async()=>{
    return {ok:true,data};
   }catch(error){const errors={BROWSER_PLUGIN_ACTION_UNAVAILABLE:'此插件未匹配当前页面。',BROWSER_PLUGIN_UPDATE_REQUIRES_REMOVE:'此插件的其他版本已添加，请先移除旧版本，原插件数据会保留。',BROWSER_PLUGIN_OPEN_PAGE_FIRST:'请先打开当前会话的内置浏览器页面。',BROWSER_PLUGIN_NO_POPUP:'此插件没有弹窗页面。',BROWSER_PLUGIN_NOT_LOADED:'插件尚未在当前页面加载，请启用后重新打开页面。',BROWSER_PLUGIN_REVISION_CHANGED:'插件列表已更新，请刷新后操作。',BROWSER_PLUGIN_PACKAGE_CHANGED:'插件文件校验不一致，原配置已保留。',BROWSER_PLUGIN_CRX_SIGNATURE_INVALID:'插件签名校验失败。',BROWSER_PLUGIN_LOAD_FAILED:'插件加载失败。',BROWSER_PLUGIN_ACCOUNT_CHANGED:'账号已切换，本次插件操作已停止。'};return {ok:false,error:errors[error.message]??((typeof input?.action==='string'&&input.action.startsWith('plugin-'))?'插件操作未完成，请检查扩展包格式与连接状态。':'操作未完成，请检查网站地址、系统加密存储或连接状态。')};}finally{if(pluginOperation)browserPluginBusy--;}
  });
- ipcMain.handle('naumi:browser-acquire',async(e,workspace)=>{trusted(e);const active=guests,manager=browserExtensions,reservation=active.acquire(e.sender,workspace);try{await manager?.prepare(reservation.partition);trusted(e);if(active!==guests||manager!==browserExtensions)throw Error('BROWSER_PLUGIN_ACCOUNT_CHANGED');return reservation;}catch(error){await active.release(e.sender,reservation.lease);throw error;}});
+ ipcMain.handle('naumi:browser-acquire',async(e,workspace)=>{trusted(e);const active=guests,manager=browserExtensions,reservation=active.acquire(e.sender,workspace);try{await manager?.prepare(reservation.partition);await active.prepareCollaborationPartition?.(reservation.partition);trusted(e);if(active!==guests||manager!==browserExtensions)throw Error('BROWSER_PLUGIN_ACCOUNT_CHANGED');return reservation;}catch(error){await active.release(e.sender,reservation.lease);throw error;}});
  ipcMain.handle('naumi:browser-plugin-result',(e,value)=>{trusted(e);return guests.pluginResult(e.sender,value);});
  ipcMain.handle('naumi:browser-release',(e,lease)=>{trusted(e);return guests.release(e.sender,lease);});
  ipcMain.handle('naumi:browser-bind',(e,value)=>{trusted(e);return guests.bind(e.sender,value);});
@@ -318,8 +318,9 @@ app.whenReady().then(async()=>{
    await assertAccountIdle();
    if(backend?.owned){ticket=randomUUID().replaceAll('-','')+randomUUID().replaceAll('-','');await performMaintenance('quiesce',ticket,{accountTransition:true});await stopBackend(backend);backend=null;}
    extensionPopup?.close();browserManager?.close();await browserExtensions?.close();browserExtensions=null;if(guests)guests.extensions=null;
+   const collabOrigin=collabSso?.origin||enterprise?.origin||settings?.enterpriseOrigin||null;
    await cleanupCollaboration({logoutRemote:true});
-   await guests?.reset({hostURL:settings?.url??'http://127.0.0.1:3080',account:'signed-out-'+randomUUID()});await bridge?.close();bridge=null;
+   await guests?.reset({hostURL:settings?.url??'http://127.0.0.1:3080',account:'signed-out-'+randomUUID(),collaborationOrigin:collabOrigin});await bridge?.close();bridge=null;
    await creation.release();accountModels.clearCache(identityRuntime?.active?.root);stopKeepalive();mpRealtime?.stop();mpRealtime=null;middlePlatform?.disconnect();middlePlatform=null;await primarySession.clearStorageData();await primarySession.clearCache();const result=await identityRuntime.logout();
    enterprise=null;settings=null;identityUserData=null;maintenanceTicket=null;maintenanceUntil=0;trayController?.refresh();return {ok:true,...result};
   }catch(error){if(ticket&&backend?.owned)await performMaintenance('resume',ticket).catch(()=>{});return {ok:false,error:/^(IDENTITY|WORKSPACE|INSTALL|BACKEND)_[A-Z_]+$/.test(error.message)?error.message:'IDENTITY_UNAVAILABLE'};}
@@ -499,7 +500,7 @@ async function boot(){
   const account=identityRuntime?.active?'identity-'+identityRuntime.active.profileId+'-'+settings.workspaceId:!settings.isolated||settings.workspaceId==='default'?'local':'enterprise-'+settings.workspaceId;
   const pluginsRoot=path.join(identityRuntime?.active?.root??settings.home,'browser-plugins');
   if(browserExtensions?.root!==path.resolve(pluginsRoot)){extensionPopup?.close();browserManager?.close();await browserExtensions?.close();browserExtensions=new BrowserExtensions({root:pluginsRoot,builtinRoot:path.join(settings.releaseRoot??settings.root,'defaults/browser-extensions'),executionRoot:path.join(app.getPath('userData'),'extension-runtime'),sessionFor:partition=>session.fromPartition(partition),apiFactory:(session,root)=>new ExtensionAPI({session,root,hostURL:()=>guests?.hostURL??settings.url,openTab:(entry,details)=>guests.pluginOpen(entry,details),focusTab:entry=>guests.pluginFocus(entry),closeTab:entry=>guests.pluginClose(entry)})});}
-  if(!guests){guests=new Guests({hostURL:settings.url,account,timeout:process.env.NAUMI_TEST==='1'?Number(process.env.NAUMI_TEST_TIMEOUT??30000):30000,middlePlatformAuth:()=>{const cur=identityRuntime?.active,tok=cur?.user?.authMode==='middle-platform'?identityRuntime.client?.getToken?.():null;return cur&&tok?{origin:cur.origin,token:tok}:null;},collaborationAuth:()=>{if(!collabSso||!enterprise)return null;const st=collabSso.state();const cookieHash=collabSso.getCookieHash();if(st.status!=='connected'||!st.origin||!cookieHash)return null;return {origin:st.origin,cookieHash,syncCookieToSession:target=>collabSso.syncCookieToSession(target),clearCookieFromSession:target=>collabSso.clearCookieFromSession(target)};}});guests.attach(window);}
+  if(!guests){guests=new Guests({hostURL:settings.url,account,timeout:process.env.NAUMI_TEST==='1'?Number(process.env.NAUMI_TEST_TIMEOUT??30000):30000,middlePlatformAuth:()=>{const cur=identityRuntime?.active,tok=cur?.user?.authMode==='middle-platform'?identityRuntime.client?.getToken?.():null;return cur&&tok?{origin:cur.origin,token:tok}:null;},collaborationAuth:()=>{const origin=collabSso?.origin||enterprise?.origin||settings?.enterpriseOrigin||'';if(!origin)return null;if(!collabSso)return {origin,cookieHash:null};const st=collabSso.state();const cookieHash=collabSso.getCookieHash();if(st.status!=='connected'||!cookieHash)return {origin,cookieHash:null};return {origin,cookieHash,syncCookieToSession:target=>collabSso.syncCookieToSession(target),clearCookieFromSession:target=>collabSso.clearCookieFromSession(target)};}});guests.attach(window);}
   else if(guests.hostURL!==settings.url||guests.account!==account)await guests.reset({hostURL:settings.url,account});
   guests.extensions=browserExtensions;
   if(!middlePlatform||middlePlatform.home!==path.resolve(settings.home)){
@@ -625,12 +626,13 @@ async function handleRuntimeAuthExpired(code){
  authExpiring=true;
  try{
   stopKeepalive();
+  const collabOrigin=collabSso?.origin||enterprise?.origin||settings?.enterpriseOrigin||null;
   await cleanupCollaboration({logoutRemote:true});
   mpRealtime?.stop();mpRealtime=null;
   middlePlatform?.stopHeartbeatLoop();middlePlatform?.disconnect();middlePlatform=null;
   accountModels.clearCache(active.root);
   if(backend?.owned){await stopBackend(backend).catch(()=>{});backend=null;}
-  await guests?.reset({hostURL:settings?.url??'http://127.0.0.1:3080',account:'expired-'+randomUUID()}).catch(()=>{});
+  await guests?.reset({hostURL:settings?.url??'http://127.0.0.1:3080',account:'expired-'+randomUUID(),collaborationOrigin:collabOrigin}).catch(()=>{});
   await bridge?.close().catch(()=>{});bridge=null;
   await creation.release().catch(()=>{});
   await identityRuntime.logout().catch(()=>{});
@@ -787,6 +789,7 @@ function startCollaborationIfNeeded(){
  }).catch(()=>{});
 }
 async function cleanupCollaboration({logoutRemote=false}={}){
+ const origin=collabSso?.origin||enterprise?.origin||settings?.enterpriseOrigin||'';
  const watcher=collabWatcher;
  const sso=collabSso;
  collabWatcher=null;
@@ -796,6 +799,12 @@ async function cleanupCollaboration({logoutRemote=false}={}){
  enterprise?.business?.invalidateCache?.();
  if(sso&&logoutRemote){
   await sso.logout().catch(()=>{});
+ }else if(logoutRemote&&origin&&enterprise?.session?.cookies?.remove){
+  await enterprise.session.cookies.remove(origin,'design_ops_session').catch(()=>{});
+  await enterprise.session.cookies.flushStore?.().catch(()=>{});
+ }
+ if(origin){
+  await guests?.clearCollaborationSSO?.(origin).catch(()=>{});
  }
 }
 function showCollaborationNotification(notif){

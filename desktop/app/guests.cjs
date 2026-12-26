@@ -171,17 +171,39 @@ class Guests {
       release();
     }
   }
+  async prepareCollaborationPartition(partition){
+    if(this.collabClearing||!partition||!this.collaborationAuth)return false;
+    let auth;try{auth=this.collaborationAuth();}catch{return false;}
+    if(!auth||typeof auth.origin!=='string'||!auth.origin||typeof auth.syncCookieToSession!=='function'||!auth.cookieHash)return false;
+    if(this.syncedCollaboration.get(partition)===auth.cookieHash)return true;
+    const pending=this.collabPending.get(partition);
+    if(pending){
+      await pending;
+      return this.syncedCollaboration.get(partition)===auth.cookieHash;
+    }
+    const epoch=this.collabEpoch;
+    let release;
+    const flight=new Promise(resolve=>{release=resolve;});
+    this.collabPending.set(partition,flight);
+    this.lastCollaborationOrigin=auth.origin;
+    try{
+      const res=await auth.syncCookieToSession(session.fromPartition(partition));
+      if(epoch!==this.collabEpoch||!res?.synced)return false;
+      const current=this.collaborationAuth();
+      if(!current||current.origin!==auth.origin||current.cookieHash!==auth.cookieHash)return false;
+      this.syncedCollaboration.set(partition,res.valueHash||auth.cookieHash);
+      return true;
+    }catch{
+      return false;
+    }finally{
+      this.collabPending.delete(partition);
+      release();
+    }
+  }
   async prepareCollaborationPartitions(){
     if(this.collabClearing||!this.collaborationAuth)return;
-    let auth;try{auth=this.collaborationAuth();}catch{return;}
-    if(!auth||typeof auth.origin!=='string'||!auth.origin||typeof auth.syncCookieToSession!=='function'||!auth.cookieHash)return;
-    this.lastCollaborationOrigin=auth.origin;
     for(const partition of this.partitions){
-      if(this.syncedCollaboration.get(partition)===auth.cookieHash)continue;
-      try{
-        const res=await auth.syncCookieToSession(session.fromPartition(partition));
-        if(res?.synced)this.syncedCollaboration.set(partition,res.valueHash||auth.cookieHash);
-      }catch{}
+      await this.prepareCollaborationPartition(partition);
     }
   }
   async clearCollaborationSSO(origin){
@@ -206,6 +228,6 @@ class Guests {
     this.collabClearing=false;
   }
   async flush(){for(const partition of this.partitions)await session.fromPartition(partition).cookies.flushStore();}
-  async reset({hostURL,account}){let origin=this.lastMiddlePlatformOrigin;try{origin=this.middlePlatformAuth?.()?.origin||origin;}catch{}let collabOrigin=this.lastCollaborationOrigin;try{collabOrigin=this.collaborationAuth?.()?.origin||collabOrigin;}catch{}await this.clearMiddlePlatformSSO(origin);await this.clearCollaborationSSO(collabOrigin);await this.flush();for(const entry of [...this.leases.values()])await this.release(entry.owner,entry.lease);this.hostURL=hostURL;this.account=account;}
+  async reset({hostURL,account,collaborationOrigin=null}){let origin=this.lastMiddlePlatformOrigin;try{origin=this.middlePlatformAuth?.()?.origin||origin;}catch{}let collabOrigin=collaborationOrigin||this.lastCollaborationOrigin;try{collabOrigin=collabOrigin||this.collaborationAuth?.()?.origin||null;}catch{}await this.clearMiddlePlatformSSO(origin);await this.clearCollaborationSSO(collabOrigin);await this.flush();for(const entry of [...this.leases.values()])await this.release(entry.owner,entry.lease);this.hostURL=hostURL;this.account=account;}
 }
 module.exports={Guests};

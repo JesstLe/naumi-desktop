@@ -743,13 +743,168 @@ test('collaboration preferences persistence, preload IPC surface, and main.cjs w
     { channel: 'naumi:collaboration', payload: { action: 'update-prefs', notificationsEnabled: false } },
   ]);
 
-  // Verify main.cjs contract wiring with BusinessSession & NAUMI_TEST gating
+  // Verify main.cjs contract wiring with BusinessSession, NAUMI_TEST gating, browser-acquire pre-sync, and logout cleanup
   const mainSrc = fs.readFileSync(path.join(__dirname, '../app/main.cjs'), 'utf8');
   assert(mainSrc.includes('ensureAuthenticated:({reason,signal}={})=>collabSso?collabSso.ensureAuthenticated({reason,signal}):Promise.resolve(false)'));
   assert(mainSrc.includes('enterprise?.business?.invalidateCache?.()'));
   assert(mainSrc.includes("ipcMain.handle('naumi:collaboration'"));
   assert(mainSrc.includes("process.env.NAUMI_TEST==='1'&&process.env.NAUMI_TEST_COLLAB_SSO!=='1'"));
   assert(mainSrc.includes("process.env.NAUMI_TEST==='1'&&process.env.NAUMI_TEST_NOTIFICATIONS!=='1'"));
+  assert(mainSrc.includes('await active.prepareCollaborationPartition?.(reservation.partition)'));
+  assert(mainSrc.includes('await guests?.clearCollaborationSSO?.(origin).catch(()=>{})'));
+  assert(mainSrc.includes('collaborationOrigin:collabOrigin'));
+});
+
+test('Guests clears manual-login Collaboration Center cookies on logout/reset even when auto-SSO was disabled/manual_required, and pre-syncs newly acquired partitions for first-open notification deep links', async () => {
+  const jars = new Map();
+  const removed = [];
+  const getJar = partition => {
+    if (!jars.has(partition)) jars.set(partition, makeCookieJar());
+    return jars.get(partition);
+  };
+  const mockElectron = {
+    session: {
+      fromPartition: partition => {
+        const j = getJar(partition);
+        return {
+          setPermissionRequestHandler: () => {},
+          setPermissionCheckHandler: () => {},
+          setDevicePermissionHandler: () => {},
+          setDisplayMediaRequestHandler: () => {},
+          on: () => {},
+          removeListener: () => {},
+          webRequest: { onBeforeRequest: () => {} },
+          clearStorageData: async () => {},
+          cookies: {
+            get: f => j.cookies.get(f),
+            set: d => j.cookies.set(d),
+            remove: async (url, name) => {
+              removed.push({ partition, url, name });
+              await j.cookies.remove(url, name);
+            },
+            flushStore: () => j.cookies.flushStore(),
+          },
+        };
+      },
+    },
+  };
+
+  const guestsSrc = fs.readFileSync(path.join(__dirname, '../app/guests.cjs'), 'utf8');
+  const mod = { exports: {} };
+  vm.runInNewContext(guestsSrc, {
+    require: id => (id === 'electron' ? mockElectron : id.startsWith('./') ? require(path.join(__dirname, '../app', id)) : require(id)),
+    module: mod,
+    exports: mod.exports,
+    URL,
+    Map,
+    Set,
+    JSON,
+    Date,
+    setTimeout,
+    clearTimeout,
+    Promise,
+  }, { filename: 'guests.cjs' });
+  const { Guests } = mod.exports;
+
+  const collabOrigin = DEFAULT_ENTERPRISE_ORIGIN;
+
+  // Scenario 1 (HIGH security fix): auto-SSO was disabled/manual_required (lastCollaborationOrigin === null),
+  // user manually logged into Collaboration Center in a built-in browser partition, then logs out after collabSso is nulled.
+  let collabSsoActive = false;
+  const manualGuests = new Guests({
+    hostURL: 'http://127.0.0.1:3080',
+    account: 'identity-manual',
+    collaborationAuth: () => (collabSsoActive ? { origin: collabOrigin, cookieHash: 'h' } : null),
+  });
+  const manualLease = manualGuests.acquire({ isDestroyed: () => false }, 'ws-manual');
+  await getJar(manualLease.partition).cookies.set({
+    url: collabOrigin,
+    name: SESSION_COOKIE_NAME,
+    value: 'sess_manual_cookie_0123456789abcdef',
+    path: '/',
+    httpOnly: true,
+    secure: true,
+    sameSite: 'lax',
+  });
+  assert.equal(manualGuests.lastCollaborationOrigin, null);
+  assert.equal((await getJar(manualLease.partition).cookies.get({ url: collabOrigin, name: SESSION_COOKIE_NAME })).length, 1);
+
+  // Logout passes captured collaborationOrigin explicitly (even though collaborationAuth() now returns null)
+  await manualGuests.reset({
+    hostURL: 'http://127.0.0.1:3080',
+    account: 'signed-out-manual',
+    collaborationOrigin: collabOrigin,
+  });
+  assert.equal((await getJar(manualLease.partition).cookies.get({ url: collabOrigin, name: SESSION_COOKIE_NAME })).length, 0);
+  assert.ok(removed.some(r => r.partition === manualLease.partition && r.url === collabOrigin && r.name === SESSION_COOKIE_NAME));
+
+  // Also works when collaborationAuth returns { origin, cookieHash: null } (manual_required / disabled) without explicit reset arg
+  const manualLease2 = manualGuests.acquire({ isDestroyed: () => false }, 'ws-manual-2');
+  manualGuests.collaborationAuth = () => ({ origin: collabOrigin, cookieHash: null });
+  await getJar(manualLease2.partition).cookies.set({
+    url: collabOrigin,
+    name: SESSION_COOKIE_NAME,
+    value: 'sess_manual_cookie2_0123456789abcdef',
+    path: '/',
+    httpOnly: true,
+    secure: true,
+    sameSite: 'lax',
+  });
+  await manualGuests.reset({ hostURL: 'http://127.0.0.1:3080', account: 'signed-out-manual-2' });
+  assert.equal((await getJar(manualLease2.partition).cookies.get({ url: collabOrigin, name: SESSION_COOKIE_NAME })).length, 0);
+
+  // Scenario 2 (First-open deep-link fix): clicking a notification (/details/task-99) before any tab exists
+  // acquires a fresh partition and pre-syncs design_ops_session BEFORE first navigation so /details/task-99 never redirects to /login!
+  const enterpriseJar = makeCookieJar();
+  const ssoCookie = 'sess_deeplink_first_open_0123456789ab';
+  await enterpriseJar.cookies.set({
+    url: collabOrigin,
+    name: SESSION_COOKIE_NAME,
+    value: ssoCookie,
+    path: '/',
+    httpOnly: true,
+    secure: true,
+    sameSite: 'lax',
+  });
+  const sso = new CollaborationSsoManager({
+    origin: collabOrigin,
+    session: enterpriseJar,
+    getMiddlePlatformToken: () => 'zt-token-unused',
+  });
+  // Seed sso._cookieHash via getCookieValue/syncCookieToSession
+  await sso.syncCookieToSession(enterpriseJar);
+  const deepLinkGuests = new Guests({
+    hostURL: 'http://127.0.0.1:3080',
+    account: 'identity-deeplink',
+    collaborationAuth: () => ({
+      origin: collabOrigin,
+      cookieHash: sso.getCookieHash(),
+      syncCookieToSession: target => sso.syncCookieToSession(target),
+      clearCookieFromSession: target => sso.clearCookieFromSession(target),
+    }),
+  });
+  assert.equal(deepLinkGuests.partitions.size, 0);
+  const reservation = deepLinkGuests.acquire({ isDestroyed: () => false }, 'ws-fresh');
+  const prepared = await deepLinkGuests.prepareCollaborationPartition(reservation.partition);
+  assert.equal(prepared, true);
+  // Cookie is ALREADY in the newly acquired partition before the webview makes its first request to /details/task-99!
+  const freshCookies = await getJar(reservation.partition).cookies.get({ url: collabOrigin, name: SESSION_COOKIE_NAME });
+  assert.equal(freshCookies.length, 1);
+  assert.equal(freshCookies[0].value, ssoCookie);
+  assert.equal(deepLinkGuests.syncedCollaboration.get(reservation.partition), sso.getCookieHash());
+  // And subsequent manual logout in that partition is still respected (no re-login loop!)
+  await getJar(reservation.partition).cookies.remove(collabOrigin, SESSION_COOKIE_NAME);
+  const looped = await deepLinkGuests.syncCollaborationSSO({
+    partition: reservation.partition,
+    guest: {
+      session: mockElectron.session.fromPartition(reservation.partition),
+      isDestroyed: () => false,
+      getURL: () => collabOrigin + '/login',
+      loadURL: async () => { assert.fail('must not loop re-login after manual logout'); },
+      reload: () => { assert.fail('must not reload after manual logout'); },
+    },
+  });
+  assert.equal(looped, false);
 });
 
 test('middle-platform-settings.js registers collaboration panel, subscribes to live state, and routes onOpen to built-in sidebar browser', async () => {
