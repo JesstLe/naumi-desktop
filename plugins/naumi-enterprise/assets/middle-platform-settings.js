@@ -8,7 +8,39 @@ const errors = {
   MIDDLE_PLATFORM_SKILL_CONFLICT: '技能文件冲突，请检查本地修改后再同步。',
   MIDDLE_PLATFORM_HTTP_503: '中台服务暂不可用，请稍后再试。',
   MIDDLE_PLATFORM_PROMPT_INVALID: '远程指令内容不能为空，且不能超过 4000 字符。',
+  COLLABORATION_UNAVAILABLE: '当前未配置协作中心连接，请检查企业中台登录状态。',
+  COLLABORATION_URL_INVALID: '协作中心页面地址无效。',
+  COLLABORATION_PREFS_INVALID: '提醒设置参数无效。',
+  COLLABORATION_REQUEST_FAILED: '协作中心操作未完成，请稍后重试。',
 };
+
+const COLLAB_MATCH_TEXT = {
+  ding_user_id: '钉钉组织匹配',
+  flower_name: '花名匹配',
+  manual: '手动登录',
+};
+
+const COLLAB_SSE_TEXT = {
+  connected: '已连接 · 实时接收桌面提醒',
+  connecting: '正在连接实时提醒通道…',
+  disconnected: '未连接',
+};
+
+function formatCollaborationStatus(collab) {
+  if (!collab) return '未连接';
+  if (collab.status === 'connected') {
+    const name = collab.actor?.name || '已登录';
+    const match = COLLAB_MATCH_TEXT[collab.matchedBy] || '自动免登';
+    return collab.matchedBy === 'manual'
+      ? `已连接 · ${name}（${match}）`
+      : `已免登 · ${name}（${match}）`;
+  }
+  if (collab.status === 'exchanging') return '正在自动免登…';
+  if (collab.status === 'manual_required') return collab.lastError || '需要手动登录协作账号';
+  if (collab.status === 'disabled') return collab.lastError || '协作中心尚未开启自动免登';
+  if (collab.status === 'error') return collab.lastError || '自动免登暂未成功，请重试或手动登录';
+  return '待连接';
+}
 
 const REALTIME_STATUS_TEXT = {
   connected: '已连接 · 可接收远程指令',
@@ -41,14 +73,67 @@ async function result(call) {
 export function installPlatformUI(ctx, React) {
   const api = globalThis.naumiDesktop?.middlePlatform;
   const bgApi = globalThis.naumiDesktop?.background;
+  const collabApi = globalThis.naumiDesktop?.collaboration;
   if (!api) return () => {};
   const h = React.createElement;
+  const disposers = [];
+
+  if (collabApi?.onOpen) {
+    const offOpen = collabApi.onOpen(payload => {
+      const url = typeof payload?.url === 'string' ? payload.url : '';
+      if (!url) return;
+      const openInSidebar = sr => {
+        if (!sr) return false;
+        const mounted = sr.mounted?.getSnapshot?.();
+        if (payload?.preferTabId && payload?.preferSessionId && mounted === payload.preferSessionId) {
+          ctx.layout?.selectPanel?.(null);
+          sr.focus?.(payload.preferTabId);
+          return true;
+        }
+        if (mounted) {
+          ctx.layout?.selectPanel?.(null);
+          sr.openTab?.('browser', { params: { url } });
+          return true;
+        }
+        return false;
+      };
+      const sidebar = ctx.get?.('sidebarRight');
+      if (openInSidebar(sidebar)) return;
+      try {
+        ctx.layout?.selectPanel?.(null);
+        ctx.uiWorkspace?.startSession?.(undefined);
+      } catch {}
+      const sr = ctx.get?.('sidebarRight');
+      if (sr?.mounted?.subscribe) {
+        let done = false;
+        let timer = null;
+        let offMounted = null;
+        const finish = () => {
+          if (done) return;
+          if (openInSidebar(sr)) {
+            done = true;
+            clearTimeout(timer);
+            offMounted?.();
+          }
+        };
+        offMounted = sr.mounted.subscribe(finish);
+        timer = setTimeout(() => {
+          done = true;
+          offMounted?.();
+        }, 5000);
+        finish();
+      }
+    });
+    if (typeof offOpen === 'function') disposers.push(offOpen);
+  }
+
   function Platform() {
     const [state, setState] = React.useState(null);
     const [details, setDetails] = React.useState(null);
     const [identity, setIdentity] = React.useState(null);
     const [bgState, setBgState] = React.useState(null);
     const [realtime, setRealtime] = React.useState(null);
+    const [collab, setCollab] = React.useState(null);
     const [devices, setDevices] = React.useState([]);
     const [remoteTasks, setRemoteTasks] = React.useState([]);
     const [busy, setBusy] = React.useState(true);
@@ -59,16 +144,18 @@ export function installPlatformUI(ctx, React) {
     const secret = React.useRef(null);
 
     async function refresh() {
-      const [current, idState, bg, rt] = await Promise.all([
+      const [current, idState, bg, rt, cl] = await Promise.all([
         result(api.state()),
         globalThis.naumiDesktop?.identityState?.().catch(() => null),
         bgApi?.state?.().catch(() => null),
         api.realtimeState ? result(api.realtimeState()).catch(() => null) : Promise.resolve(null),
+        collabApi?.state ? result(collabApi.state()).catch(() => null) : Promise.resolve(null),
       ]);
       setState(current);
       setIdentity(idState);
       if (bg) setBgState(bg);
       if (rt) setRealtime(rt);
+      if (cl) setCollab(cl);
       setDetails(null);
       if (!current.connected) {
         setTicket(await result(api.loginReady()));
@@ -110,9 +197,13 @@ export function installPlatformUI(ctx, React) {
       const offRt = api.onRealtimeState?.(next => {
         if (next) setRealtime(next);
       });
+      const offCollab = collabApi?.onState?.(next => {
+        if (next) setCollab(next);
+      });
       return () => {
         offLink?.();
         offRt?.();
+        offCollab?.();
       };
     }, []);
 
@@ -205,6 +296,34 @@ export function installPlatformUI(ctx, React) {
             await result(api.syncSkills());
             await refresh();
           }, true))),
+      collab && (collab.origin || collab.enabled) && h('article', { className: 'nb3d-panel' },
+        h('div', { className: 'nb3d-main' }, h('h3', null, '协作中心自动连接')),
+        h('dl', null,
+          row('协作中心地址', collab.origin || '未配置'),
+          row('自动免登状态', formatCollaborationStatus(collab)),
+          collab.actor?.tenantName && row('协作空间', collab.actor.tenantName),
+          row('实时提醒通道', COLLAB_SSE_TEXT[collab.sseStatus] || '未连接')),
+        collabApi?.updatePrefs && h('div', { style: { padding: '4px 16px 8px', display: 'grid', gap: 4 } },
+          toggle(
+            '实时桌面提醒',
+            '收到新任务、审核反馈或验收提醒时弹出桌面通知，点击通知直接打开对应页面。',
+            collab.notificationsEnabled,
+            async checked => {
+              const next = await result(collabApi.updatePrefs({ notificationsEnabled: checked }));
+              setCollab(next);
+            },
+          )),
+        h('footer', null,
+          collabApi?.open && button('打开协作中心', async () => {
+            await result(collabApi.open());
+          }, true),
+          collabApi?.reconnect && button('重新免登', async () => {
+            const next = await result(collabApi.reconnect());
+            setCollab(next);
+          }),
+          collab.status !== 'connected' && collabApi?.manualLogin && button('手动登录', async () => {
+            await result(collabApi.manualLogin());
+          }))),
       (bgState || realtime) && h('article', { className: 'nb3d-panel' },
         h('div', { className: 'nb3d-main', style: { display: 'grid', gap: 6 } },
           h('h3', null, '后台常驻与远程指令通道'),
@@ -260,7 +379,12 @@ export function installPlatformUI(ctx, React) {
           m.naumi_capability === 'IMAGE_GEN' ? '生图' : '模型',
         `${m.id} · ${m.naumi_credit_cost == null ? '未标价' : m.naumi_credit_cost + ' 积分'}`, m.id)))));
   }
-  return ctx.slots.inject('settings.section', () => ctx.slots.register({
+  disposers.push(ctx.slots.inject('settings.section', () => ctx.slots.register({
     name: 'settings.section', id: 'naumi-middle-platform', order: 32, label: () => '企业中台',
-  }, Platform));
+  }, Platform)));
+  return () => {
+    for (const dispose of disposers.reverse()) {
+      try { dispose?.(); } catch {}
+    }
+  };
 }

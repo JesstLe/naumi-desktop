@@ -72,5 +72,14 @@ contextBridge.exposeInMainWorld('naumiDesktop',{
     onDeepLink:listener=>subscribe('naumi:middle-platform-deeplink',listener),
     onRealtimeState:listener=>subscribe('naumi:middle-platform-realtime',listener),
   },
+  collaboration:{
+    state:()=>ipcRenderer.invoke('naumi:collaboration',{action:'state'}),
+    reconnect:()=>ipcRenderer.invoke('naumi:collaboration',{action:'reconnect'}),
+    open:href=>ipcRenderer.invoke('naumi:collaboration',{action:'open',...(typeof href==='string'?{href}:{})}),
+    manualLogin:()=>ipcRenderer.invoke('naumi:collaboration',{action:'manual-login'}),
+    updatePrefs:patch=>ipcRenderer.invoke('naumi:collaboration',{action:'update-prefs',...(patch&&typeof patch==='object'?patch:{})}),
+    onState:listener=>subscribe('naumi:collaboration-state',listener),
+    onOpen:listener=>subscribe('naumi:collab-open',listener),
+  },
   product:'Naumi'
 });
