@@ -151,7 +151,7 @@ class AccountModelsSession{
     for(let attempt=0;attempt<=delays.length;attempt++){
      if(attempt>0)await sleep(delays[attempt-1]);
      try{
-      const response=await doFetch(active.origin+'/api/open/desktop/models/bootstrap',{method:'POST',redirect:'error',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json',Authorization:'Bearer '+jwt,'User-Agent':'Mozilla/5.0 NaumiDesktop/0.4.43'},body:JSON.stringify({deviceId}),signal:AbortSignal.timeout(this.timeoutMs)});
+      const response=await doFetch(active.origin+'/api/open/desktop/models/bootstrap',{method:'POST',redirect:'error',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json',Authorization:'Bearer '+jwt,'User-Agent':'Mozilla/5.0 NaumiDesktop/0.4.44'},body:JSON.stringify({deviceId}),signal:AbortSignal.timeout(this.timeoutMs)});
       if(this.identity()!==runtime||runtime.active!==active)throw Error('ACCOUNT_MODEL_ACCOUNT_CHANGED');
       if(response.status===401){await response.body?.cancel().catch(()=>{});this.value=null;this.clearCache(active.root);try{this.onAuthExpired?.('ACCOUNT_MODEL_LOGIN_REQUIRED');}catch{}throw Error('ACCOUNT_MODEL_LOGIN_REQUIRED');}
       if(response.status===403){await response.body?.cancel().catch(()=>{});this.value=null;this.clearCache(active.root);try{this.onAuthExpired?.('ACCOUNT_MODEL_ACCOUNT_DISABLED');}catch{}throw Error('ACCOUNT_MODEL_ACCOUNT_DISABLED');}
