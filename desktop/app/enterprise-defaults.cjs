@@ -1,15 +1,17 @@
 'use strict';
 const {readConnection,connect,enterpriseOrigin}=require('./enterprise.cjs');
+const {MIDDLE_PLATFORM_IDENTITY_ORIGIN}=require('./identity.cjs');
 const fs=require('node:fs'),path=require('node:path');
 const DEFAULT_ENTERPRISE_ORIGIN='https://design-ops.47.105.59.142.sslip.io';
 const CENTRAL_IDENTITY_ORIGIN='https://47.105.59.142';
+const DEFAULT_IDENTITY_ORIGINS=new Set([CENTRAL_IDENTITY_ORIGIN,MIDDLE_PLATFORM_IDENTITY_ORIGIN]);
 
 // An address is not an authenticated business session or an enrollment grant.
 // Preserve explicitly configured deployments and the original account/workbench home.
 function enterpriseConnection({home,packaged=false,identityOrigin='',configuredOrigin}){
  if(configuredOrigin)return connect(home,configuredOrigin);
  const prior=readConnection(home);if(prior)return prior;
- if(!packaged||identityOrigin!==CENTRAL_IDENTITY_ORIGIN)return null;
+ if(!packaged||!DEFAULT_IDENTITY_ORIGINS.has(identityOrigin))return null;
  const receipt=path.join(home,'desktop-backend.json');
  if(fs.existsSync(receipt)){
   const value=JSON.parse(fs.readFileSync(receipt));
@@ -43,4 +45,4 @@ function allowedEnterpriseNavigation(origin,value){
 function legacyEnterpriseConnectionAllowed({isolated=false,middlePlatformModels=false,authMode=''}={}){
  return Boolean(isolated)&&!middlePlatformModels&&authMode!=='middle-platform';
 }
-module.exports={DEFAULT_ENTERPRISE_ORIGIN,CENTRAL_IDENTITY_ORIGIN,enterpriseConnection,allowedEnterpriseNavigation,legacyEnterpriseConnectionAllowed};
+module.exports={DEFAULT_ENTERPRISE_ORIGIN,CENTRAL_IDENTITY_ORIGIN,MIDDLE_PLATFORM_IDENTITY_ORIGIN,enterpriseConnection,allowedEnterpriseNavigation,legacyEnterpriseConnectionAllowed};
