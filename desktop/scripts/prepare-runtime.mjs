@@ -8,6 +8,7 @@ import {stageTrialModels} from './internal-trial-models.mjs';
 import {installSidebarVisibility} from '../../scripts/native-sidebar-visibility-extension.mjs';
 import fs from 'node:fs';
 import {installNativeDeliveryExtensions} from '../../scripts/native-delivery-extension.mjs';
+import {installNativeFileOpenExtensions} from '../../scripts/native-file-open-extension.mjs';
 import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {createHash,randomUUID} from 'node:crypto';
@@ -81,6 +82,7 @@ export async function prepareRuntime({root=project,platformText=false,middlePlat
     fs.cpSync(path.join(root,'node_modules'),path.join(staged,'node_modules'),{recursive:true,dereference:true,filter:source=>!source.split(path.sep).some(x=>['.cache','.bin','dingtalk-workspace-cli','agent-desktop'].includes(x))&&!isRuntimeDevelopmentArtifact(source)});
     installReasoningDefaults(path.join(staged,'node_modules/@deepseek-ai/dsh-llm-pi-ai/lib/index.js'));
     installNativeDeliveryExtensions(path.join(staged,'node_modules'));
+    installNativeFileOpenExtensions(path.join(staged,'node_modules'));
     installNativeComposer(path.join(staged,'node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js'));
     installAgentTriggers(path.join(staged,'node_modules/@deepseek-ai/dsh-client-ui-input-trigger/lib/client.js'));
     installNativeSettings(path.join(staged,'node_modules/@deepseek-ai/dsh-client-ui-settings-general/lib/client.js'));
