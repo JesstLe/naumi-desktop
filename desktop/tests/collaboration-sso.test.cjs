@@ -691,7 +691,7 @@ test('Guests built-in browser collaboration cookie sync scopes strictly to colla
   assert.equal((await getJar(p2).cookies.get({ url: collabOrigin, name: SESSION_COOKIE_NAME })).length, 0);
 });
 
-test('collaboration preferences persistence, preload IPC surface, and main.cjs wiring contracts', t => {
+test('collaboration preferences persistence, preload IPC surface, and main.cjs wiring contracts', async t => {
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'naumi-collab-prefs-'));
   t.after(() => fs.rmSync(userData, { recursive: true, force: true }));
 
@@ -700,6 +700,10 @@ test('collaboration preferences persistence, preload IPC surface, and main.cjs w
   assert.deepEqual(readCollaborationPrefs(userData), { version: 1, notificationsEnabled: false });
   fs.writeFileSync(path.join(userData, 'desktop-collaboration.json'), '{broken');
   assert.deepEqual(readCollaborationPrefs(userData), { version: 1, notificationsEnabled: true });
+
+  const { scanRuntimeInventory } = await import('../scripts/prepare-runtime.mjs');
+  assert.throws(() => scanRuntimeInventory([{ path: 'desktop-collaboration.json' }]), /RUNTIME_PRIVATE_FILE/);
+  assert.throws(() => scanRuntimeInventory([{ path: 'home/desktop-collaboration.json' }]), /RUNTIME_PRIVATE_FILE/);
 
   // Verify preload.cjs exposes full collaboration API without breaking connectionSettings gate
   const preloadSrc = fs.readFileSync(path.join(__dirname, '../app/preload.cjs'), 'utf8');
