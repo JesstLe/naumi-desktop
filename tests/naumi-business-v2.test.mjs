@@ -898,3 +898,82 @@ test('full bridge integration: BusinessRuntime -> BusinessTransport -> startBrid
   assert.equal(dl.sha256, sha256(downloadData));
   assert.deepEqual(fs.readFileSync(path.join(workDir, 'fetched/bridge.bin')), downloadData);
 });
+
+test('downloadAsset cleans up temp files on Windows and avoids unhandled rejections on mid-stream error and signal abort', async t => {
+  const { PassThrough } = await import('node:stream');
+  const ids = makeIds();
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'naumi-biz-dl-err-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const targetDir = path.join(root, 'dest');
+  fs.mkdirSync(targetDir, { recursive: true });
+
+  const unhandled = [];
+  const onUnhandled = err => unhandled.push(err);
+  process.on('unhandledRejection', onUnhandled);
+  t.after(() => process.off('unhandledRejection', onUnhandled));
+
+  const cookieVal = 'F'.repeat(32);
+  let mode = 'error';
+  let activeController = null;
+
+  const biz = new BusinessSession({
+    origin: 'https://enterprise.example.test',
+    session: { cookies: { get: async () => [{ name: 'design_ops_session', value: cookieVal }] } },
+    root: path.join(root, 'vault'),
+    safeStorage: mockSafeStorage,
+    protectPath: () => {},
+    contract: c,
+    request: async req => {
+      if (req.url.endsWith('/api/workspace')) {
+        return { status: 200, headers: {}, data: makeWorkspace(ids) };
+      }
+      throw Error('unexpected request');
+    },
+    downloadRequest: async () => {
+      const stream = new PassThrough();
+      setImmediate(() => {
+        stream.write(Buffer.from('partial-chunk-bytes-written-to-disk'));
+        setTimeout(() => {
+          if (mode === 'error') {
+            stream.destroy(new Error('mid-stream reset'));
+          } else {
+            activeController.abort();
+          }
+        }, 20);
+      });
+      return { status: 200, headers: { 'content-type': 'application/octet-stream' }, stream };
+    },
+  });
+
+  // Case 1: mid-stream source error
+  mode = 'error';
+  await assert.rejects(
+    biz.perform({
+      action: 'asset.download',
+      sessionId: 's1',
+      download: { kind: 'asset', id: ids.asset, targetPath: path.join(targetDir, 'err.bin') },
+    }),
+    /BUSINESS_DOWNLOAD_FAILED/,
+  );
+  assert.deepEqual(fs.readdirSync(targetDir), []);
+
+  // Case 2: mid-stream signal abort
+  mode = 'abort';
+  activeController = new AbortController();
+  await assert.rejects(
+    biz.perform(
+      {
+        action: 'asset.download',
+        sessionId: 's1',
+        download: { kind: 'asset', id: ids.asset, targetPath: path.join(targetDir, 'aborted.bin') },
+      },
+      { signal: activeController.signal },
+    ),
+    /BUSINESS_RESULT_UNKNOWN/,
+  );
+  assert.deepEqual(fs.readdirSync(targetDir), []);
+
+  // Yield microtask/event-loop turn to ensure no stray unhandled rejection fired
+  await new Promise(r => setImmediate(r));
+  assert.deepEqual(unhandled, []);
+});

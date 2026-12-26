@@ -950,12 +950,20 @@ class BusinessSession {
     const hasher = createHash('sha256');
     let bytes = 0;
     let renamed = false;
+    let ws = null;
+    let wsClosed = null;
     try {
-      const ws = fs.createWriteStream(tempPath, { flags: 'wx', mode: 0o600 });
+      ws = fs.createWriteStream(tempPath, { flags: 'wx', mode: 0o600 });
+      wsClosed = new Promise(resolve => {
+        if (ws.closed) resolve();
+        else ws.once('close', resolve);
+      });
       const wsFinished = new Promise((resolve, reject) => {
         ws.once('finish', resolve);
         ws.once('error', reject);
       });
+      // Prevent unhandledRejection if source/abort fails and destroys ws before await wsFinished.
+      wsFinished.catch(() => {});
       const source = res.stream
         ? res.stream
         : res.body !== undefined
@@ -1001,6 +1009,7 @@ class BusinessSession {
         });
       });
       await wsFinished;
+      await wsClosed;
 
       if (await this.readCookie() !== cookie) c.fail('BUSINESS_ACCOUNT_CHANGED');
       assertNoSymlinkPath(targetPath, { mode: 'target-file' });
@@ -1018,8 +1027,14 @@ class BusinessSession {
         filename,
       };
     } finally {
-      if (!renamed && fs.existsSync(tempPath)) {
-        try { fs.unlinkSync(tempPath); } catch {}
+      if (!renamed) {
+        if (ws && !ws.closed) {
+          try { ws.destroy(); } catch {}
+          if (wsClosed) await wsClosed;
+        }
+        if (fs.existsSync(tempPath)) {
+          try { fs.unlinkSync(tempPath); } catch {}
+        }
       }
     }
   }
