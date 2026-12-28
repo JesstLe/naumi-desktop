@@ -4,10 +4,11 @@ import {createGroupMentions} from './bot-mentions.js';
 import {primaryBot} from './primary-bot.js';
 import {createBotAvatar} from './bot-avatar.js';
 import {createChatMarkdown} from './bot-chat-markdown.js';
+import {createGroupNextReplyDock} from './next-reply.js';
 import {groupCatalog,groupRequest,groupError,roomDraft,watchGroupReplies,roomWorking,groupTimeline,groupInterruptTargets,groupWorkMembers} from './bot-chat-model.js';
 
 export function createBotGroupsPage(ctx,React){
- const h=React.createElement,{useEffect,useState,useRef,useSyncExternalStore}=React,groups=groupCatalog(),catalog=botCatalog(),Avatar=createBotAvatar(React),Markdown=createChatMarkdown(React);
+ const h=React.createElement,{useEffect,useState,useRef,useSyncExternalStore}=React,groups=groupCatalog(),catalog=botCatalog(),Avatar=createBotAvatar(React),Markdown=createChatMarkdown(React),GroupNextReplyDock=createGroupNextReplyDock(ctx,React),platformPreview=globalThis.naumiDesktop?.platformPreview===true;
  const mentionProvider=createGroupMentions(React,{roomFor:id=>groups.getSnapshot().rooms.find(r=>r.id===id),bots:()=>catalog.getSnapshot().bots,subscribe:catalog.subscribe});
  ctx.inject(['inputTriggers'],scope=>scope.effect(()=>scope.inputTriggers.registerSource(mentionProvider.source)));
  const icon=(kind,size=18)=>h('svg',{width:size,height:size,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.6,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true},h('path',{d:{edit:'m16 3 5 5-12 12-6 1 1-6Z M14 5l5 5',send:'m5 12 7-7 7 7 M12 5v14',users:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M16 3a4 4 0 0 1 0 8 M22 21v-2a4 4 0 0 0-3-3.9 M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0',files:'M14 3H6v18h12V7z M14 3v5h5 M9 12h6 M9 16h6',close:'m6 6 12 12 M18 6 6 18',at:'M16 8v6a2 2 0 0 0 4 0v-2a8 8 0 1 0-3 6 M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0'}[kind]??'M5 12h14'}));
@@ -70,7 +71,7 @@ export function createBotGroupsPage(ctx,React){
      h('span',{className:'nbc-work-face'},bot?h(Avatar,{bot,staticPreview:true}):icon('users',20)),h('span',{className:'nbc-work-name'},name),h('span',{className:'nbc-work-state'},label),count>1&&h('span',{className:'nbc-work-count'},count));
    })));
  }
- function NativeComposer({room,native,accessory,busy,onSubmit,onCancel,workStatus=null}){
+ function NativeComposer({room,native,accessory,busy,onSubmit,onCancel,workStatus=null,settleSignal=null}){
   const [binding,setBinding]=useState(null),[error,setError]=useState('');const callbacks=useRef({onSubmit,onCancel});callbacks.current={onSubmit,onCancel};
   useEffect(()=>{let closed=false,ref,dispose,stopMentions,stopSidebar;const controller=new AbortController();
    void (async()=>{try{
@@ -87,7 +88,7 @@ export function createBotGroupsPage(ctx,React){
    }catch(e){if(!closed){console.error('Naumi group composer:',e);setError(e.message==='NATIVE_COMPOSER_EXTENSION_MISSING'?'原生输入区扩展尚未加载，请更新工作台。':groupError(e));}}})();
    return()=>{closed=true;controller.abort();dispose?.();stopMentions?.();stopSidebar?.();ref?.release();};
   },[room.id]);
-  return h('div',{className:'nbc-native-dock','data-native-composer':binding?.sessionId??'loading'},workStatus,error?h('div',{className:'nbc-error',role:'alert'},error):binding&&native?.SessionProvider?h(native.SessionProvider,{session:binding.reference},native.renderFactorySlot('naumi.group.composer',{groupBusy:busy,placeholder:'发送消息，@ 提及成员',accessory})):h('div',{className:'nbc-loading',role:'status'},'载入输入区…'));
+  return h('div',{className:'nbc-native-dock','data-native-composer':binding?.sessionId??'loading'},workStatus,error?h('div',{className:'nbc-error',role:'alert'},error):binding&&native?.SessionProvider?h(React.Fragment,null,!platformPreview&&h(GroupNextReplyDock,{roomId:room.id,sessionId:binding.sessionId,busy,settleSignal}),h(native.SessionProvider,{session:binding.reference},native.renderFactorySlot('naumi.group.composer',{groupBusy:busy,placeholder:'发送消息，@ 提及成员',accessory}))):h('div',{className:'nbc-loading',role:'status'},'载入输入区…'));
  }
  function Conversation({room,bots,native}){
   const [data,setData]=useState(null),[older,setOlder]=useState([]),[end,setEnd]=useState(false),[loadingOlder,setLoadingOlder]=useState(false),[draft,setDraft]=useState(()=>roomDraft(room.id)),[error,setError]=useState(''),[readError,setReadError]=useState(''),[sending,setSending]=useState(false),[drawer,setDrawer]=useState(null),[live,setLive]=useState({});
@@ -139,7 +140,7 @@ export function createBotGroupsPage(ctx,React){
     drawer==='tasks'&&h(TaskDrawer,{tasks:data?.tasks??[],bots,native,onClose:()=>setDrawer(null),onSelect:selectTask}),
     drawer==='members'&&h('aside',{className:'nbc-drawer','aria-label':'群成员'},h('header',null,h('h3',null,'群成员'),action('关闭成员',()=>setDrawer(null),'close')),room.members.map(m=>{const b=bots.find(b=>b.id===m.botId);return h('div',{key:m.botId,className:'nbc-person'},b&&h(Avatar,{bot:b,staticPreview:true}),h('strong',null,label(m.botId)),m.botId===room.defaultBotId&&h('span',null,'默认接话'));}))
    ),
-   h(NativeComposer,{room,native,busy:replies.some(r=>['queued','starting','sent'].includes(r.state)),onSubmit:send,onCancel:stopReply,accessory,workStatus:h(WorkIndicator,{rows:groupWorkMembers(room,data),bots,stale:!!readError,onAll:()=>setDrawer('tasks'),onSelect:row=>{if(row.tasks.length>1)setDrawer('tasks');else{const id=row.tasks[0]?.targetSessionId??row.replies[0]?.sessionId;if(id)openSession(id);}}})})
+   h(NativeComposer,{room,native,busy:replies.some(r=>['queued','starting','sent'].includes(r.state)),settleSignal:posts.length?`${posts.at(-1).seq}:${posts.at(-1).replies.filter(r=>r.state==='completed').map(r=>r.id+':'+(r.updatedAt??'')).join(',')}`:null,onSubmit:send,onCancel:stopReply,accessory,workStatus:h(WorkIndicator,{rows:groupWorkMembers(room,data),bots,stale:!!readError,onAll:()=>setDrawer('tasks'),onSelect:row=>{if(row.tasks.length>1)setDrawer('tasks');else{const id=row.tasks[0]?.targetSessionId??row.replies[0]?.sessionId;if(id)openSession(id);}}})})
   );
  }
  return function UnifiedConversation({native}){const state=useSyncExternalStore(groups.subscribe,groups.getSnapshot,groups.getSnapshot),people=useSyncExternalStore(catalog.subscribe,catalog.getSnapshot,catalog.getSnapshot),room=state.rooms.find(r=>r.id===state.selected),bots=people.bots;
