@@ -4,7 +4,7 @@ const {createHash}=require('node:crypto');
 const {ExternalBrowserHub}=require('./browser-external.cjs');
 const {BrowserVault,credentialScript}=require('./browser-vault.cjs');
 class BrowserConnections{
- constructor({root,hostURL,safeStorage,protectPath}){this.root=root;this.external=new ExternalBrowserHub({hostURL});this.vault=new BrowserVault({root:path.join(root,'vault'),safeStorage,protectPath});this.queues=new Map();this.modes=new Map();this.external.onAttach=sessionId=>this.modes.set(sessionId,'external');}
+ constructor({root,hostURL,safeStorage,protectPath}){this.root=root;this.external=new ExternalBrowserHub({hostURL,onSyncCookies:(url,cookies)=>this.native?.guests?.importSiteCookies?.(url,cookies),onPullCookies:url=>this.native?.guests?.exportSiteCookies?.(url)});this.vault=new BrowserVault({root:path.join(root,'vault'),safeStorage,protectPath});this.queues=new Map();this.modes=new Map();this.external.onAttach=sessionId=>this.modes.set(sessionId,'external');}
  async start(native){this.native=native;await this.external.start();return this;}
  externalSelected(sessionId){return this.modes.get(sessionId)==='external'||this.modes.get(sessionId)!=='native'&&!!this.external.selected(sessionId);}
  async perform(sessionId,input){
@@ -33,7 +33,9 @@ class BrowserConnections{
   if(external&&input.action==='extensions'){const current=await target.perform(sessionId,{action:'state'});return{...current,extensions:{supported:null,status:'unknown',scope:'external-connected-tab',reasonCode:'EXTERNAL_PLUGIN_INVENTORY_NOT_OBSERVABLE',items:[]}};}
   const result=await target.perform(sessionId,input);return external&&['state','snapshot'].includes(input.action)?{...result,extensions:{supported:null,status:'unknown',scope:'external-connected-tab',reasonCode:'EXTERNAL_PLUGIN_INVENTORY_NOT_OBSERVABLE',items:[]}}:result;
  }
- status(sessionId){let accounts=[],vaultAvailable=true;try{accounts=this.vault.list();}catch{vaultAvailable=false;}return {tabs:this.external.entries(sessionId),accounts,vaultAvailable,mode:this.externalSelected(sessionId)?'external':'native'};}
+ status(sessionId){let accounts=[],vaultAvailable=true;try{accounts=this.vault.list();}catch{vaultAvailable=false;}return {tabs:this.external.entries(sessionId),allExternalTabs:this.external.allEntries(),sharedBuiltinLogin:true,accounts,vaultAvailable,mode:this.externalSelected(sessionId)?'external':'native'};}
+ syncFromExternal(tabId){return this.external.syncFromExternalTab(tabId);}
+ syncToExternal(tabId){return this.external.syncToExternalTab(tabId);}
  exportExtension(){
   const source=path.join(__dirname,'browser-extension'),files=['manifest.json','worker.js','operations.js','popup.html','popup.js','popup.css'];
   const hash=createHash('sha256');for(const file of files)hash.update(fs.readFileSync(path.join(source,file)));

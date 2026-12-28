@@ -4,7 +4,7 @@ const {randomBytes,randomUUID,timingSafeEqual}=require('node:crypto');
 const {browserURL}=require('./policy.cjs');
 const tokenEqual=(a,b)=>{const x=Buffer.from(a||''),y=Buffer.from(b||'');return x.length===y.length&&timingSafeEqual(x,y);};
 class ExternalBrowserHub{
- constructor({hostURL,timeout=20000,now=Date.now}){Object.assign(this,{hostURL,timeout,now});this.pairs=new Map();this.tabs=new Map();this.pending=new Map();this.sequence=0;this.server=null;this.closed=false;}
+ constructor({hostURL,timeout=20000,now=Date.now,onSyncCookies=null,onPullCookies=null}){Object.assign(this,{hostURL,timeout,now,onSyncCookies,onPullCookies});this.pairs=new Map();this.tabs=new Map();this.pending=new Map();this.sequence=0;this.server=null;this.closed=false;}
  async start(){this.server=http.createServer((req,res)=>void this.handle(req,res));this.server.headersTimeout=10000;this.server.requestTimeout=30000;await new Promise((r,j)=>{this.server.once('error',j);this.server.listen(0,'127.0.0.1',r);});return this;}
  pair(sessionId){
   if(typeof sessionId!=='string'||!sessionId||sessionId.length>200)throw Error('BROWSER_SESSION_REQUIRED');
@@ -14,6 +14,7 @@ class ExternalBrowserHub{
   return `naumi-browser://connect?port=${this.server.address().port}&token=${token}`;
  }
  entries(sessionId){return [...this.tabs.values()].filter(x=>x.sessionId===sessionId).map(({id,label,title,url,pair})=>({tabId:id,label,title,url,connected:this.now()-pair.seen<35000,engine:'external-chromium',presentation:'existing-tab'}));}
+ allEntries(){return [...this.tabs.values()].map(({id,label,sessionId,title,url,pair})=>({tabId:id,label,sessionId,title,url,connected:this.now()-pair.seen<35000,engine:'external-chromium',presentation:'existing-tab'}));}
  selected(sessionId){return [...this.tabs.values()].filter(x=>x.sessionId===sessionId).sort((a,b)=>b.selected-a.selected)[0];}
  disconnect(sessionId){
   for(const [token,pair]of this.pairs)if(pair.sessionId===sessionId){pair.waiter?.();this.pairs.delete(token);}
@@ -21,15 +22,35 @@ class ExternalBrowserHub{
   return {disconnected:true,userTabsClosed:false,cookiesCleared:false};
  }
  rejectTab(id,error){for(const [key,job]of this.pending)if(job.tabId===id){clearTimeout(job.timer);this.pending.delete(key);job.reject(Error(error));}}
- async perform(sessionId,input){
-  const tab=input.action==='select'?[...this.tabs.values()].find(x=>x.sessionId===sessionId&&x.label===input.label):this.selected(sessionId);
+ dispatchToTab(tab,input,{internal=false}={}){
   if(!tab||this.now()-tab.pair.seen>=35000)throw Error('EXTERNAL_BROWSER_DISCONNECTED_NO_REPLAY');
+  if(!internal&&['sync_cookies_export','sync_cookies_import'].includes(input?.action))throw Error('EXTERNAL_BROWSER_ACTION_FORBIDDEN');
   if(input.action==='navigate')input={...input,url:browserURL(input.url,this.hostURL)};
   const id=randomUUID();return new Promise((resolve,reject)=>{
-   const job={id,tabId:tab.id,pair:tab.pair,input,resolve:data=>{if(input.action==='select')tab.selected=this.now();resolve(data);},reject,dispatched:false};
+   const job={id,tabId:tab.id,pair:tab.pair,input,internal,resolve:data=>{if(input.action==='select')tab.selected=this.now();resolve(data);},reject,dispatched:false};
    job.timer=setTimeout(()=>{this.pending.delete(id);tab.pair.seen=0;reject(Error('EXTERNAL_BROWSER_TIMEOUT_NO_REPLAY'));},this.timeout);
    this.pending.set(id,job);tab.pair.waiter?.();
   });
+ }
+ async perform(sessionId,input){
+  const tab=input.action==='select'?[...this.tabs.values()].find(x=>x.sessionId===sessionId&&x.label===input.label):this.selected(sessionId);
+  return this.dispatchToTab(tab,input,{internal:false});
+ }
+ /** User-initiated pull of site cookies from an explicitly connected external tab into Naumi's shared built-in browser. */
+ async syncFromExternalTab(tabId){
+  const tab=this.tabs.get(tabId);
+  if(!tab)throw Error('EXTERNAL_BROWSER_TAB_NOT_FOUND');
+  if(typeof this.onSyncCookies!=='function')throw Error('BROWSER_SYNC_UNAVAILABLE');
+  return this.dispatchToTab(tab,{action:'sync_cookies_export'},{internal:true});
+ }
+ /** User-initiated push of site cookies from Naumi's shared built-in browser into an explicitly connected external tab. */
+ async syncToExternalTab(tabId){
+  const tab=this.tabs.get(tabId);
+  if(!tab)throw Error('EXTERNAL_BROWSER_TAB_NOT_FOUND');
+  if(typeof this.onPullCookies!=='function')throw Error('BROWSER_SYNC_UNAVAILABLE');
+  const exported=await this.onPullCookies(tab.url);
+  if(!exported?.cookies?.length)return {ok:true,url:tab.url,origin:exported?.origin??new URL(tab.url).origin,appliedCount:0};
+  return this.dispatchToTab(tab,{action:'sync_cookies_import',url:exported.url,cookies:exported.cookies},{internal:true});
  }
  async handle(req,res){
   const send=(code,body)=>{if(!res.destroyed&&!res.writableEnded){res.writeHead(code);res.end(JSON.stringify(body));}};
@@ -60,6 +81,23 @@ class ExternalBrowserHub{
    if(req.url==='/permit'){
     const job=this.pending.get(body.id);if(!job||job.pair!==pair||!job.dispatched||job.permitted){send(409,{error:'EXTERNAL_BROWSER_OPERATION_REVOKED'});return;}job.permitted=true;send(200,{ok:true});return;
    }
+   if(req.url==='/sync-cookies'){
+    const id=origin+':'+pair.instanceId+':'+body.tabId,tab=this.tabs.get(id);
+    if(!tab||tab.pair!==pair)throw Error('EXTERNAL_BROWSER_TAB_NOT_FOUND');
+    if(typeof this.onSyncCookies!=='function')throw Error('EXTERNAL_BROWSER_SYNC_UNAVAILABLE');
+    const url=browserURL(body.url||tab.url,this.hostURL);
+    if(!Array.isArray(body.cookies))throw Error('EXTERNAL_BROWSER_COOKIES_INVALID');
+    const result=await this.onSyncCookies(url,body.cookies);
+    send(200,{ok:true,origin:result.origin,importedCount:result.importedCount,skippedCount:result.skippedCount});return;
+   }
+   if(req.url==='/pull-cookies'){
+    const id=origin+':'+pair.instanceId+':'+body.tabId,tab=this.tabs.get(id);
+    if(!tab||tab.pair!==pair)throw Error('EXTERNAL_BROWSER_TAB_NOT_FOUND');
+    if(typeof this.onPullCookies!=='function')throw Error('EXTERNAL_BROWSER_SYNC_UNAVAILABLE');
+    const url=browserURL(body.url||tab.url,this.hostURL);
+    const result=await this.onPullCookies(url);
+    send(200,{ok:true,url:result.url,origin:result.origin,cookies:result.cookies});return;
+   }
    if(req.url==='/result'){
     const job=this.pending.get(body.id);if(!job||job.pair!==pair||!job.dispatched){send(409,{error:'EXTERNAL_BROWSER_RESULT_STALE'});return;}
     clearTimeout(job.timer);this.pending.delete(body.id);
@@ -67,6 +105,18 @@ class ExternalBrowserHub{
     if(body.ok&&body.data&&tab){
      if(typeof body.data.url==='string'){try{tab.url=browserURL(body.data.url,this.hostURL);}catch{job.reject(Error('EXTERNAL_BROWSER_TARGET_INVALID'));send(200,{ok:true});return;}}
      if(typeof body.data.title==='string')tab.title=body.data.title.slice(0,200);
+     if(job.internal&&job.input.action==='sync_cookies_export'){
+      try{
+       const targetUrl=browserURL(body.data.url||tab.url,this.hostURL);
+       const synced=await this.onSyncCookies(targetUrl,Array.isArray(body.data.cookies)?body.data.cookies:[]);
+       job.resolve({ok:true,url:targetUrl,origin:synced.origin,importedCount:synced.importedCount,skippedCount:synced.skippedCount});
+      }catch{job.reject(Error('EXTERNAL_BROWSER_SYNC_FAILED'));}
+      send(200,{ok:true});return;
+     }
+     if(job.internal&&job.input.action==='sync_cookies_import'){
+      job.resolve({ok:true,url:tab.url,origin:new URL(tab.url).origin,appliedCount:Number(body.data.appliedCount||0)});
+      send(200,{ok:true});return;
+     }
      // Never echo extension errors or credential-fill results with arbitrary data to a model.
      job.resolve(job.input.action==='login'?{filled:true,submitted:false,engine:'external-chromium'}:{...body.data,label:tab.label,tabId:tab.id,engine:'external-chromium',presentation:'existing-tab'});
     }else job.reject(Error('EXTERNAL_BROWSER_OPERATION_FAILED_NO_REPLAY'));
