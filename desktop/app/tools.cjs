@@ -4,7 +4,8 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {randomBytes,timingSafeEqual}=require('node:crypto');
 const {browserURL}=require('./policy.cjs');
-const actions=new Set(['state','extensions','navigate','back','forward','reload','click','fill','press','text','wheel','snapshot','tabs','select','finish']);
+const {isSupportedReviewUrl,extractReviewsScript}=require('./review-extractor.cjs');
+const actions=new Set(['state','extensions','navigate','back','forward','reload','click','fill','press','text','wheel','snapshot','extract_reviews','tabs','select','finish']);
 const snapshotScript=`(()=>{
  const visible=e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';
  const selector=e=>{if(e.id)return '#'+CSS.escape(e.id);const parts=[];for(let n=e;n&&n!==document.documentElement;n=n.parentElement){let i=1;for(let p=n.previousElementSibling;p;p=p.previousElementSibling)if(p.tagName===n.tagName)i++;parts.unshift(n.tagName.toLowerCase()+':nth-of-type('+i+')');}return 'html>'+parts.join('>');};
@@ -47,6 +48,12 @@ class BrowserTools {
    case 'reload':g.reload();break;
    case 'state':return {...info(entry),extensions:this.extensions(entry)};
    case 'snapshot':return {...info(entry),extensions:this.extensions(entry),snapshot:await g.executeJavaScript(snapshotScript)};
+   case 'extract_reviews':{
+    if(!isSupportedReviewUrl(g.getURL()))throw Error('BROWSER_REVIEW_HOST_UNSUPPORTED');
+    const extracted=await g.executeJavaScript(extractReviewsScript);
+    if(extracted?.error)throw Error(extracted.error);
+    return {...info(entry),extracted};
+   }
    case 'click':{let p;if(args.selector)p=await elementPoint(g,args.selector);else{if(!Number.isFinite(args.x)||!Number.isFinite(args.y)||args.x<0||args.y<0)throw Error('INVALID_BROWSER_POINT');p={x:Math.round(args.x),y:Math.round(args.y)};}click(g,p);break;}
    case 'fill':{if(typeof args.text!=='string'||args.text.length>16384)throw Error('INVALID_BROWSER_TEXT');click(g,await elementPoint(g,args.selector,{fill:true}));g.sendInputEvent({type:'keyDown',keyCode:'A',modifiers:['control']});g.sendInputEvent({type:'keyUp',keyCode:'A',modifiers:['control']});await g.insertText(args.text);break;}
    case 'text':if(typeof args.text!=='string'||args.text.length>16384)throw Error('INVALID_BROWSER_TEXT');await g.insertText(args.text);break;

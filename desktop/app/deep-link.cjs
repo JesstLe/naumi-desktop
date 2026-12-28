@@ -13,6 +13,7 @@ const ALLOWED_ACTIONS = new Set([
   'selection_crawl',
   'ad_spend_sync',
   'voc_collect',
+  'competitor_review_collect',
   'skill_run',
 ]);
 

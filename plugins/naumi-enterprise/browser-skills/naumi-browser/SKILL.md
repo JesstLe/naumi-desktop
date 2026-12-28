@@ -5,7 +5,7 @@ description: Naumi内置浏览器。桌面端使用原生Chromium；网页端保
 
 # Naumi 浏览器
 
-使用内置naumi_browser工具，action=state检查状态，action=snapshot读取当前页面结构，然后用selector执行click/fill/press。navigate接受http(s)网址。每次写操作后用snapshot确认实际结果；超时或结果不明时不要原样重放提交。
+使用内置naumi_browser工具，action=state检查状态，action=snapshot读取当前页面结构，然后用selector执行click/fill/press。navigate接受http(s)网址。每次写操作后用snapshot确认实际结果；超时或结果不明时不要原样重放提交。在已打开的淘宝/天猫/京东商品页上，可使用只读白名单动作 action=extract_reviews 提取当前可见的主评正文、买家实拍图 URL 与登录/风控状态（不读取 Cookie、不执行任意脚本、不触发点击或提交）。
 
 ## 内置插件与当前状态
 
