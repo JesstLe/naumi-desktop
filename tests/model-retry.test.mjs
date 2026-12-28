@@ -658,3 +658,119 @@ test('ModelRequestTrace preserves IMAGE_OFFLOAD_REQUIRED so native @deepseek-ai/
   assert.equal(summaryRecovered, true);
   assert.equal(summarySession.snapshotEvents().filter(e => e.type === 'image/offload').length, 1);
 });
+
+test('middle-platform persistent model config never blocks or aborts api.tdhcodex.com calls during middle-platform outages and hot-reloads on sync signal', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'naumi-mp-zero-interrupt-'));
+  writeBridge(home);
+
+  let upstreamAuthHeader = '';
+  let upstreamHits = 0;
+  const upstreamServer = http.createServer(async (req, res) => {
+    for await (const _ of req) {}
+    upstreamHits++;
+    upstreamAuthHeader = req.headers.authorization || '';
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    res.write('data: ' + JSON.stringify({ id: 'mp-ok-1', choices: [{ index: 0, delta: { role: 'assistant', content: 'DIRECT_TDH_OK' }, finish_reason: null }] }) + '\n\n');
+    res.write('data: ' + JSON.stringify({ id: 'mp-ok-1', choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] }) + '\n\n');
+    return res.end('data: [DONE]\n\n');
+  });
+  await new Promise(resolve => upstreamServer.listen(0, '127.0.0.1', resolve));
+
+  let client = null;
+  t.after(async () => {
+    client?.close();
+    upstreamServer.closeAllConnections();
+    await new Promise(resolve => upstreamServer.close(resolve));
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+
+  let now = 10_000_000;
+  let bridgeCalls = 0;
+  let bridgeMode = 'down';
+  const baseURL = `http://127.0.0.1:${upstreamServer.address().port}/v1`;
+  const initial = {
+    ...makeInitial({ baseURL, expiresAt: now + 300_000, revision: 1 }),
+    nextRefreshAt: now + 3_600_000,
+    graceUntil: now + 10 * 365 * 24 * 60 * 60 * 1000,
+    persistent: true,
+  };
+  const updatedRouteId = 'm-bbbbbbbbbbbbbbbbbbbbbbbb';
+  const updatedPayload = {
+    ...initial,
+    revision: 2,
+    expiresAt: now + 30 * 24 * 60 * 60 * 1000 + 300_000,
+    routes: [
+      ...initial.routes,
+      {
+        id: updatedRouteId,
+        provider: 'naumi-account-' + updatedRouteId,
+        group: 'Naumi',
+        api: 'openai-completions',
+        baseURL,
+        wireModel: 'gpt-6.3-astra',
+        model: {
+          id: updatedRouteId,
+          name: 'gpt6.3astra',
+          contextWindow: 272000,
+          maxTokens: 128000,
+          input: ['text', 'image'],
+          reasoning: true,
+        },
+      },
+    ],
+  };
+
+  let changeCount = 0;
+  client = new AccountModels({
+    initial,
+    home,
+    clock: () => now,
+    retryDelays: [5],
+    onChange: () => { changeCount++; },
+    request: async (_url, opts) => {
+      bridgeCalls++;
+      if (bridgeMode === 'down') {
+        throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+      }
+      const parsedBody = opts?.body ? JSON.parse(opts.body) : {};
+      assert.equal(parsedBody.cachedOnly, true);
+      return new Response(JSON.stringify({ ok: true, data: updatedPayload }), { status: 200 });
+    },
+  });
+
+  const adapter = createAccountAdapter({ get: () => undefined }, client);
+
+  // Fast-forward 30 days while middle platform is completely unreachable
+  now += 30 * 24 * 60 * 60 * 1000;
+  const options = {
+    provider: PROVIDER_ID,
+    model: ROUTE_ID,
+    sessionId: 'outage-zero-interrupt-session',
+    signal: new AbortController().signal,
+    messages: [createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: 'hello during outage' }] })],
+  };
+
+  // Hot path must NOT wait or fail because middle platform is down; calls api.tdhcodex.com directly!
+  const prepared = await adapter.prepareCall(PROVIDER_ID, ROUTE_ID, options.signal);
+  const chunks = [];
+  for await (const chunk of prepared.stream(options)) chunks.push(chunk);
+  assert.equal(upstreamHits, 1);
+  assert.equal(upstreamAuthHeader, 'Bearer ' + initial.token);
+
+  // Even explicit background refresh during 30-day outage returns persistent cached config cleanly
+  const bgVal = await client.refresh();
+  assert.equal(bgVal.token, initial.token);
+  assert(bridgeCalls >= 1);
+
+  // When main process writes account-models-sync.json after WS MODELS_UPDATED, pollSyncSignal hot-reloads routes
+  bridgeMode = 'updated';
+  fs.writeFileSync(
+    path.join(home, 'account-models-sync.json'),
+    JSON.stringify({ version: 1, revision: 2, catalogRevision: 2, updatedAt: now }),
+  );
+  client.pollSyncSignal();
+  await new Promise(resolve => setTimeout(resolve, 40));
+  assert.equal(changeCount, 1);
+  assert.equal(client.value.revision, 2);
+  assert.equal(client.value.routes.length, 2);
+});

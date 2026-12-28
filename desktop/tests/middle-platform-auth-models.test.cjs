@@ -10,7 +10,7 @@ const {
   publicUser,
 } = require('../app/identity.cjs');
 const { IdentityRuntime } = require('../app/identity-runtime.cjs');
-const { AccountModelsSession } = require('../app/account-models.cjs');
+const { AccountModelsSession, MP_OUTAGE_GRACE_MS } = require('../app/account-models.cjs');
 const { MiddlePlatformSession } = require('../app/middle-platform.cjs');
 const platformEdition = require('../app/platform-edition.cjs');
 
@@ -484,11 +484,12 @@ test('middle-platform auth & models decouple 1h refresh from 5m TTL, survive 24h
       retryDelays: [5],
     });
 
-    // 1. Initial bootstrap succeeds, writes DPAPI cache with 7-day outage grace and no plaintext API key
+    // 1. Initial bootstrap succeeds, writes DPAPI cache with long-lived persistent grace and no plaintext API key
     const first = await session.bootstrap({ force: true, allowGraceFallback: true });
     assert.equal(bootCalls, 1);
     assert.equal(first.nextRefreshAt, now + 60 * 60 * 1000);
-    assert.equal(first.graceUntil, now + 7 * 24 * 60 * 60 * 1000);
+    assert.equal(first.persistent, true);
+    assert.equal(first.graceUntil, now + MP_OUTAGE_GRACE_MS);
     const cacheFile = path.join(active.root, 'account-models-cache.vault');
     assert(fs.existsSync(cacheFile));
     const cacheRaw = fs.readFileSync(cacheFile, 'utf8');
@@ -563,48 +564,91 @@ test('middle-platform auth & models decouple 1h refresh from 5m TTL, survive 24h
     await assert.rejects(coldModels.bootstrap({ force: true, allowGraceFallback: true }), /ACCOUNT_MODEL_LOGIN_REQUIRED/);
     assert.deepEqual(expiredCallbacks, ['ACCOUNT_MODEL_ACCOUNT_DISABLED', 'ACCOUNT_MODEL_LOGIN_REQUIRED']);
 
-    // 7. Survives 6-day outage, then fails closed after >7 days (no infinite offline grant)
+    // 7. Long-lived persistence: survives 30-day middle-platform outage (no 7-day hard cliff),
+    // while non-JSON proxy/Cloudflare 403 HTML pages NEVER wipe caches or fire onAuthExpired!
     forceAuthStatus = null;
     await rt.client.login({ account: '无涯', password: 'fixture-password' });
     rt.client.clock = () => now;
     await rt.client.inspect();
     await coldModels.bootstrap({ force: true, allowGraceFallback: true });
-    now += 6 * 24 * 60 * 60 * 1000;
-    outage = true;
-    const day6Identity = new MiddlePlatformIdentitySession({
-      origin: MIDDLE_PLATFORM_IDENTITY_ORIGIN,
-      userData: f.root,
-      safeStorage: vault,
-      fetcher,
-      clock: () => now,
-    });
-    assert.equal((await day6Identity.inspect()).userId, 84);
-    const day6Models = new AccountModelsSession({
-      identity: () => rt,
-      clock: () => now,
-      fetcher,
-      safeStorage: vault,
-      retryDelays: [5],
-    });
-    assert.equal((await day6Models.bootstrap({ force: true, allowGraceFallback: true })).stale, true);
+    expiredCallbacks.length = 0;
 
-    now += 2 * 24 * 60 * 60 * 1000; // 8 days total > 7-day grace
-    const expiredIdentity = new MiddlePlatformIdentitySession({
+    // 7a. Cloudflare / proxy HTML 403 must be treated as transient outage, never revocation
+    const html403Fetcher = async () => new Response('<html><body>Cloudflare Access Denied</body></html>', {
+      status: 403,
+      headers: { 'content-type': 'text/html; charset=utf-8' },
+    });
+    const wafIdentity = new MiddlePlatformIdentitySession({
+      origin: MIDDLE_PLATFORM_IDENTITY_ORIGIN,
+      userData: f.root,
+      safeStorage: vault,
+      fetcher: html403Fetcher,
+      clock: () => now,
+    });
+    assert.equal((await wafIdentity.inspect()).userId, 84);
+    assert.equal(fs.existsSync(path.join(f.root, 'naumi-middle-platform-auth.json')), true);
+
+    const wafModels = new AccountModelsSession({
+      identity: () => rt,
+      clock: () => now,
+      fetcher: html403Fetcher,
+      safeStorage: vault,
+      onAuthExpired: code => expiredCallbacks.push(code),
+      retryDelays: [5],
+    });
+    const wafFallback = await wafModels.bootstrap({ force: true, allowGraceFallback: true });
+    assert.equal(wafFallback.token, first.token);
+    assert.equal(wafFallback.stale, true);
+    assert.equal(fs.existsSync(cacheFile), true);
+    assert.deepEqual(expiredCallbacks, []);
+
+    // 7b. 30-day outage -> still recovers cleanly for logged-in employee (long-lived api.tdhcodex.com token)
+    now += 30 * 24 * 60 * 60 * 1000;
+    outage = true;
+    const day30Identity = new MiddlePlatformIdentitySession({
       origin: MIDDLE_PLATFORM_IDENTITY_ORIGIN,
       userData: f.root,
       safeStorage: vault,
       fetcher,
       clock: () => now,
     });
-    await assert.rejects(expiredIdentity.inspect(), /IDENTITY_UNAVAILABLE/);
-    const expiredModels = new AccountModelsSession({
+    assert.equal((await day30Identity.inspect()).userId, 84);
+    let fastBootAttempts = 0;
+    const day30Models = new AccountModelsSession({
+      identity: () => rt,
+      clock: () => now,
+      fetcher: async () => {
+        fastBootAttempts++;
+        return new Response('bad gateway', { status: 502 });
+      },
+      safeStorage: vault,
+      retryDelays: [5000],
+      fastBootTimeoutMs: 50,
+    });
+    const day30Payload = await day30Models.bootstrap({ force: true, allowGraceFallback: true, fastFallback: true });
+    assert.equal(day30Payload.stale, true);
+    assert.equal(day30Payload.token, first.token);
+    assert.equal(fastBootAttempts, 1, 'fastFallback with cached config skips retries for instant cold start');
+
+    // 7c. Explicit finite grace options still enforce fail-closed when configured
+    const finiteIdentity = new MiddlePlatformIdentitySession({
+      origin: MIDDLE_PLATFORM_IDENTITY_ORIGIN,
+      userData: f.root,
+      safeStorage: vault,
+      fetcher,
+      clock: () => now,
+      offlineGraceMs: 7 * 24 * 60 * 60 * 1000,
+    });
+    await assert.rejects(finiteIdentity.inspect(), /IDENTITY_UNAVAILABLE/);
+    const finiteModels = new AccountModelsSession({
       identity: () => rt,
       clock: () => now,
       fetcher,
       safeStorage: vault,
       retryDelays: [5],
+      mpOutageGraceMs: 7 * 24 * 60 * 60 * 1000,
     });
-    await assert.rejects(expiredModels.bootstrap({ force: true, allowGraceFallback: true }), /ACCOUNT_MODEL_UNAVAILABLE/);
+    await assert.rejects(finiteModels.bootstrap({ force: true, allowGraceFallback: true }), /ACCOUNT_MODEL_UNAVAILABLE/);
   } finally {
     f.close();
   }
@@ -784,13 +828,113 @@ test('state repair requires online authority and exact matching account, never r
  fs.writeFileSync(file,'{');
  await assert.rejects(boot(async()=>new Response('',{status:503})),/ACCOUNT_MODEL_UNAVAILABLE/);
  assert.equal(fs.readFileSync(file,'utf8'),'{');
- await assert.rejects(boot(async()=>new Response('',{status:403})),/ACCOUNT_MODEL_ACCOUNT_DISABLED/);
+ await assert.rejects(boot(async()=>new Response('<html>WAF 403</html>',{status:403,headers:{'content-type':'text/html'}})),/ACCOUNT_MODEL_UNAVAILABLE/);
+ assert.equal(fs.readFileSync(file,'utf8'),'{');
+ await assert.rejects(boot(async()=>Response.json({code:403,msg:'ACCOUNT_MODEL_ACCOUNT_DISABLED'},{status:403})),/ACCOUNT_MODEL_ACCOUNT_DISABLED/);
  assert.equal(fs.readFileSync(file,'utf8'),'{');
  for(const x of [{...marker,subject:'zt-user:123'},{...marker,origin:'https://foreign.invalid'},{...marker,version:3}]){
   fs.writeFileSync(file,JSON.stringify(x));
   await assert.rejects(boot(),/ACCOUNT_MODEL_STATE_INVALID/);
   assert.deepEqual(JSON.parse(fs.readFileSync(file)),x);
  }
+});
+
+test('MiddlePlatformRealtimeClient dispatches MODELS_UPDATED push events to onModelsUpdated callback', async () => {
+ const { MiddlePlatformRealtimeClient } = require('../app/middle-platform-realtime.cjs');
+ const received = [];
+ let socketInstance = null;
+ class FakeWS {
+  constructor(url) {
+   this.url = url;
+   this.readyState = 1;
+   this.listeners = new Map();
+   socketInstance = this;
+  }
+  addEventListener(type, fn) {
+   this.listeners.set(type, fn);
+  }
+  emit(type, ev) {
+   this.listeners.get(type)?.(ev);
+  }
+  send() {}
+  close() { this.readyState = 3; }
+ }
+ const client = new MiddlePlatformRealtimeClient({
+  getAuth: () => ({ origin: MIDDLE_PLATFORM_IDENTITY_ORIGIN, token: 'jwt-1' }),
+  deviceId: 'a'.repeat(64),
+  WebSocketImpl: FakeWS,
+  onModelsUpdated: data => received.push(data),
+ });
+ client.start();
+ assert(socketInstance);
+ socketInstance.emit('message', {
+  data: JSON.stringify({ type: 'MODELS_UPDATED', data: { catalogRevision: 7, reason: 'tdhcodex-sync' } }),
+ });
+ client.stop();
+ assert.deepEqual(received, [{ catalogRevision: 7, reason: 'tdhcodex-sync' }]);
+});
+
+test('desktop bridge /models/bootstrap always enables grace fallback during middle-platform outages and supports cachedOnly', async t => {
+ const { startBridge } = require('../app/tools.cjs');
+ const fixture = makeFixture();
+ t.after(() => fixture.close());
+ const vault = makeSafeStorage();
+ const server = makeMiddlePlatformServer();
+ let outage = false;
+ let networkCalls = 0;
+ const fetcher = async (url, opts) => {
+  if (url.endsWith('/api/open/desktop/models/bootstrap')) {
+   networkCalls++;
+   if (outage) throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+  }
+  return server.fetcher(url, opts);
+ };
+ const runtime = new IdentityRuntime({
+  userData: fixture.root,
+  managedOrigin: MIDDLE_PLATFORM_IDENTITY_ORIGIN,
+  authMode: 'middle-platform',
+  safeStorage: vault,
+  fetcher,
+ });
+ await runtime.login({ account: '无涯', password: 'fixture-password' });
+ const models = new AccountModelsSession({
+  identity: () => runtime,
+  safeStorage: vault,
+  fetcher,
+  retryDelays: [],
+ });
+ const first = await models.bootstrap({ force: true, allowGraceFallback: true });
+ assert.equal(networkCalls, 1);
+
+ const home = path.join(fixture.root, 'home');
+ const bridge = await startBridge({ home, guests: null, window: null, accountModels: models });
+ t.after(() => bridge.close());
+ const desc = JSON.parse(fs.readFileSync(path.join(home, 'naumi-desktop-bridge.json'), 'utf8'));
+
+ // 1. cachedOnly returns in-memory model config with 0 network calls
+ const rCached = await fetch(`http://127.0.0.1:${desc.port}/models/bootstrap`, {
+  method: 'POST',
+  headers: { Authorization: 'Bearer ' + desc.token, 'Content-Type': 'application/json' },
+  body: JSON.stringify({ cachedOnly: true, force: false }),
+ });
+ assert.equal(rCached.status, 200);
+ const jCached = await rCached.json();
+ assert.equal(jCached.ok, true);
+ assert.equal(jCached.data.token, first.token);
+ assert.equal(networkCalls, 1);
+
+ // 2. Even when middle platform goes completely offline, forced bridge refresh falls back cleanly (HTTP 200)
+ outage = true;
+ const rOutage = await fetch(`http://127.0.0.1:${desc.port}/models/bootstrap`, {
+  method: 'POST',
+  headers: { Authorization: 'Bearer ' + desc.token },
+ });
+ assert.equal(rOutage.status, 200);
+ const jOutage = await rOutage.json();
+ assert.equal(jOutage.ok, true);
+ assert.equal(jOutage.data.token, first.token);
+ assert.equal(jOutage.data.stale, true);
+ assert.equal(networkCalls, 2);
 });
 test('repair rejects directory, owner drift, revision regression and concurrent change',async t=>{
  const {file,boot,marker,server,active}=await damagedAccount(t);

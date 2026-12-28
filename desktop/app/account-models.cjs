@@ -5,8 +5,13 @@ const {randomBytes,createHash}=require('node:crypto');
 const LEGACY_CANVAS_ORIGIN='https://47.105.59.142';
 const MP_CACHE_FILE='account-models-cache.vault';
 const MP_REFRESH_INTERVAL_MS=60*60*1000;
-const MP_OUTAGE_GRACE_MS=7*24*60*60*1000;
+// Middle-platform users receive their personal long-lived api.tdhcodex.com sk-... token.
+// Local encrypted model config remains usable indefinitely during middle-platform outages;
+// revocation is enforced both via authoritative JSON 401/403 from the middle platform and
+// immediate upstream key deletion on api.tdhcodex.com.
+const MP_OUTAGE_GRACE_MS=10*365*24*60*60*1000;
 const MP_MAX_TTL_MS=7*24*60*60*1000+600000;
+const MP_FAST_BOOT_TIMEOUT_MS=4000;
 const deviceIdValid=id=>typeof id==='string'&&/^[a-f0-9]{64}$/.test(id);
 function invalidState(){throw Error('ACCOUNT_MODEL_STATE_INVALID');}
 function markerBytes(file){
@@ -55,6 +60,29 @@ function validDirectBaseURL(value){
   return !u.username&&!u.password&&!u.search&&!u.hash&&(u.protocol==='https:'||(u.protocol==='http:'&&['localhost','127.0.0.1'].includes(u.hostname)));
  }catch{return false;}
 }
+async function readAuthoritativeRejectionCode(response){
+ const ct=response?.headers?.get('content-type')?.toLowerCase()??'';
+ if(!ct.includes('application/json')){
+  await response?.body?.cancel().catch(()=>{});
+  return null;
+ }
+ try{
+  let n=0,chunks=[];
+  if(response.body){
+   for await(const c of response.body){n+=c.length;if(n>65536)return null;chunks.push(Buffer.from(c));}
+  }
+  const parsed=chunks.length?JSON.parse(Buffer.concat(chunks).toString('utf8')):null;
+  const code=parsed?.code;
+  const msg=typeof parsed?.msg==='string'?parsed.msg:'';
+  if(code===403)return 'ACCOUNT_MODEL_ACCOUNT_DISABLED';
+  if(code===401)return 'ACCOUNT_MODEL_LOGIN_REQUIRED';
+  if(msg==='ACCOUNT_MODEL_ACCOUNT_DISABLED')return 'ACCOUNT_MODEL_ACCOUNT_DISABLED';
+  if(msg==='ACCOUNT_MODEL_LOGIN_REQUIRED')return 'ACCOUNT_MODEL_LOGIN_REQUIRED';
+  if(response.status===403&&code===undefined)return 'ACCOUNT_MODEL_ACCOUNT_DISABLED';
+  if(response.status===401&&code===undefined)return 'ACCOUNT_MODEL_LOGIN_REQUIRED';
+  return null;
+ }catch{return null;}
+}
 const PERMANENT_BOOTSTRAP_ERRORS=new Set([
  'ACCOUNT_MODEL_LOGIN_REQUIRED',
  'ACCOUNT_MODEL_ACCOUNT_DISABLED',
@@ -70,9 +98,19 @@ const RETRYABLE_BOOTSTRAP_ERRORS=new Set([
 ]);
 const sleep=ms=>new Promise(resolve=>{const t=setTimeout(resolve,ms);t.unref?.();});
 class AccountModelsSession{
- constructor({identity,clock=Date.now,fetcher=null,safeStorage=null,onAuthExpired=null,retryDelays=[700],timeoutMs=18000,mpRefreshIntervalMs=MP_REFRESH_INTERVAL_MS,mpOutageGraceMs=MP_OUTAGE_GRACE_MS,outageCooldownMs=5*60*1000}){Object.assign(this,{identity,clock,fetcher,safeStorage,onAuthExpired,retryDelays,timeoutMs,mpRefreshIntervalMs,mpOutageGraceMs,outageCooldownMs});this.running=0;this.value=null;this.owner=null;this.flight=null;this.lastFailedAt=0;}
+ constructor({identity,clock=Date.now,fetcher=null,safeStorage=null,onAuthExpired=null,retryDelays=[700],timeoutMs=18000,fastBootTimeoutMs=MP_FAST_BOOT_TIMEOUT_MS,mpRefreshIntervalMs=MP_REFRESH_INTERVAL_MS,mpOutageGraceMs=MP_OUTAGE_GRACE_MS,outageCooldownMs=5*60*1000}){Object.assign(this,{identity,clock,fetcher,safeStorage,onAuthExpired,retryDelays,timeoutMs,fastBootTimeoutMs,mpRefreshIntervalMs,mpOutageGraceMs,outageCooldownMs});this.running=0;this.value=null;this.owner=null;this.flight=null;this.lastFailedAt=0;}
  _canEncrypt(){
   try{return Boolean(this.safeStorage&&typeof this.safeStorage.isEncryptionAvailable==='function'&&this.safeStorage.isEncryptionAvailable()&&this.safeStorage.getSelectedStorageBackend?.()!=='basic_text');}catch{return false;}
+ }
+ _isWithinGrace(payload){
+  if(!payload)return false;
+  if(!Number.isFinite(this.mpOutageGraceMs))return true;
+  if(payload.persistent===true&&this.mpOutageGraceMs===MP_OUTAGE_GRACE_MS)return true;
+  const deadline=Math.max(Number.isSafeInteger(payload.graceUntil)?payload.graceUntil:0,Number.isSafeInteger(payload.expiresAt)?payload.expiresAt:0);
+  if(Number.isSafeInteger(payload.fetchedAt)&&this.mpOutageGraceMs<MP_OUTAGE_GRACE_MS){
+   return Math.min(deadline,payload.fetchedAt+this.mpOutageGraceMs)>this.clock();
+  }
+  return deadline>this.clock();
  }
  _saveCache(root,origin,payload){
   if(!root||!this._canEncrypt())return;
@@ -94,23 +132,28 @@ class AccountModelsSession{
    if(!record||record.version!==1||record.origin!==origin||record.encrypted!==true||typeof record.value!=='string')return null;
    const parsed=JSON.parse(this.safeStorage.decryptString(Buffer.from(record.value,'base64')));
    const p=parsed?.payload;
-   if(!parsed||parsed.version!==1||parsed.origin!==origin||!p||p.protocol!==2||p.mode!=='middle-platform-newapi'||p.subject!==expectedSubject||!deviceIdValid(p.deviceId)||(!identityOnly&&p.deviceId!==deviceId)||!Array.isArray(p.routes)||!p.routes.length||typeof p.token!=='string'||!p.token.startsWith('sk-')||!Number.isSafeInteger(p.graceUntil)||(!identityOnly&&p.graceUntil<=this.clock()))return null;
+   if(!parsed||parsed.version!==1||parsed.origin!==origin||!p||p.protocol!==2||p.mode!=='middle-platform-newapi'||p.subject!==expectedSubject||!deviceIdValid(p.deviceId)||(!identityOnly&&p.deviceId!==deviceId)||!Array.isArray(p.routes)||!p.routes.length||typeof p.token!=='string'||!p.token.startsWith('sk-')||!Number.isSafeInteger(p.graceUntil)||(!identityOnly&&!this._isWithinGrace(p)))return null;
    if(identityOnly)return Number.isSafeInteger(p.revision)&&p.revision>0?{deviceId:p.deviceId,revision:p.revision}:null;
    return p;
   }catch{return null;}
+ }
+ peek(){
+  const runtime=this.identity(),active=runtime?.active;
+  if(!active||this.owner!==active||!this.value)return null;
+  return this.value;
  }
  clearCache(root){
   if(!root)return;
   try{const file=path.join(root,MP_CACHE_FILE);if(fs.existsSync(file)&&!fs.lstatSync(file).isSymbolicLink())fs.unlinkSync(file);}catch{}
  }
- async bootstrap({force=false,allowGraceFallback=false}={}){
+ async bootstrap({force=false,allowGraceFallback=false,fastFallback=false}={}){
   const runtime=this.identity(),active=runtime?.active;if(!active||!runtime.client){this.value=null;throw Error('ACCOUNT_MODEL_LOGIN_REQUIRED');}
   if(this.owner!==active){this.owner=active;this.value=null;}
   const isMiddlePlatform=active.user?.authMode==='middle-platform';
   if(!force&&this.value){
    const freshUntil=isMiddlePlatform?(this.value.nextRefreshAt??this.value.expiresAt):this.value.expiresAt-60000;
    if(freshUntil>this.clock())return this.value;
-   if(isMiddlePlatform&&Math.max(this.value.graceUntil??0,this.value.expiresAt)>this.clock()&&this.lastFailedAt>0&&this.clock()-this.lastFailedAt<this.outageCooldownMs)return this.value;
+   if(isMiddlePlatform&&this._isWithinGrace(this.value)&&this.lastFailedAt>0&&this.clock()-this.lastFailedAt<this.outageCooldownMs)return this.value;
   }
   if(this.flight){if(this.flight.owner===active)return this.flight.promise;throw Error('ACCOUNT_MODEL_ACCOUNT_CHANGED');}
   const expectedSubject=isMiddlePlatform?('zt-user:'+active.user.userId):active.user.email;
@@ -145,21 +188,34 @@ class AccountModelsSession{
    if(isMiddlePlatform){
     const jwt=runtime.client.getToken?.();
     if(!jwt){this.value=null;throw Error('ACCOUNT_MODEL_LOGIN_REQUIRED');}
+    const preloadedFallback=!repair&&allowGraceFallback
+     ?((this.value&&this._isWithinGrace(this.value))?this.value:this._readCache(active.root,active.origin,expectedSubject,deviceId))
+     :null;
     const doFetch=this.fetcher??runtime.client.fetcher??globalThis.fetch;
-    const delays=Array.isArray(this.retryDelays)?this.retryDelays:[];
+    const useFastBoot=Boolean(fastFallback&&preloadedFallback);
+    const delays=useFastBoot?[]:(Array.isArray(this.retryDelays)?this.retryDelays:[]);
+    const reqTimeout=useFastBoot?Math.min(this.timeoutMs,this.fastBootTimeoutMs):this.timeoutMs;
     let lastError=null;
     for(let attempt=0;attempt<=delays.length;attempt++){
      if(attempt>0)await sleep(delays[attempt-1]);
      try{
-      const response=await doFetch(active.origin+'/api/open/desktop/models/bootstrap',{method:'POST',redirect:'error',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json',Authorization:'Bearer '+jwt,'User-Agent':'Mozilla/5.0 NaumiDesktop/0.4.44'},body:JSON.stringify({deviceId}),signal:AbortSignal.timeout(this.timeoutMs)});
+      const response=await doFetch(active.origin+'/api/open/desktop/models/bootstrap',{method:'POST',redirect:'error',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json',Authorization:'Bearer '+jwt,'User-Agent':'Mozilla/5.0 NaumiDesktop/0.4.44'},body:JSON.stringify({deviceId}),signal:AbortSignal.timeout(reqTimeout)});
       if(this.identity()!==runtime||runtime.active!==active)throw Error('ACCOUNT_MODEL_ACCOUNT_CHANGED');
-      if(response.status===401){await response.body?.cancel().catch(()=>{});this.value=null;this.clearCache(active.root);try{this.onAuthExpired?.('ACCOUNT_MODEL_LOGIN_REQUIRED');}catch{}throw Error('ACCOUNT_MODEL_LOGIN_REQUIRED');}
-      if(response.status===403){await response.body?.cancel().catch(()=>{});this.value=null;this.clearCache(active.root);try{this.onAuthExpired?.('ACCOUNT_MODEL_ACCOUNT_DISABLED');}catch{}throw Error('ACCOUNT_MODEL_ACCOUNT_DISABLED');}
+      if(response.status===401||response.status===403){
+       const authCode=await readAuthoritativeRejectionCode(response);
+       if(authCode){
+        this.value=null;this.clearCache(active.root);
+        try{this.onAuthExpired?.(authCode);}catch{}
+        throw Error(authCode);
+       }
+       // Non-JSON 401/403 (e.g. Cloudflare WAF / corporate proxy HTML) must never kill active tasks or wipe caches.
+       throw Error('ACCOUNT_MODEL_UNAVAILABLE');
+      }
       if(response.status===404){await response.body?.cancel().catch(()=>{});this.value=null;throw Error('ACCOUNT_MODEL_SERVICE_REQUIRED');}
       if(response.status>=500){await response.body?.cancel().catch(()=>{});throw Error('ACCOUNT_MODEL_UNAVAILABLE');}
-      if(!response.headers.get('content-type')?.includes('application/json'))throw Error('ACCOUNT_MODEL_RESPONSE_INVALID');
+      if(!response.headers.get('content-type')?.includes('application/json'))throw Error('ACCOUNT_MODEL_UNAVAILABLE');
       let n=0,chunks=[];for await(const c of response.body){n+=c.length;if(n>524288)throw Error('ACCOUNT_MODEL_RESPONSE_TOO_LARGE');chunks.push(Buffer.from(c));}
-      let body;try{body=JSON.parse(Buffer.concat(chunks));}catch{throw Error('ACCOUNT_MODEL_RESPONSE_INVALID');}
+      let body;try{body=JSON.parse(Buffer.concat(chunks));}catch{throw Error('ACCOUNT_MODEL_UNAVAILABLE');}
       if(!response.ok||body?.code!==200){
        if(body?.code===401){this.value=null;this.clearCache(active.root);try{this.onAuthExpired?.('ACCOUNT_MODEL_LOGIN_REQUIRED');}catch{}throw Error('ACCOUNT_MODEL_LOGIN_REQUIRED');}
        if(body?.code===403){this.value=null;this.clearCache(active.root);try{this.onAuthExpired?.('ACCOUNT_MODEL_ACCOUNT_DISABLED');}catch{}throw Error('ACCOUNT_MODEL_ACCOUNT_DISABLED');}
@@ -184,7 +240,9 @@ class AccountModelsSession{
       }
       atomic(marker,{version:1,subject:v.subject,origin:active.origin,deviceId,revision:v.revision});
       const now=this.clock();
-      const enriched={...v,fetchedAt:now,nextRefreshAt:now+this.mpRefreshIntervalMs,graceUntil:Math.max(v.expiresAt,now+this.mpOutageGraceMs)};
+      const graceSpan=Number.isFinite(this.mpOutageGraceMs)?this.mpOutageGraceMs:MP_OUTAGE_GRACE_MS;
+      const persistent=!Number.isFinite(this.mpOutageGraceMs)||this.mpOutageGraceMs>=MP_OUTAGE_GRACE_MS;
+      const enriched={...v,fetchedAt:now,nextRefreshAt:now+this.mpRefreshIntervalMs,graceUntil:Math.max(v.expiresAt,now+graceSpan),persistent};
       this._saveCache(active.root,active.origin,enriched);
       this.lastFailedAt=0;
       this.value=enriched;return enriched;
@@ -195,9 +253,9 @@ class AccountModelsSession{
      }
     }
     if(repair)throw lastError;
-    if(!force&&this.value&&Math.max(this.value.graceUntil??0,this.value.expiresAt)>this.clock()){this.lastFailedAt=this.clock();return this.value;}
+    if(!force&&this.value&&this._isWithinGrace(this.value)){this.lastFailedAt=this.clock();return this.value;}
     if(allowGraceFallback){
-     const fallback=(this.value&&Math.max(this.value.graceUntil??0,this.value.expiresAt)>this.clock())?this.value:this._readCache(active.root,active.origin,expectedSubject,deviceId);
+     const fallback=(this.value&&this._isWithinGrace(this.value))?this.value:(preloadedFallback??this._readCache(active.root,active.origin,expectedSubject,deviceId));
      if(fallback){this.lastFailedAt=this.clock();this.value={...fallback,nextRefreshAt:this.clock(),stale:true};return this.value;}
     }
     throw lastError;
@@ -217,10 +275,10 @@ class AccountModelsSession{
    if(this.identity()!==runtime||runtime.active!==active)throw Error('ACCOUNT_MODEL_ACCOUNT_CHANGED');atomic(marker,{version:1,subject:v.subject,origin:active.origin,deviceId,revision:v.revision});this.value=v;return v;
   }catch(e){
    const code=/^ACCOUNT_MODEL_[A-Z_]+$/.test(e.message)?e.message:'ACCOUNT_MODEL_UNAVAILABLE';
-   if(this.owner===active&&(PERMANENT_BOOTSTRAP_ERRORS.has(code)||!this.value||Math.max(this.value.graceUntil??0,this.value.expiresAt)<=this.clock()))this.value=null;
+   if(this.owner===active&&(PERMANENT_BOOTSTRAP_ERRORS.has(code)||!this.value||!this._isWithinGrace(this.value)))this.value=null;
    throw Error(code);
   }finally{this.running--;}})();
   const flight={owner:active,promise};this.flight=flight;try{return await promise;}finally{if(this.flight===flight)this.flight=null;}
  }
 }
-module.exports={AccountModelsSession};
+module.exports={AccountModelsSession,MP_OUTAGE_GRACE_MS,MP_FAST_BOOT_TIMEOUT_MS};
