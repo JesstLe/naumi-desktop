@@ -35,6 +35,7 @@
     "browser-skills",
     "team-profile.js",
     "bots.js",
+    "bot-sections.js",
     "managed-workspace.cjs",
     "managed-workspace.ps1",
     "bot-groups.js",

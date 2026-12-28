@@ -102,7 +102,7 @@ export function botCatalog(){return shared??=createBotCatalog();}
 /** Success messages expire; drag guidance/errors have their own lifetime. */
 export function transientDragNotice(publish,{schedule=setTimeout,cancel=clearTimeout}={}){
  let timer=null;const clear=()=>{if(timer!==null)cancel(timer);timer=null;};
- return {set(value){clear();publish(value);if(['群聊已创建','成员已加入群聊','顺序已保存'].includes(value)||typeof value==='string'&&value.startsWith('已删除 '))timer=schedule(()=>{timer=null;publish('');},3000);},dispose:clear};
+ return {set(value){clear();publish(value);if(['群聊已创建','成员已加入群聊','顺序已保存','分组顺序已保存','已移出分组'].includes(value)||typeof value==='string'&&/^(?:已删除 |已移入|已创建分组|已重命名|已解散分组)/.test(value))timer=schedule(()=>{timer=null;publish('');},3000);},dispose:clear};
 }
 
 export function archivedBotRows(bots,pinned=null){return bots.filter(bot=>bot.status==='archived').map(bot=>({kind:'bot',id:bot.id,bot,name:bot.name,pinned:bot.id===pinned}));}

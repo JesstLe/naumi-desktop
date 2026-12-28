@@ -18,6 +18,7 @@ import {installCua} from './cua.js';
 import {installEgoBrowser} from './browser.js';
 import {installTeamProfile} from './team-profile.js';
 import {installBots} from './bots.js';
+import {installBotSections} from './bot-sections.js';
 import {installNextReply} from './next-reply.js';
 import {installMemory} from './memory.js';
 import {installDingTalk} from './dingtalk.js';
@@ -57,6 +58,7 @@ export function apply(ctx,config) {
   installBusiness(ctx,{origin:collaborationOrigin,creation:()=>creation});
   let botContext;
   installBots(ctx,{collaborationOrigin,onReady:value=>{botContext=value;}});
+  installBotSections(ctx);
   installNextReply(ctx,{getBots:()=>botContext});
   installMemory(ctx,{getBots:()=>botContext});
   const designOrigin=validateOrigin(config.designOrigin);
@@ -96,6 +98,7 @@ export function apply(ctx,config) {
   assets.set('bot-chat-markdown.js','text/javascript; charset=utf-8');
   assets.set('bot-groups.js','text/javascript; charset=utf-8');
   assets.set('bot-groups.css','text/css; charset=utf-8');
+  assets.set('bot-sections-model.js','text/javascript; charset=utf-8');
   assets.set('next-reply-model.js','text/javascript; charset=utf-8');
   assets.set('next-reply.js','text/javascript; charset=utf-8');
   assets.set('next-reply.css','text/css; charset=utf-8');
