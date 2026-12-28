@@ -2,7 +2,33 @@ const $=id=>document.getElementById(id),api=window.browserManager;
 async function request(input){const response=await api.request(input);if(!response.ok)throw Error(response.error);return response.data;}
 async function refresh(){
  const state=await request({action:'status'});renderPlugins(state.plugins);$('tabs').replaceChildren();$('accounts').replaceChildren();
- for(const tab of state.tabs){const row=document.createElement('div'),text=document.createElement('span'),small=document.createElement('small');text.textContent=tab.title||'已连接的标签页';small.textContent=tab.connected?tab.url:'连接已中断';text.append(small);row.append(text);$('tabs').append(row);}
+ const tabList=Array.isArray(state.allExternalTabs)&&state.allExternalTabs.length?state.allExternalTabs:(state.tabs||[]);
+ for(const tab of tabList){
+  const row=document.createElement('div'),text=document.createElement('span'),small=document.createElement('small'),actions=document.createElement('div');
+  text.textContent=tab.title||'已连接的标签页';
+  small.textContent=tab.connected?tab.url:'连接已中断';
+  text.append(small);
+  actions.className='tab-actions';
+  const pullBtn=document.createElement('button');
+  pullBtn.className='quiet';
+  pullBtn.textContent='同步到内置';
+  pullBtn.disabled=!tab.connected;
+  pullBtn.onclick=()=>run(async()=>{
+   const res=await request({action:'sync-from-external',tabId:tab.tabId});
+   $('status').textContent=`已从 ${res.origin} 同步 ${res.importedCount} 条登录态到 Naumi 内置浏览器，所有 Bot 与线程已生效。`;
+  });
+  const pushBtn=document.createElement('button');
+  pushBtn.className='quiet';
+  pushBtn.textContent='推送到外部';
+  pushBtn.disabled=!tab.connected;
+  pushBtn.onclick=()=>run(async()=>{
+   const res=await request({action:'sync-to-external',tabId:tab.tabId});
+   $('status').textContent=res.appliedCount>0?`已将 ${res.origin} 的 ${res.appliedCount} 条登录态推送到外部标签页并刷新。`:`Naumi 内置浏览器暂无 ${res.origin} 的登录态。`;
+  });
+  actions.append(pullBtn,pushBtn);
+  row.append(text,actions);
+  $('tabs').append(row);
+ }
  for(const account of state.accounts){const row=document.createElement('div'),text=document.createElement('span'),small=document.createElement('small'),remove=document.createElement('button');text.textContent=account.username;small.textContent=account.origin+(account.allowAgent?' · 已允许填入':'');text.append(small);remove.textContent='删除';remove.className='quiet';remove.onclick=()=>run(async()=>{await request({action:'remove',id:account.id});await refresh();});row.append(text,remove);$('accounts').append(row);}
  $('account').hidden=!state.vaultAvailable;if(!state.vaultAvailable)$('status').textContent='系统加密存储暂不可用，浏览器连接仍可使用。';
 }
@@ -24,5 +50,4 @@ function renderPlugins(state){
 }
 $('plugin-package').onclick=()=>run(async()=>{await request({action:'plugin-package'});await refresh();});
 $('plugin-folder').onclick=()=>run(async()=>{await request({action:'plugin-folder'});await refresh();});
-
 $('plugin-downloads').onclick=()=>run(()=>request({action:'plugin-downloads'}));

@@ -1,14 +1,107 @@
 'use strict';
 // Lease/attachment policy adapted from DeepSeek Harness, MIT. See ../upstream/NOTICE.md.
+const fs=require('node:fs');
+const path=require('node:path');
 const {randomUUID}=require('node:crypto');
 const {session}=require('electron');
-const {partitionFor,browserURL,isAppHost,binding}=require('./policy.cjs');
+const {SHARED_BROWSER_SCOPE,MAX_SYNC_COOKIES,partitionFor,sharedPartitionFor,browserURL,isAppHost,binding,cookieDomainMatchesHost,normalizeSyncCookie,electronCookieToCdp}=require('./policy.cjs');
 class Guests {
-  constructor({hostURL,account='local',timeout=30000,extensions=null,middlePlatformAuth=null,collaborationAuth=null}){this.hostURL=hostURL;this.account=account;this.timeout=timeout;this.extensions=extensions;this.middlePlatformAuth=typeof middlePlatformAuth==='function'?middlePlatformAuth:null;this.collaborationAuth=typeof collaborationAuth==='function'?collaborationAuth:null;this.syncedMiddlePlatform=new Map();this.ssoPending=new Map();this.ssoEpoch=0;this.ssoClearing=false;this.lastMiddlePlatformOrigin=null;this.syncedCollaboration=new Map();this.collabPending=new Map();this.collabEpoch=0;this.collabClearing=false;this.lastCollaborationOrigin=null;this.leases=new Map();this.partitions=new Set();this.sequence=0;this.pluginOperations=new Map();this.downloadHandlers=new WeakMap();}
-  acquire(owner,workspace){
-    const partition=partitionFor(this.account,workspace);
+  constructor({hostURL,account='local',timeout=30000,extensions=null,middlePlatformAuth=null,collaborationAuth=null,userData=null,legacyPartitionExists=null}){this.hostURL=hostURL;this.account=account;this.timeout=timeout;this.extensions=extensions;this.middlePlatformAuth=typeof middlePlatformAuth==='function'?middlePlatformAuth:null;this.collaborationAuth=typeof collaborationAuth==='function'?collaborationAuth:null;this.userData=userData;this.legacyPartitionExists=typeof legacyPartitionExists==='function'?legacyPartitionExists:null;this.syncedMiddlePlatform=new Map();this.ssoPending=new Map();this.ssoEpoch=0;this.ssoClearing=false;this.lastMiddlePlatformOrigin=null;this.syncedCollaboration=new Map();this.collabPending=new Map();this.collabEpoch=0;this.collabClearing=false;this.lastCollaborationOrigin=null;this.leases=new Map();this.partitions=new Set();this.migratedLegacy=new Set();this.migrationPending=new Map();this.sequence=0;this.pluginOperations=new Map();this.downloadHandlers=new WeakMap();}
+  sharedPartition(){
+    const partition=sharedPartitionFor(this.account);
     if(!this.partitions.has(partition)){this.configureSession(session.fromPartition(partition));this.partitions.add(partition);}
-    const lease=randomUUID();this.leases.set(lease,{lease,owner,workspace,partition,attached:false,label:'p'+(++this.sequence)});return {lease,partition};
+    return partition;
+  }
+  hasLegacyPartitionOnDisk(legacyPartition){
+    if(this.legacyPartitionExists)return Boolean(this.legacyPartitionExists(legacyPartition));
+    if(!this.userData||typeof legacyPartition!=='string'||!legacyPartition.startsWith('persist:'))return false;
+    try{return fs.existsSync(path.join(this.userData,'Partitions',legacyPartition.slice('persist:'.length)));}catch{return false;}
+  }
+  async prepareLegacyMigration(legacyPartition){
+    const target=this.sharedPartition();
+    if(!legacyPartition||legacyPartition===target||this.migratedLegacy.has(legacyPartition))return {migrated:0};
+    const inflight=this.migrationPending.get(legacyPartition);
+    if(inflight)return inflight;
+    if(!this.hasLegacyPartitionOnDisk(legacyPartition)){this.migratedLegacy.add(legacyPartition);return {migrated:0};}
+    const task=(async()=>{
+      let migrated=0;
+      try{
+        const legacySession=session.fromPartition(legacyPartition);
+        const targetSession=session.fromPartition(target);
+        if(typeof legacySession?.cookies?.get!=='function'||typeof targetSession?.cookies?.get!=='function')return {migrated:0};
+        const [legacyCookies,existingCookies]=await Promise.all([legacySession.cookies.get({}),targetSession.cookies.get({})]);
+        const existingKeys=new Set((existingCookies||[]).map(c=>`${String(c.domain||'').toLowerCase()}|${c.path||'/'}|${c.name}`));
+        const nowSec=Date.now()/1000;
+        for(const c of legacyCookies||[]){
+          const key=`${String(c.domain||'').toLowerCase()}|${c.path||'/'}|${c.name}`;
+          if(existingKeys.has(key))continue;
+          const bareDomain=String(c.domain||'').replace(/^\./,'').toLowerCase();
+          if(!bareDomain)continue;
+          const scheme=c.secure?'https:':'http:';
+          const pageHref=`${scheme}//${bareDomain}${c.path||'/'}`;
+          let detail;
+          try{detail=normalizeSyncCookie({...c,domain:c.hostOnly===true?bareDomain:c.domain},pageHref,this.hostURL,nowSec);}catch{continue;}
+          if(!detail)continue;
+          try{await targetSession.cookies.set(detail);existingKeys.add(key);migrated++;}catch{}
+        }
+        if(migrated>0)await targetSession.cookies.flushStore?.();
+      }catch{}finally{
+        this.migratedLegacy.add(legacyPartition);
+        this.migrationPending.delete(legacyPartition);
+      }
+      return {migrated};
+    })();
+    this.migrationPending.set(legacyPartition,task);
+    return task;
+  }
+  acquire(owner,workspace){
+    // Validate workspace scope contract while routing all Bots and threads in this account to one shared partition.
+    const legacyPartition=partitionFor(this.account,workspace);
+    const partition=this.sharedPartition();
+    const lease=randomUUID();this.leases.set(lease,{lease,owner,workspace,partition,attached:false,label:'p'+(++this.sequence)});
+    return {lease,partition,...(legacyPartition!==partition&&workspace!==SHARED_BROWSER_SCOPE?{legacyPartition}:{})};
+  }
+  async importSiteCookies(rawUrl,rawCookies){
+    const url=browserURL(rawUrl,this.hostURL);
+    const pageUrl=new URL(url);
+    const list=Array.isArray(rawCookies)?rawCookies.slice(0,MAX_SYNC_COOKIES):[];
+    const partition=this.sharedPartition();
+    const targetSession=session.fromPartition(partition);
+    let importedCount=0,skippedCount=0;
+    const nowSec=Date.now()/1000;
+    for(const item of list){
+      let detail;
+      try{detail=normalizeSyncCookie(item,url,this.hostURL,nowSec);}catch{detail=null;}
+      if(!detail){skippedCount++;continue;}
+      try{await targetSession.cookies.set(detail);importedCount++;}catch{skippedCount++;}
+    }
+    if(importedCount>0){
+      await targetSession.cookies.flushStore?.();
+      // Gently reload any open built-in browser tabs on the same site so they pick up the synced login state immediately.
+      for(const entry of this.leases.values()){
+        if(!entry.guest||entry.guest.isDestroyed()||entry.partition!==partition)continue;
+        try{
+          const openUrl=new URL(entry.guest.getURL());
+          if(openUrl.hostname===pageUrl.hostname||cookieDomainMatchesHost(openUrl.hostname,pageUrl.hostname)||cookieDomainMatchesHost(pageUrl.hostname,openUrl.hostname)){
+            entry.guest.reload();
+          }
+        }catch{}
+      }
+    }
+    return {ok:true,origin:pageUrl.origin,importedCount,skippedCount};
+  }
+  async exportSiteCookies(rawUrl){
+    const url=browserURL(rawUrl,this.hostURL);
+    const partition=this.sharedPartition();
+    const targetSession=session.fromPartition(partition);
+    const raw=await targetSession.cookies.get({url});
+    const nowSec=Date.now()/1000;
+    const cookies=[];
+    for(const c of (raw||[]).slice(0,MAX_SYNC_COOKIES)){
+      const converted=electronCookieToCdp(c,url,this.hostURL,nowSec);
+      if(converted)cookies.push(converted);
+    }
+    return {url,origin:new URL(url).origin,cookies};
   }
   async release(owner,id){const entry=this.leases.get(id);if(!entry)return;if(entry.owner!==owner)throw Error('BROWSER_OWNER_MISMATCH');clearTimeout(entry.timer);this.leases.delete(id);if(entry.guest&&!entry.guest.isDestroyed())entry.guest.close({waitForBeforeUnload:false});}
   bind(owner,value){const data=binding(value),entry=this.leases.get(data.lease);if(!entry||entry.owner!==owner)throw Error('BROWSER_OWNER_MISMATCH');Object.assign(entry,data);if(data.visible){entry.selectedAt=Date.now();if(entry.guest)this.extensions?.apiFor?.(entry.guest.session)?.select(entry);}return {bound:true};}
@@ -228,6 +321,6 @@ class Guests {
     this.collabClearing=false;
   }
   async flush(){for(const partition of this.partitions)await session.fromPartition(partition).cookies.flushStore();}
-  async reset({hostURL,account,collaborationOrigin=null}){let origin=this.lastMiddlePlatformOrigin;try{origin=this.middlePlatformAuth?.()?.origin||origin;}catch{}let collabOrigin=collaborationOrigin||this.lastCollaborationOrigin;try{collabOrigin=collabOrigin||this.collaborationAuth?.()?.origin||null;}catch{}await this.clearMiddlePlatformSSO(origin);await this.clearCollaborationSSO(collabOrigin);await this.flush();for(const entry of [...this.leases.values()])await this.release(entry.owner,entry.lease);this.hostURL=hostURL;this.account=account;}
+  async reset({hostURL,account,collaborationOrigin=null}){let origin=this.lastMiddlePlatformOrigin;try{origin=this.middlePlatformAuth?.()?.origin||origin;}catch{}let collabOrigin=collaborationOrigin||this.lastCollaborationOrigin;try{collabOrigin=collabOrigin||this.collaborationAuth?.()?.origin||null;}catch{}await this.clearMiddlePlatformSSO(origin);await this.clearCollaborationSSO(collabOrigin);await this.flush();for(const entry of [...this.leases.values()])await this.release(entry.owner,entry.lease);this.migratedLegacy.clear();this.migrationPending.clear();this.hostURL=hostURL;this.account=account;}
 }
 module.exports={Guests};
