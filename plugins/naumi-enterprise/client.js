@@ -51,6 +51,11 @@ function installNaumiContextUI(ctx,React,createPortal,Icon){
     void import('/naumi/assets/bot-task-ui.js').then(module=>{if(!closed)moduleScope=module.installBotTaskUI(ctx,React);}).catch(error=>console.error('Naumi background tasks:',error));
     return()=>{closed=true;if(typeof moduleScope==='function')moduleScope();else moduleScope?.dispose?.();};
   });
+  if(!platformPreview)ctx.effect(()=>{
+    let dispose,closed=false;
+    void import('/naumi/assets/next-reply.js').then(module=>{if(!closed)dispose=module.installNextReplyUI(ctx,React);}).catch(error=>console.error('Naumi next reply:',error));
+    return()=>{closed=true;dispose?.();};
+  });
   ctx.effect(()=>{
     let dispose,closed=false;
     void import('/naumi/assets/employee-experience.js').then(module=>{if(!closed)dispose=module.installEmployeeExperience(ctx,React,createPortal);}).catch(error=>console.error('Naumi employee experience:',error));

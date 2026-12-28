@@ -313,10 +313,11 @@ export function createBotTools(ctx,directory,operations){
   ];
 }
 
-export function installBots(ctx,{directory,collaborationOrigin}={}){
+export function installBots(ctx,{directory,collaborationOrigin,onReady}={}){
   return ctx.inject(['agents','agentTeams','agentPresets','sessions','sessionPersistence','tools','systemPrompt'],scope=>{
     const store=directory??new BotDirectory(path.join(process.env.DSH_HOME??path.join(os.homedir(),'.dsh'),'naumi','bots.json'));
     let taskService,groupService,employeeWork;
+    onReady?.({directory:store,getTasks:()=>taskService,getGroups:()=>groupService});
     const taskRuntime=installBotTasks(scope,store,{workGoalsReady:()=>!!employeeWork,readWorkGoal:(botId,goalId)=>{if(!employeeWork)throw Error('BOT_WORK_GOALS_UNAVAILABLE');const goal=employeeWork.goal(botId,goalId);if(['planned','in_progress'].includes(goal.status))employeeWork.validateGraph(botId,{...goal,status:'in_progress'});return goal;},onReady:service=>{taskService=service;installBotOverview(scope,store,service);installBotWorkspaceMigration(scope,store,service,()=>groupService);}});
     const groupRuntime=installBotGroups(scope,store,()=>taskService,{onReady:service=>{groupService=service;}});
     const imRuntime=installIMGateway(scope,store,()=>taskService,()=>groupService);
