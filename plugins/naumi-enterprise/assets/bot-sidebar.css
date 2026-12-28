@@ -9,7 +9,7 @@
 .naumi-navigation-switch button[aria-pressed=true]{background:#fff;color:#5b4771;box-shadow:0 1px 3px #3e254c0b}
 .naumi-navigation>[data-naumi-thread-content]{flex:1;min-height:0}
 .naumi-navigation[data-navigation-mode=bot]>[data-naumi-thread-content]{display:none!important}
-.naumi-bot-navigation{flex:1;min-height:0;overflow:auto;padding:0 8px 12px 0;scrollbar-width:thin}
+.naumi-bot-navigation{flex:1;min-height:0;overflow:auto;padding:0 8px 32px 0;scrollbar-width:thin}
 .naumi-bot-toolbar{display:flex;align-items:center;gap:9px;margin:1px 6px 12px;padding-left:4px}
 .naumi-bot-search{display:flex;align-items:center;gap:6px;min-width:0;flex:1;color:#9b90a7}
 .naumi-bot-search input{width:100%;min-width:0;border:0;background:transparent;outline-offset:0;font-size:11px;color:#685676;padding:5px 2px}
@@ -111,3 +111,54 @@
 .naumi-navigation[data-wide=false] .naumi-folder-preview{left:50%;width:34px;height:34px;padding:4px;gap:2px;border-radius:10px;translate:-50% 0}
 .naumi-navigation[data-wide=false] .naumi-folder-preview .naumi-bot-avatar.naumi-character{width:11px!important;height:11px!important}
 @media(prefers-reduced-motion:reduce){.naumi-folder-preview,.naumi-folder-cell,.naumi-group-entry[data-folder-arrived=true]>.naumi-bot-open>.naumi-group-avatar{animation:none!important}.naumi-bot-entry .naumi-bot-open>.naumi-bot-avatar,.naumi-group-entry .naumi-bot-open>.naumi-group-avatar{transition:none!important}.naumi-folder-preview{transform:translateY(-50%)}.naumi-bot-entry[data-drag-source=true] .naumi-bot-open>.naumi-bot-avatar{transform:none;filter:none}}
+
+/* Collapsible department / category sections in Bot sidebar */
+.naumi-section-pinned{margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid #e9e8ee}
+.naumi-section-pinned .naumi-bot-entry[data-pinned=true]{margin-bottom:0;padding-bottom:0;border-bottom:0}
+.naumi-section-form{display:flex;align-items:center;gap:4px;margin:0 6px 10px;padding:4px 6px;border:1px solid #d9d0ea;border-radius:9px;background:#f8f6fc}
+.naumi-section-form input,.naumi-section-rename input{flex:1;min-width:0;border:0;background:transparent;color:#4a3c59;font-size:11.5px;padding:3px 4px;outline:none}
+.naumi-section-form input::placeholder{color:#a89bb5}
+.naumi-section-save{flex:none;border:0;border-radius:6px;padding:3px 8px;background:#7e65b3;color:#fff;font-size:11px;font-weight:500}
+.naumi-section-save:hover:not(:disabled){background:#6e55a3}
+.naumi-section-cancel{flex:none;border:0;border-radius:6px;padding:3px 6px;background:transparent;color:#8e7fa0;font-size:11px}
+.naumi-section-cancel:hover:not(:disabled){background:#ece7f4;color:#4a3c59}
+.naumi-bot-section{margin-bottom:6px}
+.naumi-section-head{display:flex;align-items:center;gap:4px;margin:4px 4px 3px 2px;padding:3px 4px 3px 6px;border:1px solid transparent;border-radius:8px;transition:background .14s ease,border-color .14s ease}
+.naumi-section-head:hover{background:#f3f0f8}
+.naumi-section-head[data-section-drop=true]{background:#efeaf8;border-color:#9e86cf;box-shadow:0 0 0 2px rgba(140,120,190,.16)}
+.naumi-section-head[data-section-arrived=true]{animation:naumi-sec-flash .65s ease-out}
+.naumi-section-toggle{display:flex;align-items:center;gap:5px;flex:1;min-width:0;padding:2px 0;border:0;background:transparent;color:#6e5f80;font-size:11.5px;font-weight:600;text-align:left}
+.naumi-section-chevron{flex:none;color:#9a8ca9;transition:transform .16s ease}
+.naumi-section-chevron.is-open{transform:rotate(90deg)}
+.naumi-section-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.naumi-section-count{flex:none;font-size:10.5px;font-weight:500;color:#9e92ac;margin-left:2px}
+.naumi-section-dot{flex:none;width:6px;height:6px;border-radius:50%;margin-left:3px;background:#5fa78a}
+.naumi-section-dot[data-state=waiting]{background:#d39c49;box-shadow:0 0 0 3px #d39c4920}
+.naumi-section-drop-hint{flex:none;padding:1px 6px;border-radius:999px;background:#8269b6;color:#fff;font-size:10px;font-weight:500;white-space:nowrap}
+.naumi-section-menu-btn{flex:none;width:22px;height:22px;border:0;border-radius:6px;background:transparent;color:#8e7fa0;font-size:13px;line-height:1;opacity:0;transition:opacity .12s ease,background .12s ease}
+.naumi-section-head:hover .naumi-section-menu-btn,.naumi-section-head:focus-within .naumi-section-menu-btn,.naumi-section-menu-btn[aria-expanded=true]{opacity:1}
+.naumi-section-menu-btn:hover{background:#e7e1f2;color:#4a3c59}
+.naumi-section-rename{display:flex;align-items:center;gap:3px;flex:1;min-width:0;background:#fff;border:1px solid #cbbce6;border-radius:7px;padding:1px 4px}
+.naumi-section-body{padding-left:2px}
+.naumi-section-empty{margin:2px 8px 6px 18px;padding:7px 9px;border:1px dashed #e3dceb;border-radius:8px;font-size:10.5px;color:#9e92ac;line-height:1.45}
+.naumi-section-ungrouped-head{margin-top:8px;padding:4px 6px;color:#9a8da8;font-size:11px;font-weight:550;justify-content:space-between}
+.naumi-section-ungrouped-label{display:inline-flex;align-items:center;gap:4px}
+.naumi-group-entry{display:flex;align-items:center}
+.naumi-group-entry>.naumi-bot-open{flex:1;min-width:0;width:auto}
+.naumi-group-menu-toggle{flex:none;width:24px;height:28px;margin-right:4px;border:0;border-radius:6px;background:transparent;color:#8e7fa0;font-size:14px;opacity:0;transition:opacity .12s ease}
+.naumi-group-entry:hover>.naumi-group-menu-toggle,.naumi-group-entry:focus-within>.naumi-group-menu-toggle,.naumi-group-menu-toggle[aria-expanded=true]{opacity:1}
+.naumi-group-menu-toggle:hover{background:#e7e1f2;color:#4a3c59}
+.naumi-menu-heading{padding:5px 10px 4px;font-size:10.5px;color:#8d809c;font-weight:550;border-bottom:1px solid #f0ecf5;margin-bottom:3px}
+.naumi-menu-back{color:#786592!important;font-weight:550;border-bottom:1px solid #f0ecf5!important;margin-bottom:2px;border-radius:6px 6px 0 0!important}
+.naumi-menu-section-trigger,.naumi-menu-section-item{display:flex!important;align-items:center;justify-content:space-between;gap:8px}
+.naumi-menu-sub{font-size:10.5px;color:#9688a6;max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.naumi-menu-check{color:#7e65b3;font-weight:700;font-size:11px}
+.naumi-menu-muted{color:#8e7fa0!important}
+.naumi-menu-create-sec{color:#6d52a8!important;font-weight:550;border-top:1px solid #f0ecf5!important;margin-top:2px}
+.naumi-section-rail-sep{width:22px;height:1px;margin:7px auto;background:#e4dfec}
+.naumi-navigation[data-wide=false] .naumi-section-pinned{margin-bottom:6px;padding-bottom:6px}
+.naumi-navigation[data-wide=false] .naumi-section-body{padding-left:0}
+.naumi-navigation[data-wide=false] .naumi-group-menu-toggle{display:none!important}
+@keyframes naumi-sec-flash{0%{background:#e7ddf8}100%{background:transparent}}
+@media(pointer:coarse){.naumi-section-menu-btn,.naumi-group-menu-toggle{opacity:1}}
+@media(prefers-reduced-motion:reduce){.naumi-section-head,.naumi-section-chevron,.naumi-section-menu-btn{transition:none!important}.naumi-section-head[data-section-arrived=true]{animation:none!important}}
