@@ -39,6 +39,8 @@
     "managed-workspace.ps1",
     "bot-groups.js",
     "next-reply.js",
+    "memory-store.js",
+    "memory.js",
     "bot-group-store.js",
     "bot-group-service.js",
     "bot-tasks.js",
