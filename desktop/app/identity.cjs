@@ -8,7 +8,9 @@ const {readProfileLink}=require('./legacy-profile-migration.cjs');
 const MAX_JSON=64*1024;
 const MIDDLE_PLATFORM_IDENTITY_ORIGIN='https://zt.naumi.top';
 const MP_AUTH_FILE='naumi-middle-platform-auth.json';
-const MP_IDENTITY_GRACE_MS=7*24*60*60*1000;
+const MP_IDENTITY_GRACE_MS=Number.POSITIVE_INFINITY;
+const MP_CACHED_INSPECT_TIMEOUT_MS=5000;
+function isJsonResponse(response){return Boolean(response?.headers?.get('content-type')?.toLowerCase().includes('application/json'));}
 function identityOrigin(value){try{return enterpriseOrigin(value);}catch{throw Error('IDENTITY_ORIGIN_INVALID');}}
 function plain(file){if(!exists(file))return null;if(!fs.lstatSync(file).isFile()||fs.lstatSync(file).isSymbolicLink()||fs.statSync(file).size>16384)throw Error('IDENTITY_CONFIG_INVALID');try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch{throw Error('IDENTITY_CONFIG_INVALID');}}
 function readIdentityConfig(userData){const value=plain(path.join(userData,'naumi-identity.json'));if(!value)return null;if(value.version!==1||identityOrigin(value.origin)!==value.origin)throw Error('IDENTITY_CONFIG_INVALID');return {version:1,origin:value.origin,...(value.authMode==='middle-platform'?{authMode:'middle-platform'}:{})};}
@@ -120,8 +122,10 @@ class MiddlePlatformIdentitySession{
   try{
    const parsed=JSON.parse(this.safeStorage.decryptString(Buffer.from(record.userCache,'base64')));
    if(!parsed||parsed.version!==1||parsed.origin!==this.origin||!Number.isSafeInteger(parsed.verifiedAt))return null;
-   const age=this.clock()-parsed.verifiedAt;
-   if(age<0||age>this.offlineGraceMs)return null;
+   if(Number.isFinite(this.offlineGraceMs)){
+    const age=this.clock()-parsed.verifiedAt;
+    if(age<0||age>this.offlineGraceMs)return null;
+   }
    return publicUser({...parsed.user,authMode:'middle-platform'});
   }catch{return null;}
  }
@@ -135,35 +139,54 @@ class MiddlePlatformIdentitySession{
   if(!this._canEncrypt())throw Error('IDENTITY_VAULT_UNAVAILABLE');
   try{const t=this.safeStorage.decryptString(Buffer.from(record.value,'base64'));return t&&!/\s/.test(t)?t:null;}catch{return null;}
  }
- async _request(endpoint,{method='GET',body,token}={}){
+ async _request(endpoint,{method='GET',body,token,timeoutMs=15000}={}){
   const headers={Accept:'application/json','User-Agent':'Mozilla/5.0 NaumiDesktop/0.4.44',...(method==='POST'?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})};
   try{
-   return await this.fetcher(this.origin+endpoint,{method,...(body!==undefined?{body:JSON.stringify(body)}:{}),redirect:'error',cache:'no-store',headers,signal:AbortSignal.timeout(15000)});
+   return await this.fetcher(this.origin+endpoint,{method,...(body!==undefined?{body:JSON.stringify(body)}:{}),redirect:'error',cache:'no-store',headers,signal:AbortSignal.timeout(timeoutMs)});
   }catch{throw Error('IDENTITY_UNAVAILABLE');}
  }
  async inspect(){
   const token=this.getToken();
   if(!token)return null;
+  const cached=this._readCachedUser();
   let response;
   try{
-   response=await this._request('/api/auth/me',{token});
+   response=await this._request('/api/auth/me',{token,timeoutMs:cached?MP_CACHED_INSPECT_TIMEOUT_MS:15000});
   }catch(err){
-   const cached=this._readCachedUser();
    if(cached)return cached;
    throw err;
   }
-  if(response.status===401){await response.body?.cancel().catch(()=>{});this._clearToken();return null;}
-  if(response.status===403){await response.body?.cancel().catch(()=>{});this._clearToken();throw Error('IDENTITY_ACCOUNT_UNAVAILABLE');}
-  if(!response.ok){
-   await response.body?.cancel().catch(()=>{});
-   const cached=this._readCachedUser();
+  if(response.status===401||response.status===403){
+   // Only revoke local session on an authoritative JSON rejection from the middle platform.
+   // Non-JSON 401/403 (e.g. Cloudflare WAF/proxy/Nginx interstitial HTML) is treated as a transient outage.
+   if(isJsonResponse(response)){
+    let rejected=null;
+    try{rejected=await json(response);}catch{}
+    const code=rejected?.code;
+    if(code===401||(response.status===401&&code===undefined)){this._clearToken();return null;}
+    if(code===403||(response.status===403&&code===undefined)){this._clearToken();throw Error('IDENTITY_ACCOUNT_UNAVAILABLE');}
+   }else{
+    await response.body?.cancel().catch(()=>{});
+   }
    if(cached)return cached;
    throw Error('IDENTITY_UNAVAILABLE');
   }
-  const value=await json(response);
+  if(!response.ok){
+   await response.body?.cancel().catch(()=>{});
+   if(cached)return cached;
+   throw Error('IDENTITY_UNAVAILABLE');
+  }
+  let value;
+  try{value=await json(response);}catch(err){
+   if(cached)return cached;
+   throw err;
+  }
   if(value?.code===401){this._clearToken();return null;}
   if(value?.code===403){this._clearToken();throw Error('IDENTITY_ACCOUNT_UNAVAILABLE');}
-  if(value?.code!==200||!value?.data?.user)throw Error('IDENTITY_RESPONSE_INVALID');
+  if(value?.code!==200||!value?.data?.user){
+   if(cached)return cached;
+   throw Error('IDENTITY_RESPONSE_INVALID');
+  }
   const user=publicUser({...value.data.user,authMode:'middle-platform'});
   try{this._saveToken(token,user);}catch{}
   return user;

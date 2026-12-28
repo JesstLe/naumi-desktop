@@ -106,7 +106,7 @@ app.whenReady().then(async()=>{
    if(settings&&(settings.isolated||settings.linkedService)){
     const ok=await probeIdentity(settings).catch(()=>null);
     if(!ok)await boot().catch(()=>{});
-    if(identityRuntime?.active?.user?.authMode==='middle-platform'){void keepaliveMiddlePlatformSession();void accountModels.bootstrap().catch(()=>{});}
+    if(identityRuntime?.active?.user?.authMode==='middle-platform'){void keepaliveMiddlePlatformSession();void syncAccountModelsSilently('power-resume');}
    }
    mpRealtime?.reconnectNow();
    if(collabSso&&isCollaborationAutoSsoAllowed(enterprise?.origin)){
@@ -482,7 +482,7 @@ async function boot(){
   if(platformPreview&&(!settings.platformText||!settings.isolated))throw Error('PLATFORM_TEXT_ISOLATION_REQUIRED');
   setStartupStage('正在同步动态模型配置…');
   try{
-   settings.accountModels=!settings.platformText&&!settings.bundledModels&&identityRuntime?.active?await accountModels.bootstrap({force:true,allowGraceFallback:true}):null;
+   settings.accountModels=!settings.platformText&&!settings.bundledModels&&identityRuntime?.active?await accountModels.bootstrap({force:true,allowGraceFallback:true,fastFallback:true}):null;
   }catch(err){
    if(identityRuntime?.active?.user?.authMode==='middle-platform'&&['ACCOUNT_MODEL_LOGIN_REQUIRED','ACCOUNT_MODEL_ACCOUNT_DISABLED'].includes(err.message)){
     await identityRuntime.logout().catch(()=>{});
@@ -533,6 +533,9 @@ async function boot(){
   setStartupStage('正在打开工作台…');
   if(!bridge)bridge=await startBridge({home:settings.home,guests,window,enterprise,market,middlePlatform,accountModels:settings.bundledModels||settings.platformText?null:accountModels,browserConnections:new BrowserConnections({root:path.join(identityRuntime?.active?.root??identityUserData??app.getPath('userData'),'browser-private'),hostURL:settings.url,safeStorage}),maintenance:{blocked:maintenanceBlocked,perform:performMaintenance,quit:ticket=>{if(maintenanceBlocked()&&ticket===maintenanceTicket)quitCompletely();}}});
   editingConnection=false;await window.loadURL(backend.launchURL);
+  if(settings.accountModels?.stale&&identityRuntime?.active?.user?.authMode==='middle-platform'){
+   void syncAccountModelsSilently('post-boot-catchup');
+  }
   if(pendingDeepLink){window.webContents.send('naumi:middle-platform-deeplink',pendingDeepLink);pendingDeepLink=null;}
   const serviceVersion=await verifyServiceVersion();
   require('./profile.cjs').atomic(path.join(app.getPath('userData'),'desktop-runtime.json'),{version:1,pid:process.pid,clientVersion:app.getVersion(),executable:process.execPath,backendMode:settings.isolated||settings.linkedService?'managed':'external',backendURL:settings.url,serviceVersion,serviceBundleId:settings.runtime?.bundleId??null,readyAt:new Date().toISOString()});
@@ -588,6 +591,9 @@ function startRealtimeIfNeeded(){
    if(!settings||!backend)throw Error('REMOTE_BACKEND_UNAVAILABLE');
    return executeRemoteTask(settings,{taskId:task.taskId,prompt:task.prompt});
   },
+  onModelsUpdated:()=>{
+   void syncAccountModelsSilently('ws-models-updated');
+  },
   onStateChange:st=>{
    trayController?.refresh();
    if(window&&!window.isDestroyed())window.webContents.send('naumi:middle-platform-realtime',st);
@@ -602,6 +608,32 @@ function startRealtimeIfNeeded(){
 }
 function stopKeepalive(){
  if(mpKeepaliveTimer){clearInterval(mpKeepaliveTimer);mpKeepaliveTimer=null;}
+}
+function writeModelSyncSignal(home,payload){
+ if(!home||!payload)return;
+ try{
+  require('./profile.cjs').atomic(path.join(home,'account-models-sync.json'),{
+   version:1,
+   revision:payload.revision??1,
+   catalogRevision:payload.catalogRevision??payload.revision??1,
+   updatedAt:Date.now(),
+  });
+ }catch{}
+}
+async function syncAccountModelsSilently(reason='background'){
+ const active=identityRuntime?.active;
+ if(!active||active.user?.authMode!=='middle-platform'||booting||connecting||closing||authExpiring)return null;
+ try{
+  const refreshed=await accountModels.bootstrap({force:true,allowGraceFallback:true});
+  if(refreshed&&!refreshed.stale){
+   if(settings)settings.accountModels=refreshed;
+   if(settings?.home)writeModelSyncSignal(settings.home,refreshed);
+  }
+  return refreshed;
+ }catch{
+  // Never interrupt running tasks or surface noisy prompts during silent model sync.
+  return null;
+ }
 }
 function startKeepaliveIfNeeded(){
  stopKeepalive();

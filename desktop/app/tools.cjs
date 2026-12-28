@@ -86,7 +86,17 @@ async function startBridge({home,guests,window,enterprise,market,accountModels,m
   }
   if(req.method==='POST'&&req.url==='/models/bootstrap'){
    if(!accountModels){send(503,{ok:false,error:'ACCOUNT_MODEL_LOGIN_REQUIRED'});return;}
-   try{send(200,{ok:true,data:await accountModels.bootstrap({force:true})});}catch(error){send(503,{ok:false,error:/^ACCOUNT_MODEL_[A-Z_]+$/.test(error.message)?error.message:'ACCOUNT_MODEL_UNAVAILABLE'});}return;
+   let opts={};
+   try{
+    let size=0;const chunks=[];
+    for await(const chunk of req){size+=chunk.length;if(size>4096)break;chunks.push(chunk);}
+    if(chunks.length){const parsed=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(parsed&&typeof parsed==='object')opts=parsed;}
+   }catch{}
+   if(opts.cachedOnly===true){
+    const current=accountModels.peek?.();
+    if(current){send(200,{ok:true,data:current});return;}
+   }
+   try{send(200,{ok:true,data:await accountModels.bootstrap({force:opts.force!==false,allowGraceFallback:true})});}catch(error){send(503,{ok:false,error:/^ACCOUNT_MODEL_[A-Z_]+$/.test(error.message)?error.message:'ACCOUNT_MODEL_UNAVAILABLE'});}return;
   }
   if(req.method==='POST'&&req.url==='/market/request'){
    if(!market){send(503,{error:'MARKET_LOGIN_REQUIRED'});return;}

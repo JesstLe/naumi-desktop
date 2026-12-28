@@ -51,6 +51,7 @@ class MiddlePlatformRealtimeClient {
     deviceName = os.hostname(),
     clientVersion = '0.4.44',
     onCommand,
+    onModelsUpdated = null,
     reportStorage,
     canExecute = () => true,
     onStateChange = () => {},
@@ -65,6 +66,7 @@ class MiddlePlatformRealtimeClient {
     this.deviceName = String(deviceName || 'Naumi-Desktop').slice(0, 96);
     this.clientVersion = String(clientVersion || '0.4.44').slice(0, 32);
     this.onCommand = onCommand;
+    this.onModelsUpdated = onModelsUpdated;
     this.canExecute = canExecute;
     this._generation = 0;
     this._reportStore = reportStorage;
@@ -224,6 +226,8 @@ class MiddlePlatformRealtimeClient {
         this._setState({ lastPingAt: new Date().toISOString() });
       } else if (msg.type === 'DESKTOP_COMMAND' && msg.data?.taskId) {
         this._enqueueTask(msg.data);
+      } else if (msg.type === 'MODELS_UPDATED') {
+        try { this.onModelsUpdated?.(msg.data ?? {}); } catch {}
       }
     };
 

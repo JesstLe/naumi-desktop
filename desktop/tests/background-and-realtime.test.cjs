@@ -258,6 +258,7 @@ test('MiddlePlatformRealtimeClient handles connect, catchUp, DESKTOP_COMMAND ack
 test('runtime inventory scan blocks desktop-background.json from packaged bundles', async () => {
   const { scanRuntimeInventory } = await import('../scripts/prepare-runtime.mjs');
   assert.throws(() => scanRuntimeInventory([{ path: 'desktop-background.json' }]), /RUNTIME_PRIVATE_FILE/);
+  assert.throws(() => scanRuntimeInventory([{ path: 'account-models-sync.json' }]), /RUNTIME_PRIVATE_FILE/);
 });
 
 test('ModelRequestTrace redacts AccountModels value.token without requiring BundledModels keys map', async t => {
