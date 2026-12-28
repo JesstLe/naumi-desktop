@@ -10,6 +10,7 @@ export const MIDDLE_PLATFORM_ACTIONS = [
   'ingest_voc',
   'ingest_ad_spend',
   'ingest_market_intel',
+  'ingest_competitor_reviews',
   'archive_session',
   'heartbeat',
 ];
@@ -96,6 +97,8 @@ export class MiddlePlatformRuntime {
         return this.bridgeCall({ action: 'ingest', kind: 'ad-spend', payload: parseJsonObj(args.payloadJson) }, signal);
       case 'ingest_market_intel':
         return this.bridgeCall({ action: 'ingest', kind: 'market-intel', payload: parseJsonObj(args.payloadJson) }, signal);
+      case 'ingest_competitor_reviews':
+        return this.bridgeCall({ action: 'ingest', kind: 'competitor-reviews', payload: parseJsonObj(args.payloadJson) }, signal);
       case 'archive_session': {
         const payload = parseJsonObj(args.payloadJson);
         if (payload.confirmArchive !== true) {

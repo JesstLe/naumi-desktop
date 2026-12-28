@@ -567,12 +567,13 @@ class MiddlePlatformSession {
     return { count: written.length, skillsRoot: this.skillsRoot, items: written };
   }
 
-  /** 将桌面端本地 RPA 采集数据回流中台（VOC评价 / 推广投流 / 竞品选品情报） */
+  /** 将桌面端本地 RPA 采集数据回流中台（VOC评价 / 推广投流 / 竞品选品情报 / 智能评价竞品素材） */
   async ingestEdgeData({ kind, payload, signal } = {}) {
     const routes = {
       voc: '/api/open/desktop/ingest/voc',
       'ad-spend': '/api/open/desktop/ingest/ad-spend',
       'market-intel': '/api/open/desktop/ingest/market-intel',
+      'competitor-reviews': '/api/open/desktop/ingest/competitor-reviews',
     };
     const endpoint = routes[String(kind || '').toLowerCase()];
     if (!endpoint) throw Error('MIDDLE_PLATFORM_INGEST_KIND_INVALID');
