@@ -1,5 +1,10 @@
 # Naumi 桌面端更新日志
 
+## 0.4.47
+
+- 新增 **多引擎 Harness 兼容与全局共享 Key / URL**：输入框左下角支持一键切换 **Naumi 原生、Claude Code CLI、Codex CLI、Pi、OMP (Oh My Pi)、OpenCode、Cursor Agent、Gemini CLI、GitHub Copilot、Kiro、FX、Muse Code、Antigravity 及自定义 ACP Agent**；在「设置 → 多引擎 Harness」中只需设置一次共享 API Key 与 URL（或直接自动复用当前 Naumi 账号凭据），切换任意引擎即可全局通用并自动跨协议适配，同一会话中途切换引擎自动衔接上下文，同时保留按引擎切换「CLI 原生登录」的选项。
+- 修复 **Skydive 桌面悬浮指挥框向未打开的 Bot 下发指令报错（`SKYDIVE_TARGET_UNAVAILABLE`）**：现在选择任意 Bot（含尚未在主窗口点开的冷会话）均会自动唤醒并同步 Bypass 权限后直接执行，同时优化了悬浮条中文错误提示。
+
 ## 0.4.46
 
 - 新增 **Naumi Skydive 桌面悬浮指挥框与安全接管引擎**：复用内置签名 Rust CUA 驱动，支持在任意软件上按 `Alt+Space`（或点击顶栏「悬浮框」/托盘菜单）随时唤起置顶悬浮指挥条，直接对当前屏幕下发指令；提供 **Bypass（全放行并同步免审批权限）/ 接管 / 确认（预演放行）/ 引导（纯屏幕高亮不抢鼠标）** 四档模式、Windows 屏幕穿透脉冲光圈标注、`Ctrl+Shift+Esc` 全局急停与物理手动移动鼠标自动暂停让权。
