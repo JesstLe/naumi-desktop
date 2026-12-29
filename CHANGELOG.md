@@ -1,5 +1,10 @@
 # Naumi 桌面端更新日志
 
+## 0.4.48
+
+- 优化 **软件更新与安装完成过渡体验**：消除进入四幕更新动效前的旧过渡画面闪现；安装完成后在当前动效窗口内无缝承接并直接拉起新版 Naumi 主窗口，不再退回旧版白底「正在打开 Naumi」界面或额外停顿，也不会叠加弹出重复的启动小窗。
+- 修复 **界面鼠标指针在默认箭头与小手形态间高频抖动刷新**：移除 Skydive 透明标注层不必要的鼠标事件透传，补齐标注超时自动隐藏与非激活态动画暂停，并优化左侧 Bot 列表头像的稳态 DOM 渲染，让悬停与点击指针恢复稳定顺滑。
+
 ## 0.4.47
 
 - 新增 **多引擎 Harness 兼容与全局共享 Key / URL**：输入框左下角支持一键切换 **Naumi 原生、Claude Code CLI、Codex CLI、Pi、OMP (Oh My Pi)、OpenCode、Cursor Agent、Gemini CLI、GitHub Copilot、Kiro、FX、Muse Code、Antigravity 及自定义 ACP Agent**；在「设置 → 多引擎 Harness」中只需设置一次共享 API Key 与 URL（或直接自动复用当前 Naumi 账号凭据），切换任意引擎即可全局通用并自动跨协议适配，同一会话中途切换引擎自动衔接上下文，同时保留按引擎切换「CLI 原生登录」的选项。
