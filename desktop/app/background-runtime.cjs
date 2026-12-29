@@ -102,6 +102,7 @@ function createTrayController({
   iconPath,
   getState,
   onShowWindow,
+  onToggleSkydive,
   onToggleBackground,
   onToggleAutoStart,
   onQuit,
@@ -135,6 +136,7 @@ function createTrayController({
     tray.setToolTip(st.userName ? `${bgTip}（${st.userName}）` : bgTip);
     const menu = Menu.buildFromTemplate([
       { label: '打开 Naumi 工作台', click: () => onShowWindow?.() },
+      ...(onToggleSkydive ? [{ label: '唤起 Skydive 悬浮框 (Alt+Space)', click: () => onToggleSkydive() }] : []),
       { type: 'separator' },
       { label: accountLabel, enabled: false },
       { label: rtLabel, enabled: false },

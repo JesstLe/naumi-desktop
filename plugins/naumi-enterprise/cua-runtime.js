@@ -47,7 +47,9 @@ export async function openCuaClient(runtime=resolveDesktopRuntime()){
 }
 /** A single CUA engine; real Session identity, one-use observations, no write replay. */
 export class CuaRuntime{
- constructor({open=openCuaClient,lease=new DesktopLease(),clock=Date.now}={}){Object.assign(this,{open,lease,clock});this.observations=new Map();this.unknown=new Set();this.removed=new Set();this.closed=false;this.connected=false;}
+ constructor({open=openCuaClient,lease=new DesktopLease(),clock=Date.now,guard=null}={}){Object.assign(this,{open,lease,clock,guard});this.observations=new Map();this.unknown=new Set();this.removed=new Set();this.closed=false;this.connected=false;}
+ setGuard(guard){this.guard=guard;}
+ emergencyAbort(){try{this.abort?.abort();}catch{}}
  async client(){if(this.closed)fail('CUA_CLOSED');if(!this.flight)this.flight=this.open().then(c=>{this.connected=true;return c;}).catch(e=>{this.flight=null;throw e;});return this.flight;}
  session(id){return 'naumi-'+createHash('sha256').update(id).digest('hex').slice(0,32);}
  async call(id,name,args,signal){signal?.throwIfAborted();const c=await this.client();signal?.throwIfAborted();if(this.closed||this.removed.has(id))fail('CUA_SESSION_DISPOSED');return c.call(name,{...args,session:this.session(id)},signal);}
@@ -89,14 +91,21 @@ export class CuaRuntime{
    for(const key of keys)if(args[key]!==undefined)input[key]=args[key];
    if(['click','double_click','right_click'].includes(action)){if(o.captureId)input.capture_id=o.captureId;if(action==='double_click')input.count=2;if(action==='right_click')input.button='right';}
    if(o.target.pid)input.delivery_mode=args.delivery_mode??'background';
+   if(this.guard?.beforeInput){
+    const decision=await this.guard.beforeInput(id,{action,args,input,observation:o},signal);
+    if(decision?.intercept){
+     return decision.response;
+    }
+   }
    this.observations.delete(id);signal?.throwIfAborted();
    let result;
-   try{result=await this.call(id,['double_click','right_click'].includes(action)?'click':action,input,signal);}catch{this.unknown.add(id);this.lease.blocked=true;await this.dropClient();fail('CUA_ACTION_UNKNOWN_OBSERVE_BEFORE_RETRY');}
-   if(result.isError){this.unknown.add(id);this.lease.blocked=true;return result;}
-   let after;try{after=await this.observe(id,o.target,signal);}catch{this.unknown.add(id);this.lease.blocked=true;await this.dropClient();fail('CUA_ACTION_UNKNOWN_POST_OBSERVATION_FAILED');}
-   if(after.isError){this.unknown.add(id);this.lease.blocked=true;return after;}
+   try{result=await this.call(id,['double_click','right_click'].includes(action)?'click':action,input,signal);}catch(err){this.guard?.onActionResult?.(id,{action,input,ok:false,error:err?.message??'UNKNOWN'});this.unknown.add(id);this.lease.blocked=true;await this.dropClient();fail('CUA_ACTION_UNKNOWN_OBSERVE_BEFORE_RETRY');}
+   if(result.isError){this.guard?.onActionResult?.(id,{action,input,ok:false,error:'NATIVE_ERROR'});this.unknown.add(id);this.lease.blocked=true;return result;}
+   let after;try{after=await this.observe(id,o.target,signal);}catch(err){this.guard?.onActionResult?.(id,{action,input,ok:false,error:err?.message??'POST_OBSERVE_FAILED'});this.unknown.add(id);this.lease.blocked=true;await this.dropClient();fail('CUA_ACTION_UNKNOWN_POST_OBSERVATION_FAILED');}
+   if(after.isError){this.guard?.onActionResult?.(id,{action,input,ok:false,error:'POST_OBSERVE_ERROR'});this.unknown.add(id);this.lease.blocked=true;return after;}
+   this.guard?.onActionResult?.(id,{action,input,ok:true});
    return {...after,content:[...result.content,...after.content],structuredContent:{...after.structuredContent,actionResult:result.structuredContent??null,verificationRequired:true}};
-  }finally{this.busy=false;this.lease.inFlight=false;if(this.removed.has(id)){this.observations.delete(id);this.lease.blocked=false;this.lease.release(id);}this.settle?.();this.active=null;this.abort=null;}
+  }finally{this.guard?.onIdle?.(id);this.busy=false;this.lease.inFlight=false;if(this.removed.has(id)){this.observations.delete(id);this.lease.blocked=false;this.lease.release(id);}this.settle?.();this.active=null;this.abort=null;}
  }
  async dropClient(){const old=this.flight;this.flight=null;this.connected=false;const c=await old?.catch(()=>null);await c?.close();}
  async attach(id){if(this.removed.has(id)&&this.lease.owner===id)await this.active;this.removed.delete(id);}

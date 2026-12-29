@@ -83,5 +83,12 @@ contextBridge.exposeInMainWorld('naumiDesktop',{
   },
   notifyTurn:payload=>ipcRenderer.invoke('naumi:turn-notify',payload),
   onNotificationFocus:listener=>subscribe('naumi:notification-focus',listener),
+  skydive:{
+    toggle:()=>ipcRenderer.invoke('naumi:skydive-overlay',{action:'toggle'}),
+    show:()=>ipcRenderer.invoke('naumi:skydive-overlay',{action:'show'}),
+    hide:()=>ipcRenderer.invoke('naumi:skydive-overlay',{action:'hide'}),
+    state:()=>ipcRenderer.invoke('naumi:skydive-overlay',{action:'state'}),
+    pause:reason=>ipcRenderer.invoke('naumi:skydive-overlay',{action:'pause',reason}),
+  },
   product:'Naumi'
 });

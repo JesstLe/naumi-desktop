@@ -1,0 +1,243 @@
+/* Naumi Skydive Floating Command Bar & In-Viewport Screen Marker */
+
+.naumi-sky-trigger{
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  white-space:nowrap;
+  flex-shrink:0;
+}
+.naumi-sky-trigger-dot{
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:#6d55ad;
+}
+.naumi-sky-trigger-dot[data-state=paused]{background:#d63f4d;}
+.naumi-sky-trigger-dot[data-state=confirm]{background:#d97706;}
+
+.naumi-sky-float{
+  position:fixed;
+  top:54px;
+  left:50%;
+  transform:translateX(-50%);
+  z-index:1900;
+  width:min(760px,calc(100vw - 32px));
+  background:rgba(255,255,255,.97);
+  border:1px solid #d9ddec;
+  border-radius:16px;
+  box-shadow:0 18px 46px rgba(24,20,48,.18),0 2px 8px rgba(24,20,48,.08);
+  color:#232a3d;
+  font-family:Inter,"Segoe UI","Microsoft YaHei",sans-serif;
+  overflow:hidden;
+  backdrop-filter:blur(10px);
+}
+.naumi-sky-row{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:9px 12px;
+}
+.naumi-sky-handle{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  flex:none;
+  cursor:grab;
+  user-select:none;
+  font-size:12.5px;
+  color:#2c2548;
+  padding:2px 4px 2px 0;
+}
+.naumi-sky-handle:active{cursor:grabbing;}
+.naumi-sky-dot{
+  width:8px;
+  height:8px;
+  border-radius:50%;
+  background:#1fa363;
+}
+.naumi-sky-dot[data-state=busy]{background:#6d55ad;box-shadow:0 0 0 3px rgba(109,85,173,.22);}
+.naumi-sky-dot[data-state=confirm]{background:#d97706;box-shadow:0 0 0 3px rgba(217,119,6,.24);}
+.naumi-sky-dot[data-state=paused]{background:#d63f4d;box-shadow:0 0 0 3px rgba(214,63,77,.2);}
+
+.naumi-sky-target{
+  height:32px;
+  max-width:136px;
+  padding:0 8px;
+  border:1px solid #e0e4f0;
+  border-radius:8px;
+  background:#fff;
+  color:#465068;
+  font:inherit;
+  font-size:12px;
+  outline:none;
+  flex:none;
+}
+.naumi-sky-input{
+  flex:1;
+  min-width:140px;
+  height:32px;
+  padding:0 10px;
+  border:1px solid #e0e4f0;
+  border-radius:8px;
+  background:#f9fafd;
+  color:#232a3d;
+  font:inherit;
+  font-size:12.5px;
+  outline:none;
+}
+.naumi-sky-input:focus{background:#fff;border-color:#7d64bd;box-shadow:0 0 0 3px rgba(109,85,173,.12);}
+
+.naumi-sky-modes{
+  display:inline-flex;
+  padding:2px;
+  border-radius:9px;
+  background:#f0f2f8;
+  gap:2px;
+  flex:none;
+}
+.naumi-sky-mode{
+  height:27px;
+  padding:0 8px;
+  border:0;
+  border-radius:7px;
+  background:transparent;
+  color:#606a82;
+  font:inherit;
+  font-size:11.5px;
+  font-weight:550;
+  cursor:pointer;
+}
+.naumi-sky-mode.is-active{
+  background:#fff;
+  color:#5d4399;
+  box-shadow:0 1px 2px rgba(24,20,48,.08);
+}
+
+.naumi-sky-stop,
+.naumi-sky-resume,
+.naumi-sky-allow{
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  height:30px;
+  padding:0 10px;
+  border-radius:8px;
+  font:inherit;
+  font-size:12px;
+  font-weight:550;
+  cursor:pointer;
+  flex:none;
+  white-space:nowrap;
+}
+.naumi-sky-stop{border:1px solid #f4c4ca;background:#fff1f2;color:#be2c3b;}
+.naumi-sky-stop:hover{background:#ffe2e5;}
+.naumi-sky-resume{border:1px solid #b8e6cd;background:#ebf9f1;color:#177947;}
+.naumi-sky-resume:hover{background:#dcf4e7;}
+.naumi-sky-allow{border:0;background:#6d55ad;color:#fff;}
+.naumi-sky-allow:hover{background:#5d469c;}
+
+.naumi-sky-icon-btn{
+  width:28px;
+  height:28px;
+  border:0;
+  border-radius:7px;
+  background:transparent;
+  color:#747e94;
+  display:inline-grid;
+  place-items:center;
+  cursor:pointer;
+  flex:none;
+}
+.naumi-sky-icon-btn:hover,
+.naumi-sky-icon-btn.is-active{background:#f0f2f8;color:#4f3a87;}
+
+.naumi-sky-confirm{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:10px 12px;
+  border-top:1px solid #f5dfc1;
+  background:#fff9f0;
+}
+.naumi-sky-confirm-text{min-width:0;flex:1;}
+.naumi-sky-confirm-text strong{display:block;font-size:12.5px;color:#8c4a06;}
+.naumi-sky-confirm-text span{display:block;font-size:12px;color:#996326;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.naumi-sky-confirm-btns{display:flex;gap:6px;flex:none;}
+
+.naumi-sky-error{
+  padding:6px 12px;
+  border-top:1px solid #f7d4d8;
+  background:#fff3f4;
+  color:#a83340;
+  font-size:12px;
+}
+
+.naumi-sky-steps{
+  max-height:140px;
+  overflow:auto;
+  border-top:1px solid #eef1f7;
+  padding:6px 12px;
+  background:#fcfcfe;
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+}
+.naumi-sky-steps-empty{font-size:12px;color:#8c94a8;padding:4px 0;}
+.naumi-sky-step{
+  font-size:12px;
+  color:#4c556c;
+  padding:3px 6px;
+  border-radius:6px;
+  background:#f4f6fb;
+}
+.naumi-sky-step[data-kind=pause],
+.naumi-sky-step[data-kind=blocked]{background:#fff2f3;color:#a83340;}
+.naumi-sky-step[data-kind=guide]{background:#ebf9f1;color:#1b7045;}
+
+.naumi-sky-foot{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:6px 12px;
+  border-top:1px solid #eef1f7;
+  background:#fafbfe;
+  font-size:11.5px;
+  color:#6c758c;
+}
+.naumi-sky-status{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.naumi-sky-hint{flex:none;color:#939cb2;font-size:11px;}
+
+/* Click-through preview marker inside web viewport */
+.naumi-sky-marker{
+  position:fixed;
+  z-index:1890;
+  pointer-events:none;
+  transform:translate(-50%,-50%);
+}
+.naumi-sky-marker-ring{
+  display:block;
+  width:38px;
+  height:38px;
+  border-radius:50%;
+  border:3px solid #6d55ad;
+  box-shadow:0 0 0 4px rgba(109,85,173,.22);
+}
+.naumi-sky-marker[data-mode=guide] .naumi-sky-marker-ring{border-color:#159457;box-shadow:0 0 0 4px rgba(21,148,87,.22);}
+.naumi-sky-marker[data-mode=confirm] .naumi-sky-marker-ring{border-color:#d97706;box-shadow:0 0 0 4px rgba(217,119,6,.24);}
+.naumi-sky-marker-tag{
+  position:absolute;
+  left:44px;
+  top:50%;
+  transform:translateY(-50%);
+  white-space:nowrap;
+  padding:4px 9px;
+  border-radius:999px;
+  background:rgba(28,24,46,.92);
+  color:#fff;
+  font-size:11.5px;
+  box-shadow:0 4px 14px rgba(0,0,0,.18);
+}
