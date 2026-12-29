@@ -242,6 +242,11 @@ export function anthropicRequestToOpenAI(body,effectiveModel){
       out.tool_choice='auto';
     }
   }
+  if(body.thinking?.type==='disabled'){
+    out.reasoning_effort='none';
+  }else if(typeof body.output_config?.effort==='string'&&body.output_config.effort.trim()){
+    out.reasoning_effort=body.output_config.effort.trim().toLowerCase();
+  }
   if(out.stream)out.stream_options={include_usage:true};
   return out;
 }
@@ -486,6 +491,16 @@ export function openAIRequestToAnthropic(body,effectiveModel){
   };
   if(systemParts.length)out.system=systemParts.join('\n\n');
   if(typeof body.temperature==='number')out.temperature=body.temperature;
+  const openAiEffort=typeof body.reasoning_effort==='string'
+    ?body.reasoning_effort.trim().toLowerCase()
+    :(typeof body.reasoning?.effort==='string'?body.reasoning.effort.trim().toLowerCase():'');
+  if(openAiEffort==='none'||openAiEffort==='off'||body.thinking?.type==='disabled'){
+    out.thinking={type:'disabled'};
+  }else if(['minimal','low','medium','high','xhigh','max'].includes(openAiEffort)){
+    out.thinking={type:'adaptive'};
+    out.output_config={effort:openAiEffort==='minimal'?'low':openAiEffort};
+    delete out.temperature;
+  }
   if(Array.isArray(body.tools)&&body.tools.length){
     out.tools=body.tools
       .filter(t=>t?.function?.name)
@@ -677,6 +692,9 @@ export function responsesRequestToChat(body,effectiveModel){
         },
       }));
     if(fnTools.length)out.tools=fnTools;
+  }
+  if(typeof body.reasoning?.effort==='string'&&body.reasoning.effort.trim()){
+    out.reasoning_effort=body.reasoning.effort.trim().toLowerCase();
   }
   if(out.stream)out.stream_options={include_usage:true};
   return out;
@@ -882,6 +900,10 @@ export function geminiRequestToOpenAI(body,effectiveModel,stream){
     }
   }
   const out={model:effectiveModel,messages,stream:Boolean(stream)};
+  const gemThinking=body?.generationConfig?.thinkingConfig?.thinkingLevel??body?.generation_config?.thinking_config?.thinking_level;
+  if(typeof gemThinking==='string'&&gemThinking.trim()){
+    out.reasoning_effort=gemThinking.trim().toLowerCase();
+  }
   const tools=[];
   for(const t of body?.tools??[]){
     for(const fn of t?.functionDeclarations??t?.function_declarations??[]){
