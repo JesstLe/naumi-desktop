@@ -53,14 +53,30 @@ export function createNaumiBot(mount,options={}){
  const decor=node('g',{},body),[badge,accent]=accessories(decor,form,palette.color);
  const pupils=(form.eyes==='round'||form.eyes==='wink')?[node('circle',{cx:form.eyes==='wink'?99:93,cy:form.eyes==='wink'?106:108,r:9,fill:palette.color},body),...(form.eyes==='round'?[node('circle',{cx:157,cy:103,r:10,fill:palette.color},body)]:[])]:[];
  const setExpr=engine._setExpr;engine._setExpr=function(index,speed){return setExpr.call(this,this.emotionId==='02'?geo.index:index,speed);};
- const apply=engine.ball.applyPose;engine.ball.applyPose=function(pose){
-  apply(pose);const yaw=pose.body.yaw||0,cos=Math.cos(yaw),front=Math.max(0,Math.min(1,cos*4));
-  decor.setAttribute('opacity',front);decor.setAttribute('transform',`translate(${C} 0) scale(${Math.max(.02,cos)} 1) translate(${-C} 0)`);
-  // Glasses sit around, not in front of, the moving pupils. Role badges track the body's pose.
-  badge.style.display='';
-  accent.setAttribute('opacity',engine.emotionId==='00'?'.3':'1');
-  pupils.forEach((p,i)=>{const eye=i?right:left;p.setAttribute('transform',eye.getAttribute('transform')??'');p.style.display=engine.emotionId==='02'?eye.style.display:'none';});
-  svg.dataset.emotion=engine.emotionId;
+ const apply=engine.ball.applyPose;
+ let lastEmotion='',lastFront='',lastDecorTransform='',lastAccentOpacity='';
+ const lastPupil=pupils.map(()=>({transform:'',display:''}));
+ engine.ball.applyPose=function(pose){
+  apply(pose);
+  const yaw=pose.body.yaw||0,cos=Math.cos(yaw),front=String(Math.max(0,Math.min(1,cos*4)));
+  const decorTransform=yaw?`translate(${C} 0) scale(${Math.max(.02,cos)} 1) translate(${-C} 0)`:'';
+  if(front!==lastFront){lastFront=front;decor.setAttribute('opacity',front);}
+  if(decorTransform!==lastDecorTransform){
+   lastDecorTransform=decorTransform;
+   if(decorTransform)decor.setAttribute('transform',decorTransform);
+   else decor.removeAttribute('transform');
+  }
+  const emotionId=engine.emotionId??'';
+  const accentOpacity=emotionId==='00'?'.3':'1';
+  if(accentOpacity!==lastAccentOpacity){lastAccentOpacity=accentOpacity;accent.setAttribute('opacity',accentOpacity);}
+  for(let i=0;i<pupils.length;i++){
+   const p=pupils[i],eye=i?right:left,cache=lastPupil[i];
+   const nextTransform=eye.getAttribute('transform')??'';
+   if(nextTransform!==cache.transform){cache.transform=nextTransform;p.setAttribute('transform',nextTransform);}
+   const nextDisplay=emotionId==='02'?eye.style.display:'none';
+   if(nextDisplay!==cache.display){cache.display=nextDisplay;p.style.display=nextDisplay;}
+  }
+  if(emotionId!==lastEmotion){lastEmotion=emotionId;svg.dataset.emotion=emotionId;}
  };
  engine.setEmotion(options.emotion??appearanceEmotion(options.state));
  const media=window.matchMedia?.('(prefers-reduced-motion: reduce)'),record={mount,engine,active:false,visible:true,sync(){const on=options.autostart!==false&&!media?.matches&&!document.hidden&&record.visible;record.active=on;engine.setActive(on);if(!on)engine.renderStatic();}};

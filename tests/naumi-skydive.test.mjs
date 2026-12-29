@@ -432,6 +432,95 @@ test('electron skydive-overlay: detects physical mouse takeover cleanly and enfo
   assert.equal(barWin.isDestroyed(),true);
 });
 
+test('electron skydive-overlay: marker window disables mouse forwarding and auto-hides expired highlights',async()=>{
+  const ipcHandlers=new Map();
+  const createdWindows=[];
+  const ignoreMouseCalls=[];
+  const sentMessages=[];
+
+  class FakeBrowserWindow{
+    constructor(opts){
+      this.opts=opts;
+      this.visible=false;
+      this.destroyed=false;
+      this.loadedFile='';
+      this.webContents={
+        mainFrame:{url:pathToFileURL(path.resolve('desktop/app/skydive-bar.html')).href},
+        setWindowOpenHandler(){},
+        on(){},
+        send(ch,val){sentMessages.push({file:this.file,ch,val});},
+      };
+      createdWindows.push(this);
+    }
+    setAlwaysOnTop(){}
+    setIgnoreMouseEvents(...args){ignoreMouseCalls.push({file:this.loadedFile,args});}
+    on(){}
+    loadFile(file){this.loadedFile=file;this.webContents.file=path.basename(file);return Promise.resolve();}
+    show(){this.visible=true;}
+    showInactive(){this.visible=true;}
+    focus(){}
+    hide(){this.visible=false;}
+    isVisible(){return this.visible;}
+    isDestroyed(){return this.destroyed;}
+    setSize(){}
+    destroy(){this.destroyed=true;}
+  }
+
+  let serverHighlight={id:'hl-1',x:300,y:240,width:1920,height:1080,label:'引导：单击 (300, 240)',mode:'guide',expiresAt:Date.now()+120};
+  const overlay=createSkydiveOverlay({
+    BrowserWindow:FakeBrowserWindow,
+    screen:{
+      getCursorScreenPoint:()=>({x:200,y:200}),
+      getDisplayNearestPoint:()=>({workArea:{x:0,y:0,width:1920,height:1080}}),
+      getPrimaryDisplay:()=>({bounds:{x:0,y:0,width:1920,height:1080}}),
+    },
+    globalShortcut:{register(){return true;},unregister(){}},
+    ipcMain:{handle(ch,fn){ipcHandlers.set(ch,fn);},removeHandler(ch){ipcHandlers.delete(ch);}},
+    getBackendFetch:()=>async()=>({
+      ok:true,
+      status:200,
+      json:async()=>({ok:true,mode:'guide',busy:false,paused:false,pendingConfirm:null,highlight:serverHighlight,recentSteps:[]}),
+    }),
+    env:{},
+  });
+
+  overlay.registerIpc();
+  overlay.show();
+  await new Promise(r=>setTimeout(r,30));
+
+  const barWin=createdWindows[0];
+  const markerWin=createdWindows[1];
+  assert.ok(markerWin,'marker window should be created when highlight is active');
+  assert.equal(markerWin.isVisible(),true);
+
+  // Critical regression guard: NEVER pass `{ forward: true }` to click-through marker window on Windows.
+  assert.equal(ignoreMouseCalls.length,1);
+  assert.deepEqual(ignoreMouseCalls[0].args,[true]);
+
+  // Hide the floating bar while busy=false (exact scenario where marker previously leaked visible forever).
+  overlay.hide();
+  assert.equal(barWin.isVisible(),false);
+
+  // Marker must auto-hide once highlight.expiresAt elapses, even with barWin hidden and busy=false.
+  serverHighlight=null;
+  await new Promise(r=>setTimeout(r,260));
+  assert.equal(markerWin.isVisible(),false,'marker window must auto-hide after highlight expires');
+  assert.equal(sentMessages.filter(m=>m.ch==='naumi:skydive-marker-update').at(-1)?.val,null);
+
+  // Already-expired highlight must never re-show marker window.
+  const validEvent={sender:barWin.webContents,senderFrame:barWin.webContents.mainFrame};
+  serverHighlight={id:'hl-old',x:10,y:10,mode:'guide',expiresAt:Date.now()-500};
+  await ipcHandlers.get('naumi:skydive-bar')(validEvent,{action:'state'});
+  assert.equal(markerWin.isVisible(),false,'expired highlight must not re-show marker');
+
+  // Marker HTML must pause CSS pulse animation when inactive.
+  const markerHtml=fs.readFileSync(path.resolve('desktop/app/skydive-marker.html'),'utf8');
+  assert.match(markerHtml,/#marker\[data-active="true"\]\s+\.ring\{animation:pulse/);
+  assert.match(markerHtml,/delete marker\.dataset\.active/);
+
+  overlay.destroy();
+});
+
 // ── 4. Client Model, Formatting, Preload & Enterprise Package Closure ──
 
 test('skydive client model, formatters, preload bridge & enterprise package audit pass',async()=>{
