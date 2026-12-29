@@ -16,6 +16,7 @@
 }
 .naumi-sky-trigger-dot[data-state=paused]{background:#d63f4d;}
 .naumi-sky-trigger-dot[data-state=confirm]{background:#d97706;}
+.naumi-sky-trigger-dot[data-state=bypass]{background:#ea580c;}
 
 .naumi-sky-float{
   position:fixed;
@@ -23,7 +24,7 @@
   left:50%;
   transform:translateX(-50%);
   z-index:1900;
-  width:min(760px,calc(100vw - 32px));
+  width:min(820px,calc(100vw - 32px));
   background:rgba(255,255,255,.97);
   border:1px solid #d9ddec;
   border-radius:16px;
@@ -60,6 +61,7 @@
 .naumi-sky-dot[data-state=busy]{background:#6d55ad;box-shadow:0 0 0 3px rgba(109,85,173,.22);}
 .naumi-sky-dot[data-state=confirm]{background:#d97706;box-shadow:0 0 0 3px rgba(217,119,6,.24);}
 .naumi-sky-dot[data-state=paused]{background:#d63f4d;box-shadow:0 0 0 3px rgba(214,63,77,.2);}
+.naumi-sky-dot[data-state=bypass]{background:#ea580c;box-shadow:0 0 0 3px rgba(234,88,12,.22);}
 
 .naumi-sky-target{
   height:32px;
@@ -113,6 +115,15 @@
   background:#fff;
   color:#5d4399;
   box-shadow:0 1px 2px rgba(24,20,48,.08);
+}
+.naumi-sky-mode.is-bypass{color:#b45309;}
+.naumi-sky-mode.is-bypass.is-active{
+  background:#fff1e6;
+  color:#c2410c;
+  box-shadow:inset 0 0 0 1px #fdba74,0 1px 2px rgba(194,65,12,.14);
+}
+.naumi-sky-float[data-mode=bypass]{
+  border-color:#f6c79c;
 }
 
 .naumi-sky-stop,
@@ -228,6 +239,7 @@
 }
 .naumi-sky-marker[data-mode=guide] .naumi-sky-marker-ring{border-color:#159457;box-shadow:0 0 0 4px rgba(21,148,87,.22);}
 .naumi-sky-marker[data-mode=confirm] .naumi-sky-marker-ring{border-color:#d97706;box-shadow:0 0 0 4px rgba(217,119,6,.24);}
+.naumi-sky-marker[data-mode=bypass] .naumi-sky-marker-ring{border-color:#ea580c;box-shadow:0 0 0 4px rgba(234,88,12,.24);}
 .naumi-sky-marker-tag{
   position:absolute;
   left:44px;

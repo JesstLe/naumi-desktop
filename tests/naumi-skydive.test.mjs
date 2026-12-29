@@ -154,6 +154,23 @@ test('skydive: confirm mode & high-risk hotkeys gate physical input until allowe
     assert.equal(ctrl.snapshot().pendingConfirm?.highRisk,true);
     ctrl.resolveConfirm(ctrl.snapshot().pendingConfirm.id,'reject');
     await assert.rejects(pendingDanger,/CUA_SKYDIVE_REJECTED/);
+
+    // Case 4: explicit Bypass mode runs Alt+F4 immediately without stopping, sets bypass highlight on clicks, while emergencyStop still halts!
+    ctrl.setMode('bypass');
+    const o4=await f.runtime.perform('sess-1',{action:'observe'});
+    const bypassRes=await f.runtime.perform('sess-1',{action:'hotkey',keys:['Alt','F4'],observationId:o4.structuredContent.observationId});
+    assert.equal(bypassRes.structuredContent.verificationRequired,true);
+    assert.equal(ctrl.snapshot().pendingConfirm,null);
+    const o4b=await f.runtime.perform('sess-1',{action:'observe'});
+    await f.runtime.perform('sess-1',{action:'click',x:0,y:0,observationId:o4b.structuredContent.observationId});
+    assert.equal(ctrl.snapshot().highlight?.mode,'bypass');
+
+    ctrl.emergencyStop('hotkey');
+    const o5=await f.runtime.perform('sess-1',{action:'observe'});
+    await assert.rejects(
+      f.runtime.perform('sess-1',{action:'click',x:0,y:0,observationId:o5.structuredContent.observationId}),
+      /CUA_SKYDIVE_PAUSED/,
+    );
   }finally{
     await f.close();
   }
@@ -232,6 +249,31 @@ test('skydive HTTP routes enforce auth/same-origin and dispatch commands to live
   assert.equal(delivered.length,1);
   assert.match(delivered[0].content[0].text,/屏幕引导模式/);
   assert.match(delivered[0].content[0].text,/导出按钮/);
+
+  // Bypass dispatch applies native danger-full-access preset via sanctioned permissionPresets API
+  const appliedPresets=[];
+  const appliedPolicies=[];
+  scope.provide('permissionPresets',{
+    names:['workspace-write','danger-full-access'],
+    apply(session,name,setApproval){
+      appliedPresets.push({session,name});
+      setApproval('never');
+    },
+  });
+  scope.provide('approval',{
+    setPolicy(agent,policy){appliedPolicies.push({agentId:agent.id,policy});},
+  });
+  const bypassDisp=await invokeRoute(scope.routes.get('/naumi/skydive/dispatch'),{
+    method:'POST',
+    url:'/naumi/skydive/dispatch',
+    headers:{'x-naumi-skydive':'1',origin:'http://127.0.0.1:3080'},
+    body:{text:'直接批量执行无需停顿',sessionId:'sess-live-1',mode:'bypass'},
+  });
+  assert.equal(bypassDisp.status,200);
+  assert.equal(bypassDisp.json.mode,'bypass');
+  assert.equal(bypassDisp.json.bypassPresetApplied,true);
+  assert.equal(appliedPresets[0]?.name,'danger-full-access');
+  assert.deepEqual(appliedPolicies,[{agentId:'sess-live-1',policy:'never'}]);
 });
 
 // ── 3. Electron Overlay Controller & Physical-Input Takeover Heuristic ──

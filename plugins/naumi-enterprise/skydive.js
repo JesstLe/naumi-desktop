@@ -6,7 +6,7 @@ const MAX_BODY_BYTES=32768;
 const MAX_STEPS=16;
 const CONFIRM_TIMEOUT_MS=90000;
 
-const modeSchema=z.object({mode:z.enum(['drive','confirm','guide'])}).strict();
+const modeSchema=z.object({mode:z.enum(['bypass','drive','confirm','guide'])}).strict();
 const pauseSchema=z.object({reason:z.enum(['user','hotkey','physical_input']).optional().default('user')}).strict();
 const confirmSchema=z.object({
   id:z.string().trim().min(1).max(80),
@@ -16,7 +16,7 @@ const dispatchSchema=z.object({
   text:z.string().trim().min(1).max(8000),
   sessionId:z.string().trim().max(200).optional().default(''),
   targetBotId:z.string().trim().max(200).optional().default(''),
-  mode:z.enum(['drive','confirm','guide']).optional(),
+  mode:z.enum(['bypass','drive','confirm','guide']).optional(),
 }).strict();
 
 const DANGEROUS_KEYS=new Set(['delete','del']);
@@ -118,9 +118,15 @@ export class SkydiveController{
   }
 
   setMode(nextMode){
-    if(!['drive','confirm','guide'].includes(nextMode))throw Object.assign(new Error('SKYDIVE_INVALID_MODE'),{status:400});
+    if(!['bypass','drive','confirm','guide'].includes(nextMode))throw Object.assign(new Error('SKYDIVE_INVALID_MODE'),{status:400});
     this.mode=nextMode;
-    this.recordStep({kind:'mode',summary:`已切换至${nextMode==='drive'?'接管模式':nextMode==='confirm'?'逐步确认模式':'屏幕引导模式'}`});
+    const labels={
+      bypass:'Bypass 全放行模式（跳过确认与高危拦截）',
+      drive:'接管模式',
+      confirm:'逐步确认模式',
+      guide:'屏幕引导模式',
+    };
+    this.recordStep({kind:'mode',summary:`已切换至${labels[nextMode]}`});
     return this.snapshot();
   }
 
@@ -217,9 +223,9 @@ export class SkydiveController{
       };
     }
 
-    // 2. Confirm (Dry-run) mode OR high-risk shortcut in Drive mode: preview & wait for user approval
+    // 2. Confirm (Dry-run) mode OR high-risk shortcut in Drive mode (skipped in explicit Bypass mode)
     const highRisk=isHighRiskCuaAction(action,args);
-    if(this.mode==='confirm'||highRisk){
+    if(this.mode!=='bypass'&&(this.mode==='confirm'||highRisk)){
       const id=randomUUID().slice(0,12);
       this.pendingConfirm={
         id,
@@ -274,7 +280,9 @@ export class SkydiveController{
     // 3. Proceeding to real physical CUA input -> show live execution pulse marker
     this.setHighlight({
       x:ptX,y:ptY,width:observation.width,height:observation.height,
-      label:summary,mode:'drive',ttlMs:3500,
+      label:this.mode==='bypass'?`Bypass · ${summary}`:summary,
+      mode:this.mode==='bypass'?'bypass':'drive',
+      ttlMs:3500,
     });
     return {intercept:false};
   }
@@ -455,11 +463,27 @@ export function installSkydive(ctx,{getCuaRuntime,getBots}={}){
           ?'[Skydive 屏幕引导模式：请先用 naumi_cua observe 查看当前屏幕，然后给出需要点击的位置坐标与清晰步骤；系统会自动在屏幕高亮指引，不抢占用户鼠标]\n'
           :controller.mode==='confirm'
             ?'[Skydive 逐步确认模式：请先用 naumi_cua observe 查看当前屏幕，每步操作前会等待用户在悬浮框确认后执行]\n'
-            :'[Skydive 桌面接管指令：请先用 naumi_cua observe 查看当前屏幕并完成以下桌面任务]\n';
+            :controller.mode==='bypass'
+              ?'[Skydive Bypass 全放行模式：用户已显式开启免确认全速执行，请直接通过 naumi_cua 观察并连续完成以下桌面任务]\n'
+              :'[Skydive 桌面接管指令：请先用 naumi_cua observe 查看当前屏幕并完成以下桌面任务]\n';
         const promptText=modeHint+body.text;
         const messageId=randomUUID();
 
+        let bypassPresetApplied=false;
         const liveAgent=scope.agents.get?.(targetSessionId);
+        if(controller.mode==='bypass'&&liveAgent?.session){
+          try{
+            const presets=scope.get?.('permissionPresets');
+            const approval=scope.get?.('approval');
+            if(presets?.names?.includes?.('danger-full-access')&&typeof presets.apply==='function'){
+              presets.apply(liveAgent.session,'danger-full-access',policy=>{
+                approval?.setPolicy?.(liveAgent,policy);
+              });
+              bypassPresetApplied=true;
+            }
+          }catch{}
+        }
+
         if(liveAgent&&typeof liveAgent.followup==='function'){
           const msg=freezeMessage({id:messageId,role:'user',source:{kind:'user'},content:[{type:'text',text:promptText}]});
           liveAgent.followup(msg);
@@ -479,7 +503,7 @@ export function installSkydive(ctx,{getCuaRuntime,getBots}={}){
 
         controller.activeSessionId=targetSessionId;
         controller.recordStep({kind:'dispatch',summary:`已下发指令：${body.text.slice(0,40)}`});
-        send(200,{ok:true,sessionId:targetSessionId,messageId,...controller.snapshot(),targets:listTargets()});
+        send(200,{ok:true,sessionId:targetSessionId,messageId,bypassPresetApplied,...controller.snapshot(),targets:listTargets()});
       }catch(err){
         send(err?.status??(err?.name==='ZodError'?400:500),{error:err?.message??'SKYDIVE_DISPATCH_FAILED'});
       }
