@@ -2,7 +2,7 @@
 const path=require('node:path');
 const fs=require('node:fs');
 const os=require('node:os');
-const {app,BrowserWindow,ipcMain,Menu,Tray,Notification,nativeImage,nativeTheme,powerMonitor,shell,session,dialog,safeStorage,clipboard}=require('electron');
+const {app,BrowserWindow,ipcMain,Menu,Tray,Notification,nativeImage,nativeTheme,powerMonitor,shell,session,dialog,safeStorage,clipboard,screen,globalShortcut}=require('electron');
 const {EnterpriseSession}=require('./enterprise.cjs');
 const {BusinessSession}=require('./business-session.cjs');
 const {workspaceSummary,selectWorkspace,verifyConnection,assertWorkspaceIdle}=require('./workspaces.cjs');
@@ -25,6 +25,7 @@ const {MiddlePlatformSession,confirmEnterpriseText}=require('./middle-platform.c
 const {parseDeepLink,extractDeepLinkFromArgv}=require('./deep-link.cjs');
 const {MIDDLE_PLATFORM_IDENTITY_ORIGIN,identityOrigin}=require('./identity.cjs');
 const {readBackgroundConfig,saveBackgroundConfig,isBackgroundLaunch,syncAutoStart,createTrayController,watchPowerRecovery}=require('./background-runtime.cjs');
+const {createSkydiveOverlay}=require('./skydive-overlay.cjs');
 const {MiddlePlatformRealtimeClient}=require('./middle-platform-realtime.cjs');
 const {CollaborationSsoManager,CollaborationEventsWatcher,readCollaborationPrefs,saveCollaborationPrefs,sanitizeCollabHref}=require('./collaboration-sso.cjs');
 const {randomUUID}=require('node:crypto');
@@ -55,7 +56,7 @@ const {enterpriseConnection,allowedEnterpriseNavigation,legacyEnterpriseConnecti
 let cloudBusy=0,browserPluginBusy=0;
 let browserManager=null,browserManagerConnection=null,browserManagerSession=null;
 let browserExtensions=null,extensionPopup=null,browserManagerTab=null;
-let window,primarySession,guests,bridge,backend,settings,enterprise,collabSso=null,collabWatcher=null,collabPrefs=null,middlePlatform=null,mpRealtime=null,mpKeepaliveTimer=null,authExpiring=false,trayController=null,stopPowerWatch=null,bgConfig=null,forceQuit=false,pendingDeepLink=extractDeepLinkFromArgv(process.argv),login,loginAfterBoot=false,booting=false,closing=false,connecting=false,editingConnection=false,connectionFlight,maintenanceTicket=null,maintenanceUntil=0,updates=null,quitGate;
+let window,primarySession,guests,bridge,backend,settings,enterprise,collabSso=null,collabWatcher=null,collabPrefs=null,middlePlatform=null,mpRealtime=null,mpKeepaliveTimer=null,authExpiring=false,trayController=null,skydiveOverlay=null,stopPowerWatch=null,bgConfig=null,forceQuit=false,pendingDeepLink=extractDeepLinkFromArgv(process.argv),login,loginAfterBoot=false,booting=false,closing=false,connecting=false,editingConnection=false,connectionFlight,maintenanceTicket=null,maintenanceUntil=0,updates=null,quitGate;
 const backgroundLaunch=isBackgroundLaunch(process.argv);
 if(!locked){app.quit();}else{
 try{if(!platformPreview&&app.isPackaged&&process.env.NAUMI_TEST!=='1')app.setAsDefaultProtocolClient('naumi-agent');}catch{}
@@ -93,6 +94,7 @@ app.whenReady().then(async()=>{
     autoStart:bgConfig.autoStart,
    }),
    onShowWindow:showMainWindow,
+   onToggleSkydive:()=>skydiveOverlay?.toggle(),
    onToggleBackground:val=>{bgConfig=saveBackgroundConfig(app.getPath('userData'),{keepRunningInBackground:val});trayController?.refresh();},
    onToggleAutoStart:val=>{bgConfig=saveBackgroundConfig(app.getPath('userData'),{autoStart:val});syncAutoStart(app,bgConfig.autoStart);trayController?.refresh();},
    onQuit:quitCompletely,
@@ -460,11 +462,41 @@ app.whenReady().then(async()=>{
    return {ok:false,reason:'NOTIFY_FAILED'};
   }
  });
+ skydiveOverlay=createSkydiveOverlay({
+  BrowserWindow,
+  screen,
+  globalShortcut,
+  ipcMain,
+  iconPath:icon,
+  showMainWindow,
+  getBackendFetch:()=>{
+   if(!settings?.url||!primarySession?.fetch)return null;
+   return (endpoint,opts={})=>primarySession.fetch(settings.url+endpoint,{
+    credentials:'include',
+    cache:'no-store',
+    redirect:'error',
+    signal:AbortSignal.timeout(10000),
+    ...opts,
+   });
+  },
+ });
+ skydiveOverlay.registerIpc();
+ skydiveOverlay.registerShortcuts();
+ ipcMain.handle('naumi:skydive-overlay',async(event,input)=>{
+  trusted(event);
+  const action=input?.action;
+  if(action==='toggle')return {ok:true,...skydiveOverlay.toggle()};
+  if(action==='show')return {ok:true,...skydiveOverlay.show({focusInput:true})};
+  if(action==='hide')return {ok:true,...skydiveOverlay.hide()};
+  if(action==='state')return {ok:true,...skydiveOverlay.status()};
+  if(action==='pause')return skydiveOverlay.triggerEmergencyStop(input?.reason||'user');
+  return {ok:false,error:'SKYDIVE_ACTION_INVALID'};
+ });
  await showStartup();
  if(process.env.NAUMI_TEST_HIDDEN!=='1'&&!backgroundLaunch)window.show();
  await boot();
 }).catch(error=>{if(rollbackComponent())return;console.error('NAUMI_DESKTOP_START_FAILED',error.message);app.quit();});
-quitGate=createQuitGate({shutdown:async()=>{try{stopKeepalive();stopPowerWatch?.();stopPowerWatch=null;collabWatcher?.stop();collabWatcher=null;mpRealtime?.stop();mpRealtime=null;trayController?.destroy();trayController=null;middlePlatform?.stopHeartbeatLoop();connectionFlight?.abort();if(login&&!login.isDestroyed()){login.webContents.stop();login.destroy();}await guests?.flush();await primarySession?.cookies.flushStore();await enterprise?.session.cookies.flushStore();await identityRuntime?.client?.session?.cookies?.flushStore();}finally{await bridge?.close();await stopBackend(backend);await creation.release();}},onReady:()=>app.quit(),onError:()=>app.exit(1)});
+quitGate=createQuitGate({shutdown:async()=>{try{skydiveOverlay?.destroy();skydiveOverlay=null;stopKeepalive();stopPowerWatch?.();stopPowerWatch=null;collabWatcher?.stop();collabWatcher=null;mpRealtime?.stop();mpRealtime=null;trayController?.destroy();trayController=null;middlePlatform?.stopHeartbeatLoop();connectionFlight?.abort();if(login&&!login.isDestroyed()){login.webContents.stop();login.destroy();}await guests?.flush();await primarySession?.cookies.flushStore();await enterprise?.session.cookies.flushStore();await identityRuntime?.client?.session?.cookies?.flushStore();}finally{await bridge?.close();await stopBackend(backend);await creation.release();}},onReady:()=>app.quit(),onError:()=>app.exit(1)});
 app.on('before-quit',event=>{forceQuit=true;closing=true;quitGate.beforeQuit(event);});
 app.on('window-all-closed',()=>{if(forceQuit||!bgConfig?.keepRunningInBackground||process.env.NAUMI_TEST==='1')app.quit();});
 }

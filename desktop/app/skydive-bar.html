@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Naumi Skydive</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:transparent;overflow:hidden;font-family:Inter,"Segoe UI","Microsoft YaHei",sans-serif;color:#22293c;user-select:none}
+  .shell{padding:8px 10px 12px}
+  .card{
+    background:rgba(255,255,255,.96);
+    border:1px solid rgba(208,214,230,.95);
+    border-radius:16px;
+    box-shadow:0 14px 36px rgba(24,20,48,.18),0 2px 6px rgba(24,20,48,.08);
+    overflow:hidden;
+  }
+  .row{display:flex;align-items:center;gap:8px;padding:9px 12px;-webkit-app-region:drag}
+  .no-drag{-webkit-app-region:no-drag}
+  .brand{display:inline-flex;align-items:center;gap:6px;flex:none;font-size:12.5px;font-weight:650;color:#2c2548}
+  .dot{width:8px;height:8px;border-radius:50%;background:#1fa363;flex:none}
+  .dot[data-state="busy"]{background:#6d55ad;box-shadow:0 0 0 3px rgba(109,85,173,.22)}
+  .dot[data-state="confirm"]{background:#d97706;box-shadow:0 0 0 3px rgba(217,119,6,.22)}
+  .dot[data-state="paused"]{background:#d63f4d;box-shadow:0 0 0 3px rgba(214,63,77,.2)}
+  .input-wrap{flex:1;min-width:0;display:flex;align-items:center;gap:6px}
+  input[type=text]{
+    flex:1;min-width:0;height:34px;padding:0 11px;border:1px solid #e1e5f0;border-radius:9px;
+    background:#f9fafd;color:#22293c;font:inherit;font-size:12.5px;outline:none;
+  }
+  input[type=text]:focus{background:#fff;border-color:#7d64bd;box-shadow:0 0 0 3px rgba(109,85,173,.12)}
+  select{
+    height:34px;max-width:118px;padding:0 8px;border:1px solid #e1e5f0;border-radius:9px;
+    background:#fff;color:#465068;font:inherit;font-size:12px;outline:none;cursor:pointer;
+  }
+  .modes{display:inline-flex;padding:2px;border-radius:9px;background:#f0f2f8;gap:2px;flex:none}
+  .mode-btn{
+    height:28px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:#626c84;
+    font:inherit;font-size:11.5px;font-weight:550;cursor:pointer;
+  }
+  .mode-btn.active{background:#fff;color:#5d4399;box-shadow:0 1px 2px rgba(24,20,48,.08)}
+  .btn{
+    height:30px;padding:0 10px;border:1px solid #dfe4ef;border-radius:8px;background:#fff;
+    color:#3a4358;font:inherit;font-size:12px;font-weight:550;cursor:pointer;flex:none;
+  }
+  .btn:hover{background:#f4f5fa}
+  .btn-primary{background:#6d55ad;border-color:#6d55ad;color:#fff}
+  .btn-primary:hover{background:#5d469c}
+  .btn-stop{background:#fff1f2;border-color:#f6c4c9;color:#be2c3b}
+  .btn-stop:hover{background:#ffe2e5}
+  .btn-resume{background:#ebf9f1;border-color:#bae6ce;color:#187a48}
+  .btn-icon{width:28px;height:28px;padding:0;display:inline-grid;place-items:center;border:0;border-radius:7px;background:transparent;color:#788196;cursor:pointer;font-size:15px}
+  .btn-icon:hover{background:#f0f2f8;color:#272f44}
+  .foot{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:6px 12px;border-top:1px solid #eff2f8;background:#fafbfe;font-size:11.5px;color:#6d768d;
+  }
+  .foot-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .foot-kbd{flex:none;color:#939cb2;font-size:11px}
+  .confirm{
+    padding:10px 12px;border-top:1px solid #f5dfc1;background:#fff9f0;
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+  }
+  .confirm-info{min-width:0;flex:1}
+  .confirm-info strong{display:block;font-size:12.5px;color:#8c4a06}
+  .confirm-info span{display:block;font-size:11.5px;color:#9c6528;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .confirm-actions{display:flex;gap:6px;flex:none}
+  .banner-err{padding:6px 12px;border-top:1px solid #f8d4d8;background:#fff3f4;color:#a83340;font-size:11.5px}
+</style>
+</head>
+<body>
+<div class="shell" id="shell">
+  <div class="card">
+    <form class="row" id="form">
+      <span class="brand" title="拖动悬浮条位置">
+        <span class="dot" id="dot" data-state="idle"></span>
+        <span>Skydive</span>
+      </span>
+      <div class="input-wrap no-drag">
+        <select id="target" aria-label="目标会话"></select>
+        <input id="prompt" type="text" placeholder="输入桌面指令（Enter 发送）" autocomplete="off">
+      </div>
+      <div class="modes no-drag" role="group" aria-label="接管模式">
+        <button type="button" class="mode-btn active" data-mode="drive" title="完整执行桌面操作">接管</button>
+        <button type="button" class="mode-btn" data-mode="confirm" title="每步执行前高亮预览并等待确认">确认</button>
+        <button type="button" class="mode-btn" data-mode="guide" title="仅在屏幕高亮指引，不抢占鼠标">引导</button>
+      </div>
+      <button type="button" id="stopBtn" class="btn btn-stop no-drag" title="急停（Ctrl+Shift+Esc）">急停</button>
+      <button type="button" id="mainBtn" class="btn no-drag" title="打开 Naumi 主窗口">主窗口</button>
+      <button type="button" id="hideBtn" class="btn-icon no-drag" title="隐藏（Alt+Space 重新唤起）">×</button>
+    </form>
+    <div id="confirmBox" class="confirm no-drag" style="display:none">
+      <div class="confirm-info">
+        <strong id="confirmTitle">等待确认桌面操作</strong>
+        <span id="confirmDesc"></span>
+      </div>
+      <div class="confirm-actions">
+        <button type="button" id="allowBtn" class="btn btn-primary">放行一次</button>
+        <button type="button" id="rejectBtn" class="btn btn-stop">拒绝</button>
+      </div>
+    </div>
+    <div id="errBox" class="banner-err" style="display:none"></div>
+    <div class="foot">
+      <span class="foot-text" id="statusText">就绪 · 可对当前屏幕直接下发桌面任务</span>
+      <span class="foot-kbd">Alt+Space 唤起 · Ctrl+Shift+Esc 急停</span>
+    </div>
+  </div>
+</div>
+<script>
+  const api=window.naumiSkydiveBar;
+  const shell=document.getElementById('shell');
+  const form=document.getElementById('form');
+  const promptEl=document.getElementById('prompt');
+  const targetEl=document.getElementById('target');
+  const dotEl=document.getElementById('dot');
+  const stopBtn=document.getElementById('stopBtn');
+  const mainBtn=document.getElementById('mainBtn');
+  const hideBtn=document.getElementById('hideBtn');
+  const confirmBox=document.getElementById('confirmBox');
+  const confirmTitle=document.getElementById('confirmTitle');
+  const confirmDesc=document.getElementById('confirmDesc');
+  const allowBtn=document.getElementById('allowBtn');
+  const rejectBtn=document.getElementById('rejectBtn');
+  const errBox=document.getElementById('errBox');
+  const statusText=document.getElementById('statusText');
+  const modeBtns=[...document.querySelectorAll('.mode-btn')];
+
+  let latest=null;
+  let lastHeight=0;
+
+  function syncHeight(){
+    const h=Math.max(96,Math.min(320,Math.ceil(shell.getBoundingClientRect().height)+4));
+    if(Math.abs(h-lastHeight)>2){
+      lastHeight=h;
+      api?.call({action:'resize',height:h}).catch(()=>{});
+    }
+  }
+
+  function showErr(msg){
+    errBox.textContent=msg||'';
+    errBox.style.display=msg?'block':'none';
+    syncHeight();
+  }
+
+  function render(st){
+    if(!st)return;
+    latest=st;
+    for(const b of modeBtns){
+      b.classList.toggle('active',b.dataset.mode===st.mode);
+    }
+    if(st.paused){
+      dotEl.dataset.state='paused';
+      stopBtn.textContent='恢复';
+      stopBtn.className='btn btn-resume no-drag';
+    }else if(st.pendingConfirm){
+      dotEl.dataset.state='confirm';
+      stopBtn.textContent='急停';
+      stopBtn.className='btn btn-stop no-drag';
+    }else if(st.busy){
+      dotEl.dataset.state='busy';
+      stopBtn.textContent='急停';
+      stopBtn.className='btn btn-stop no-drag';
+    }else{
+      dotEl.dataset.state='idle';
+      stopBtn.textContent='急停';
+      stopBtn.className='btn btn-stop no-drag';
+    }
+
+    if(st.pendingConfirm){
+      confirmBox.style.display='flex';
+      confirmTitle.textContent=st.pendingConfirm.highRisk?'高危快捷键拦截 · 需确认':'预演确认 · 即将执行桌面操作';
+      confirmDesc.textContent=st.pendingConfirm.summary||'';
+    }else{
+      confirmBox.style.display='none';
+    }
+
+    const latestStep=st.recentSteps?.[0]?.summary;
+    if(st.paused){
+      statusText.textContent=st.pauseReason==='physical_input'
+        ?'检测到手动移动鼠标，已自动急停暂停'
+        :'已急停暂停桌面接管 · 点击「恢复」后继续';
+    }else if(st.busy&&st.activeAction?.summary){
+      statusText.textContent='执行中 · '+st.activeAction.summary;
+    }else if(latestStep){
+      statusText.textContent=latestStep;
+    }else{
+      statusText.textContent=st.mode==='guide'
+        ?'屏幕引导模式 · 仅高亮提示，绝不抢占鼠标'
+        :st.mode==='confirm'
+          ?'逐步确认模式 · 每步点击前等待你确认'
+          :'就绪 · 直接输入想让 Naumi 在屏幕上完成的事';
+    }
+
+    // Populate target Bots / sessions smoothly without resetting user pick
+    const prev=targetEl.value;
+    const bots=st.targets?.bots??[];
+    const live=st.targets?.liveSessions??[];
+    const opts=[];
+    for(const b of bots)opts.push({value:'bot:'+b.id,label:(b.isPrimary?'★ ':'')+b.name});
+    for(const s of live){
+      if(!bots.some(b=>b.sessionId===s.sessionId))opts.push({value:'sess:'+s.sessionId,label:s.name});
+    }
+    if(opts.length){
+      const sig=opts.map(o=>o.value+o.label).join('|');
+      if(targetEl.dataset.sig!==sig){
+        targetEl.dataset.sig=sig;
+        targetEl.innerHTML='';
+        for(const o of opts){
+          const el=document.createElement('option');
+          el.value=o.value;el.textContent=o.label;
+          targetEl.appendChild(el);
+        }
+        if(prev&&opts.some(o=>o.value===prev))targetEl.value=prev;
+      }
+      targetEl.style.display='';
+    }else{
+      targetEl.style.display='none';
+    }
+    syncHeight();
+  }
+
+  for(const b of modeBtns){
+    b.addEventListener('click',async()=>{
+      showErr('');
+      const res=await api.call({action:'mode',mode:b.dataset.mode});
+      if(res?.ok)render(res.data);else showErr(res?.error||'切换模式失败');
+    });
+  }
+
+  stopBtn.addEventListener('click',async()=>{
+    showErr('');
+    const action=latest?.paused?'resume':'pause';
+    const res=await api.call({action,reason:'user'});
+    if(res?.ok)render(res.data);else showErr(res?.error||'操作失败');
+  });
+
+  allowBtn.addEventListener('click',async()=>{
+    if(!latest?.pendingConfirm)return;
+    const res=await api.call({action:'confirm',id:latest.pendingConfirm.id,decision:'allow'});
+    if(res?.ok)render(res.data);else showErr(res?.error||'确认失败');
+  });
+
+  rejectBtn.addEventListener('click',async()=>{
+    if(!latest?.pendingConfirm)return;
+    const res=await api.call({action:'confirm',id:latest.pendingConfirm.id,decision:'reject'});
+    if(res?.ok)render(res.data);else showErr(res?.error||'拒绝失败');
+  });
+
+  mainBtn.addEventListener('click',()=>{void api.call({action:'focus-main'});});
+  hideBtn.addEventListener('click',()=>{void api.call({action:'hide'});});
+
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();
+    const text=promptEl.value.trim();
+    if(!text)return;
+    showErr('');
+    const picked=targetEl.value||'';
+    const payload={
+      action:'dispatch',
+      text,
+      ...(picked.startsWith('bot:')?{targetBotId:picked.slice(4)}
+        :picked.startsWith('sess:')?{sessionId:picked.slice(5)}:{}),
+    };
+    promptEl.disabled=true;
+    try{
+      const res=await api.call(payload);
+      if(res?.ok){
+        promptEl.value='';
+        render(res.data);
+      }else{
+        showErr(res?.error||'发送失败，请先打开主窗口并创建一个对话或主 Bot');
+      }
+    }finally{
+      promptEl.disabled=false;
+      promptEl.focus();
+    }
+  });
+
+  window.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){
+      e.preventDefault();
+      if(latest?.pendingConfirm){
+        void api.call({action:'confirm',id:latest.pendingConfirm.id,decision:'reject'}).then(r=>r?.ok&&render(r.data));
+      }else{
+        void api.call({action:'hide'});
+      }
+    }
+  });
+
+  api?.onState(st=>{
+    render(st);
+    if(st?.__focusInput)promptEl.focus();
+  });
+  void api?.call({action:'state'}).then(r=>{if(r?.ok)render(r.data);promptEl.focus();});
+</script>
+</body>
+</html>

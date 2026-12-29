@@ -119,6 +119,7 @@
     "creation-bundle.js",
     "cua.js",
     "cua-runtime.js",
+    "skydive.js",
     "weixin-api.js",
     "weixin-login.js",
     "cua-admission.js",

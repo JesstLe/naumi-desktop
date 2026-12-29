@@ -7,8 +7,13 @@ import {resolveDesktopRuntime,desktopSkillConfig,CUA_VERSION} from './desktop-ru
 
 const number={type:'number'},integer={type:'integer'};
 export const cuaSchema={type:'object',additionalProperties:false,required:['action'],properties:{action:{type:'string',enum:['status','list_windows','observe','click','double_click','right_click','type_text','press_key','hotkey','scroll','drag','release']},pid:integer,window_id:integer,app:{type:'string'},observationId:{type:'string'},x:number,y:number,from_x:number,from_y:number,to_x:number,to_y:number,text:{type:'string'},key:{type:'string'},keys:{type:'array',items:{type:'string'}},direction:{type:'string',enum:['up','down','left','right']},amount:{type:'integer'},button:{type:'string',enum:['left','right','middle']},count:{type:'integer'},duration_ms:{type:'integer'},delivery_mode:{type:'string',enum:['background','foreground']}}};
+let latestCuaRuntime=null;
+export function getLatestCuaRuntime(){return latestCuaRuntime;}
 export function installCua(ctx,{runtime=new CuaRuntime(),resolve=resolveDesktopRuntime}={}){
  return ctx.inject(['tools','skills','agents','webServer','connection'],scope=>{
+  latestCuaRuntime=runtime;
+  scope.provide?.('naumiCuaRuntime',runtime);
+  scope.effect(()=>()=>{if(latestCuaRuntime===runtime)latestCuaRuntime=null;});
   scope.plugin(filesystemSkills,desktopSkillConfig());
   const definition=createMcpToolDefinition(scope,{name:'naumi_cua',rawName:'naumi_cua',description:'Operate the desktop with screenshot-grounded CUA. status, list_windows, then observe. Use the returned one-use observationId and screenshot coordinates; every action returns a fresh screenshot which must be inspected. One Session owns the desktop until release/expiry. Do not replay an uncertain action. No shell, DOM or accessibility actions in this tool.',inputSchema:cuaSchema,call:async(args,exec)=>{
    const id=exec.agent?.id;if(!id)throw Error('CUA_SESSION_REQUIRED');
