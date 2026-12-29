@@ -1,4 +1,5 @@
 import {registerPaletteAction} from './command-palette-model.js';
+import {openSessionInSideChat} from './side-chat-model.js';
 import {
   WORKSPACE_TOOLS_ID,
   WORKSPACE_TOOLS_KIND,
@@ -8,6 +9,7 @@ import {
   diffApi,
   checkpointsApi,
   scriptsApi,
+  worktreesApi,
   workspaceToolsErrorLabel,
 } from './workspace-tools-model.js';
 
@@ -95,6 +97,16 @@ function mountWorkspaceTools(ctx,React){
     order:32,
     when:({sessionId})=>Boolean(sessionId),
     run:()=>openWorkspaceTools('scripts'),
+  }));
+  add(registerPaletteAction({
+    id:'workspace-worktrees',
+    title:'在独立 Git Worktree 中新建隔离线程',
+    subtitle:'为并行开发创建独立分支目录，互不干扰并在主区或侧聊打开',
+    keywords:['worktree','branch','isolate','git','隔离','分支','并行'],
+    icon:'branch',
+    order:33,
+    when:({sessionId})=>Boolean(sessionId),
+    run:()=>openWorkspaceTools('worktrees'),
   }));
 
   // ── Sub-view 1: Inline Diff Review & One-Click Git Commit/PR ──
@@ -570,6 +582,165 @@ function mountWorkspaceTools(ctx,React){
     );
   }
 
+  // ── Sub-view 4: Per-Thread Isolated Git Worktrees ──
+  function WorktreesView({sessionId}){
+    const [data,setData]=useState(null);
+    const [loading,setLoading]=useState(true);
+    const [branchName,setBranchName]=useState('');
+    const [busy,setBusy]=useState(false);
+    const [confirmRemove,setConfirmRemove]=useState(null); // { path, dirtyCount }
+    const [notice,setNotice]=useState('');
+    const [error,setError]=useState('');
+
+    const refresh=async()=>{
+      setLoading(true);setError('');
+      try{
+        setData(await worktreesApi.list(sessionId));
+      }catch(err){
+        setError(workspaceToolsErrorLabel(err));
+      }finally{
+        setLoading(false);
+      }
+    };
+    useEffect(()=>{void refresh();},[sessionId]);
+
+    const openWorktreeSession=async(worktreePath,placement='side')=>{
+      const workspacesSvc=ctx.get?.('workspaces');
+      let workspaceId='';
+      if(workspacesSvc?.create){
+        const createdWs=await workspacesSvc.create({path:worktreePath});
+        workspaceId=createdWs?.workspaceId??createdWs?.workspace?.workspaceId??'';
+      }
+      const newSessionId=await ctx.sessions.create(workspaceId?{workspaceId}:{cwd:worktreePath});
+      if(placement==='side'){
+        openSessionInSideChat(ctx,newSessionId);
+      }else{
+        ctx.layout.beginNavigation?.();
+        ctx.uiWorkspace.openSession(newSessionId);
+      }
+      return newSessionId;
+    };
+
+    const handleCreate=async placement=>{
+      if(busy)return;
+      setBusy(true);setError('');setNotice('');
+      try{
+        const created=await worktreesApi.create({sessionId,branchName:branchName.trim()});
+        setBranchName('');
+        await openWorktreeSession(created.worktreePath,placement);
+        setNotice(`已创建隔离分支 ${created.branch} 并在${placement==='side'?'右侧侧聊':'主对话区'}打开`);
+        await refresh();
+      }catch(err){
+        setError(workspaceToolsErrorLabel(err));
+      }finally{
+        setBusy(false);
+      }
+    };
+
+    const handleOpenExisting=async(wt,placement)=>{
+      if(busy)return;
+      setBusy(true);setError('');
+      try{
+        await openWorktreeSession(wt.path,placement);
+        setNotice(`已在${placement==='side'?'右侧侧聊':'主对话区'}打开分支 ${wt.branch}`);
+      }catch(err){
+        setError(workspaceToolsErrorLabel(err));
+      }finally{
+        setBusy(false);
+      }
+    };
+
+    const handleRemove=async(wt,{force=false}={})=>{
+      setBusy(true);setError('');setNotice('');
+      try{
+        const res=await worktreesApi.remove({
+          sessionId,
+          worktreePath:wt.path,
+          force,
+          deleteBranch:false,
+        });
+        setConfirmRemove(null);
+        setNotice(`已清理隔离工作区 ${wt.branch}（分支保留在本地仓库）`);
+        if(res?.ok)await refresh();
+      }catch(err){
+        if(err?.code==='WORKTREE_DIRTY_CONFIRM_REQUIRED'){
+          setConfirmRemove({path:wt.path,dirtyCount:wt.dirtyCount||1});
+        }else{
+          setError(workspaceToolsErrorLabel(err));
+        }
+      }finally{
+        setBusy(false);
+      }
+    };
+
+    if(loading&&!data)return h('div',{className:'naumi-wt-empty',role:'status'},'正在读取 Git Worktree 列表…');
+    if(data&&!data.isGitRepo){
+      return h('div',{className:'naumi-wt-empty'},
+        h('strong',null,'当前目录不是 Git 仓库'),
+        h('p',null,'请在 Git 项目中使用独立 Worktree，为不同线程隔离分支与磁盘文件。'),
+      );
+    }
+
+    const list=data?.worktrees??[];
+    return h('div',{className:'naumi-wt-pane'},
+      h('div',{className:'naumi-wt-meta-bar'},
+        h('span',{className:'naumi-wt-branch'},
+          h(ToolIcon,{name:'branch',size:13}),
+          data?.currentBranch||'HEAD',
+          data?.isIsolatedWorktree&&h('em',{className:'naumi-wt-iso-tag'},'隔离中'),
+        ),
+        h('span',{className:'naumi-wt-stat'},`共 ${list.length} 个工作区`),
+        h('button',{type:'button',className:'naumi-wt-icon-btn',title:'刷新 Worktree',disabled:loading,onClick:()=>void refresh()},h(ToolIcon,{name:'refresh',size:13})),
+      ),
+      notice&&h('div',{className:'naumi-wt-notice',role:'status'},notice),
+      error&&h('div',{className:'naumi-wt-error',role:'alert'},error),
+      h('div',{className:'naumi-wt-create-box'},
+        h('input',{
+          type:'text',
+          placeholder:'可选分支名（留空自动生成 naumi/wt-...）',
+          value:branchName,
+          maxLength:80,
+          disabled:busy,
+          onChange:e=>setBranchName(e.target.value),
+        }),
+        h('div',{className:'naumi-wt-create-actions'},
+          h('button',{type:'button',className:'naumi-wt-primary',disabled:busy,onClick:()=>void handleCreate('side')},busy?'创建中…':'新建并在侧聊打开'),
+          h('button',{type:'button',className:'naumi-wt-ghost',disabled:busy,onClick:()=>void handleCreate('main')},'在主区打开'),
+        ),
+      ),
+      h('div',{className:'naumi-wt-list'},
+        list.map(wt=>h('article',{key:wt.path,className:'naumi-wt-card'+(wt.isCurrent?' is-current':''),'data-worktree-branch':wt.branch},
+          h('div',{className:'naumi-wt-card-head'},
+            h('strong',null,wt.branch),
+            wt.isMain&&h('span',{className:'naumi-wt-tag is-main'},'主目录'),
+            !wt.isMain&&wt.isManaged&&h('span',{className:'naumi-wt-tag is-managed'},'独立隔离'),
+            wt.isCurrent&&h('span',{className:'naumi-wt-tag is-current'},'当前会话'),
+            wt.dirtyCount>0&&h('span',{className:'naumi-wt-tag is-dirty'},`${wt.dirtyCount} 改动`),
+          ),
+          h('code',{className:'naumi-wt-path',title:wt.path},wt.path),
+          confirmRemove?.path===wt.path
+            ?h('div',{className:'naumi-wt-cp-confirm'},
+              h('span',null,`该 Worktree 有 ${confirmRemove.dirtyCount} 处未提交改动，确认强制清理？`),
+              h('div',{className:'naumi-wt-cp-actions'},
+                h('button',{type:'button',className:'naumi-wt-stop',disabled:busy,onClick:()=>void handleRemove(wt,{force:true})},'确认强制清理'),
+                h('button',{type:'button',className:'naumi-wt-ghost',disabled:busy,onClick:()=>setConfirmRemove(null)},'取消'),
+              ),
+            )
+            :h('div',{className:'naumi-wt-cp-actions'},
+              !wt.isCurrent&&h('button',{type:'button',className:'naumi-wt-ghost',disabled:busy,onClick:()=>void handleOpenExisting(wt,'side')},'侧聊打开'),
+              !wt.isCurrent&&h('button',{type:'button',className:'naumi-wt-ghost',disabled:busy,onClick:()=>void handleOpenExisting(wt,'main')},'主区打开'),
+              wt.isManaged&&!wt.isCurrent&&h('button',{
+                type:'button',
+                className:'naumi-wt-row-btn',
+                disabled:busy,
+                onClick:()=>void handleRemove(wt,{force:false}),
+              },'清理'),
+            ),
+        )),
+      ),
+    );
+  }
+
   // Main right-sidebar tab component
   function WorkspaceToolsTab({sessionId,useTabInfo}){
     const {tab}=useTabInfo();
@@ -578,13 +749,13 @@ function mountWorkspaceTools(ctx,React){
 
     useEffect(()=>{
       const p=tab?.navigation?.params?.subTab;
-      if(p&&['diff','checkpoints','scripts'].includes(p))setSubTab(p);
+      if(p&&['diff','checkpoints','scripts','worktrees'].includes(p))setSubTab(p);
     },[tab?.navigation?.revision]);
 
     useEffect(()=>{
       const onSwitch=e=>{
         const next=e?.detail?.subTab;
-        if(next&&['diff','checkpoints','scripts'].includes(next))setSubTab(next);
+        if(next&&['diff','checkpoints','scripts','worktrees'].includes(next))setSubTab(next);
       };
       window.addEventListener(WORKSPACE_TOOLS_SWITCH_EVENT,onSwitch);
       return()=>window.removeEventListener(WORKSPACE_TOOLS_SWITCH_EVENT,onSwitch);
@@ -593,9 +764,10 @@ function mountWorkspaceTools(ctx,React){
     return h('section',{className:'naumi-wt-root','data-naumi-workspace-tools':'true','data-active-subtab':subTab},
       h('nav',{className:'naumi-wt-tabs',role:'tablist','aria-label':'工作区工具'},
         ...[
-          ['diff','变更审阅','diff'],
+          ['diff','变更','diff'],
           ['checkpoints','检查点','checkpoint'],
-          ['scripts','快捷脚本','script'],
+          ['scripts','脚本','script'],
+          ['worktrees','隔离分支','branch'],
         ].map(([id,label,iconName])=>h('button',{
           key:id,
           type:'button',
@@ -609,6 +781,7 @@ function mountWorkspaceTools(ctx,React){
         subTab==='diff'&&h(DiffView,{sessionId}),
         subTab==='checkpoints'&&h(CheckpointsView,{sessionId}),
         subTab==='scripts'&&h(ScriptsView,{sessionId}),
+        subTab==='worktrees'&&h(WorktreesView,{sessionId}),
       ),
     );
   }

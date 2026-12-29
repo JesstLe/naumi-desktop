@@ -527,3 +527,76 @@
   font-size:11px;
   font-weight:600;
 }
+
+/* Isolated Git Worktrees */
+.naumi-wt-iso-tag{
+  font-style:normal;
+  font-size:10px;
+  padding:0 5px;
+  border-radius:999px;
+  background:#6d55ad;
+  color:#fff;
+  margin-left:3px;
+}
+.naumi-wt-create-box{
+  margin:10px 12px 0;
+  padding:10px;
+  border:1px solid #e3ddf2;
+  border-radius:10px;
+  background:#faf8fe;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  flex:none;
+}
+.naumi-wt-create-box input{
+  height:31px;
+  padding:0 10px;
+  border:1px solid #dfe3ef;
+  border-radius:7px;
+  background:#fff;
+  font:inherit;
+  font-size:12px;
+  outline:none;
+}
+.naumi-wt-create-box input:focus{border-color:#8a74c4;}
+.naumi-wt-create-actions{display:flex;gap:6px;flex-wrap:wrap;}
+.naumi-wt-list{
+  flex:1;
+  min-height:0;
+  overflow:auto;
+  padding:10px 12px;
+  display:flex;
+  flex-direction:column;
+  gap:9px;
+}
+.naumi-wt-card{
+  padding:10px 12px;
+  border:1px solid #e7eaf2;
+  border-radius:10px;
+  background:#fff;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+.naumi-wt-card.is-current{border-color:#cabceb;background:#fcfaff;}
+.naumi-wt-card-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.naumi-wt-card-head strong{font-size:12.5px;color:#272f44;}
+.naumi-wt-tag{
+  padding:1px 6px;
+  border-radius:999px;
+  font-size:10.5px;
+  font-weight:500;
+}
+.naumi-wt-tag.is-main{background:#eff2f8;color:#5a647c;}
+.naumi-wt-tag.is-managed{background:#efeaf9;color:#5d4399;}
+.naumi-wt-tag.is-current{background:#e7f6ee;color:#1e7848;}
+.naumi-wt-tag.is-dirty{background:#fff4e5;color:#a05c0d;}
+.naumi-wt-path{
+  display:block;
+  font:11px/1.4 ui-monospace,Consolas,monospace;
+  color:#798299;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}

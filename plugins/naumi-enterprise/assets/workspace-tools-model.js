@@ -92,6 +92,16 @@ export const scriptsApi={
   }),
 };
 
+export const worktreesApi={
+  list:(sessionId,opts)=>jsonRequest('/naumi/worktrees?sessionId='+encodeURIComponent(sessionId),opts),
+  create:(payload,opts)=>jsonRequest('/naumi/worktrees/create',{
+    ...opts,method:'POST',headers:{'x-naumi-worktrees':'1'},body:payload,
+  }),
+  remove:(payload,opts)=>jsonRequest('/naumi/worktrees/remove',{
+    ...opts,method:'POST',headers:{'x-naumi-worktrees':'1'},body:payload,
+  }),
+};
+
 export function workspaceToolsErrorLabel(err){
   const code=err?.code??err?.message??'';
   const map={
@@ -103,6 +113,12 @@ export function workspaceToolsErrorLabel(err){
     CHECKPOINT_NO_SAFETY_SNAPSHOT:'没有可撤销的文件回滚记录。',
     SCRIPTS_NOT_FOUND:'未找到该脚本，请刷新后重试。',
     SCRIPTS_LIMIT_EXCEEDED:'自定义脚本数量已达上限。',
+    WORKTREE_NOT_GIT_REPO:'当前目录不是 Git 仓库，无法创建独立 Worktree。',
+    WORKTREE_INVALID_BRANCH:'分支名格式无效（不能包含空格、.. 或以 - 开头）。',
+    WORKTREE_BRANCH_EXISTS:'同名分支已存在，请换一个分支名。',
+    WORKTREE_NO_COMMITS:'当前仓库尚未有初始提交，请先至少完成一次 Git Commit。',
+    WORKTREE_DIRTY_CONFIRM_REQUIRED:'该 Worktree 仍有未提交改动，确认后再强制清理。',
+    WORKTREE_REMOVE_FORBIDDEN:'仅允许清理 Naumi 创建在 .naumi-worktrees 内的隔离工作区。',
   };
   return map[code]||'操作未完成，请刷新后重试。';
 }

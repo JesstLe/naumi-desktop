@@ -6,6 +6,7 @@ import {IM_PLATFORMS,platformEnvironment} from './im-platforms.js';
 import {validateFiles} from './bot-deliverables.js';
 import {IMInteractions} from './im-interactions.js';
 import {WeixinLogin} from './weixin-login.js';
+import {isStatusCommand,formatRemoteProgressReport,selectDesktopApprovalTarget} from './im-remote.js';
 
 const id=z.string().min(1).max(200).refine(v=>!/[\u0000-\u001f\u007f]/.test(v));
 const target=z.object({kind:z.enum(['bot','group']),id}).strict();
@@ -16,6 +17,7 @@ const schema=z.discriminatedUnion('action',[
   z.object({action:z.literal('check'),...base,id:z.uuid()}).strict(),
   z.object({action:z.literal('pair'),...base,connectionId:z.uuid(),chatKind:z.enum(['direct','group']),target}).strict(),
   z.object({action:z.literal('binding'),...base,id:z.uuid(),active:z.boolean(),users:z.array(id).min(1).max(100)}).strict(),
+  z.object({action:z.literal('binding-alerts'),...base,id:z.uuid(),forwardDesktopApprovals:z.boolean()}).strict(),
   z.object({action:z.literal('resolve'),...base,id:z.uuid(),received:z.boolean(),confirm:z.literal(true)}).strict(),
 ]);
 const incoming=z.object({chat:z.object({key:id,kind:z.enum(['direct','group']),title:z.string().max(500).optional()}),sender:z.object({id,name:z.string().optional()}),messageId:id,text:z.string().max(8000),mentioned:z.boolean().optional(),threadId:z.string().optional(),unsupported:z.boolean().optional(),images:z.array(z.object({mediaType:z.enum(['image/png','image/jpeg','image/webp','image/gif']),data:z.string().max(7*1024*1024)})).max(4).default([]),files:z.array(z.unknown()).max(0).optional()});
@@ -71,6 +73,11 @@ export class IMService{
       if(p.active&&!b.active)fail('IM_PAIR_REQUIRED');
       const c=this.store.connection(b.connectionId);if(c?.platform==='weixin'&&JSON.stringify(p.users)!==JSON.stringify([c.ownerUserId]))fail('IM_WEIXIN_OWNER_ONLY');
       this.store.configure(p.expectedRevision,()=>this.store.saveBinding({...b,active:p.active,users:[...new Set(p.users)],revision:b.revision+1}));this.expireInvalid();
+    }else if(p.action==='binding-alerts'){
+      const b=this.store.binding(p.id);if(!b)fail('IM_NOT_FOUND');
+      if(!b.active)fail('IM_PAIR_REQUIRED');
+      if(b.chat?.kind!=='direct')fail('IM_DIRECT_BINDING_REQUIRED');
+      this.store.configure(p.expectedRevision,()=>this.store.saveBinding({...b,forwardDesktopApprovals:p.forwardDesktopApprovals}));
     }else if(p.action==='resolve'){
       const row=this.store.output(p.id);if(!row||!['unknown','failed'].includes(row.state))fail('IM_NOT_FOUND');
       this.store.configure(p.expectedRevision,()=>this.store.updateOutput(p.id,{state:p.received?'sent':'queued',error:null,nextAt:0,resolvedBy:'owner',resolvedAt:new Date().toISOString()}));
@@ -127,6 +134,7 @@ export class IMService{
         if(['queued','dispatching'].includes(input.state)){
           if(input.text.trim()==='/stop'){await this.stop(input);this.store.updateInput(input.id,{state:'settled'});continue;}
           if(input.text.trim().startsWith('/answer ')){await this.interactions.text(input);this.store.updateInput(input.id,{state:'settled'});continue;}
+          if(isStatusCommand(input.text)){this.reportStatus(input);this.store.updateInput(input.id,{state:'settled'});continue;}
           this.store.updateInput(input.id,{state:'dispatching'});
           if(input.target.kind==='bot'){
             const bot=this.directory.list().bots.find(b=>b.id===input.target.id&&b.status==='active');if(!bot)fail('IM_BOT_NOT_FOUND');
@@ -160,6 +168,22 @@ export class IMService{
       }
     }
     await this.tasks();this.expireInvalid();await this.delivery.pump();
+  }
+  reportStatus(input){
+    const doc=this.getTasks()?.store.read?.();
+    const bots=this.directory.list?.().bots??[];
+    const agents=this.ctx?.agents?.list?.()??[];
+    const openInteractions=this.store.interactions().filter(i=>i.state==='open'&&i.expires>=Date.now()&&this.store.valid(i));
+    const report=formatRemoteProgressReport({
+      tasks:doc?.tasks??[],
+      bots,
+      agents,
+      openInteractions,
+    });
+    this.delivery.text(input,'status:'+input.id,report);
+  }
+  desktopApprovalTarget(){
+    return selectDesktopApprovalTarget(this.store);
   }
   async stop(input){
     const candidates=this.store.inputs(['dispatching','accepted']).filter(v=>v.id!==input.id&&v.bindingId===input.bindingId&&v.bindingRevision===input.bindingRevision&&v.userId===input.userId);
