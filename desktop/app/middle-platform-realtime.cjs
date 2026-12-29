@@ -49,7 +49,7 @@ class MiddlePlatformRealtimeClient {
     getAuth,
     deviceId,
     deviceName = os.hostname(),
-    clientVersion = '0.4.45',
+    clientVersion = '0.4.46',
     onCommand,
     onModelsUpdated = null,
     reportStorage,
@@ -64,7 +64,7 @@ class MiddlePlatformRealtimeClient {
     this.getAuth = getAuth;
     this.deviceId = String(deviceId || '').trim();
     this.deviceName = String(deviceName || 'Naumi-Desktop').slice(0, 96);
-    this.clientVersion = String(clientVersion || '0.4.45').slice(0, 32);
+    this.clientVersion = String(clientVersion || '0.4.46').slice(0, 32);
     this.onCommand = onCommand;
     this.onModelsUpdated = onModelsUpdated;
     this.canExecute = canExecute;
