@@ -784,6 +784,7 @@ export class MultiHarnessService{
         cwd,
         prompt:effectivePrompt,
         model:effectiveModel,
+        reasoningEffort:options.reasoningEffort,
         sessionId,
         remoteSessionId:existingRemoteId,
         permissionMode,

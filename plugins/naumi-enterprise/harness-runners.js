@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {resolveCliLaunch} from './harness-catalog.js';
 import {runAcpTurn,killProcessTree} from './harness-acp.js';
+import {resolveAccountModelReasoning} from './model-reasoning.js';
 
 function sessionHash(id){
   return createHash('sha256').update(String(id||'default')).digest('hex').slice(0,16);
@@ -131,6 +132,7 @@ async function ensurePiConfigDir(runtimeRoot,sessionId,bridgeInfo,model){
   const root=path.join(runtimeRoot,'pi',sessionHash(sessionId));
   const sessionDir=path.join(root,'sessions');
   await fs.mkdir(sessionDir,{recursive:true});
+  const resolved=resolveAccountModelReasoning({api:'openai-completions',wireModel:model,model:{id:model,reasoning:true}});
   const modelsJson={
     providers:{
       'naumi-shared':{
@@ -140,7 +142,8 @@ async function ensurePiConfigDir(runtimeRoot,sessionId,bridgeInfo,model){
         models:[{
           id:model,
           name:model,
-          reasoning:true,
+          reasoning:resolved.reasoning,
+          ...(resolved.thinkingLevelMap?{thinkingLevelMap:resolved.thinkingLevelMap}:{}),
           input:['text','image'],
           contextWindow:128000,
           maxTokens:16384,
@@ -156,6 +159,7 @@ async function ensureOmpConfigDir(runtimeRoot,sessionId,bridgeInfo,model){
   const root=path.join(runtimeRoot,'omp',sessionHash(sessionId));
   const sessionDir=path.join(root,'sessions');
   await fs.mkdir(sessionDir,{recursive:true});
+  const resolved=resolveAccountModelReasoning({api:'openai-completions',wireModel:model,model:{id:model,reasoning:true}});
   const safeModel=JSON.stringify(model);
   const modelsYml=[
     'providers:',
@@ -166,7 +170,7 @@ async function ensureOmpConfigDir(runtimeRoot,sessionId,bridgeInfo,model){
     '    models:',
     `      - id: ${safeModel}`,
     `        name: ${safeModel}`,
-    '        reasoning: true',
+    `        reasoning: ${resolved.reasoning}`,
     '        contextWindow: 128000',
     '        maxTokens: 16384',
     '',
@@ -178,7 +182,7 @@ async function ensureOmpConfigDir(runtimeRoot,sessionId,bridgeInfo,model){
         baseUrl:`${bridgeInfo.baseUrl}/v1`,
         api:'openai-completions',
         apiKey:'$NAUMI_HARNESS_API_KEY',
-        models:[{id:model,name:model,reasoning:true,input:['text','image'],contextWindow:128000,maxTokens:16384}],
+        models:[{id:model,name:model,reasoning:resolved.reasoning,...(resolved.thinkingLevelMap?{thinkingLevelMap:resolved.thinkingLevelMap}:{}),input:['text','image'],contextWindow:128000,maxTokens:16384}],
       },
     },
   },null,2),'utf8');
@@ -232,9 +236,13 @@ async function ensureGeminiConfigDir(runtimeRoot,sessionId){
 
 /** 1. Claude Code CLI (`claude -p --output-format stream-json --verbose --include-partial-messages`) */
 async function* runClaudeTurn(opts){
-  const {launch,cwd,prompt,model,sessionId,remoteSessionId,permissionMode,authMode,bridgeInfo,runtimeRoot,extraArgs=[],signal}=opts;
+  const {launch,cwd,prompt,model,reasoningEffort,sessionId,remoteSessionId,permissionMode,authMode,bridgeInfo,runtimeRoot,extraArgs=[],signal}=opts;
   const args=['-p','--output-format','stream-json','--verbose','--include-partial-messages'];
   if(remoteSessionId)args.push('--resume',remoteSessionId);
+  if(typeof reasoningEffort==='string'&&reasoningEffort&&reasoningEffort!=='off'){
+    const claudeEffort=reasoningEffort==='minimal'?'low':reasoningEffort;
+    if(['low','medium','high','xhigh','max'].includes(claudeEffort))args.push('--effort',claudeEffort);
+  }
 
   const env=cleanRuntimeEnv(process.env,launch.env,authMode==='shared'&&Boolean(bridgeInfo));
   if(authMode==='shared'&&bridgeInfo){
@@ -328,7 +336,7 @@ async function* runClaudeTurn(opts){
 
 /** 2. Codex CLI (`codex exec --json --skip-git-repo-check ... -`) */
 async function* runCodexTurn(opts){
-  const {launch,cwd,prompt,model,remoteSessionId,permissionMode,authMode,bridgeInfo,extraArgs=[],signal}=opts;
+  const {launch,cwd,prompt,model,reasoningEffort,remoteSessionId,permissionMode,authMode,bridgeInfo,extraArgs=[],signal}=opts;
   const args=['exec'];
   if(remoteSessionId){
     args.push('resume',remoteSessionId);
@@ -336,6 +344,10 @@ async function* runCodexTurn(opts){
   args.push('--json','--skip-git-repo-check');
   if(!remoteSessionId)args.push('-C',cwd);
   if(model)args.push('--model',model);
+  if(typeof reasoningEffort==='string'&&reasoningEffort){
+    const codexEffort=reasoningEffort==='off'?'none':reasoningEffort;
+    if(['none','minimal','low','medium','high','xhigh','max'].includes(codexEffort))args.push('--effort',codexEffort);
+  }
 
   if(permissionMode==='bypass'){
     args.push('--dangerously-bypass-approvals-and-sandbox');
@@ -475,7 +487,7 @@ async function* parsePiStyleStream(child,signal){
 
 /** 3. Pi Coding Agent (`pi --mode json -p ...`) */
 async function* runPiTurn(opts){
-  const {launch,cwd,prompt,model,sessionId,remoteSessionId,permissionMode,authMode,bridgeInfo,runtimeRoot,extraArgs=[],signal}=opts;
+  const {launch,cwd,prompt,model,reasoningEffort,sessionId,remoteSessionId,permissionMode,authMode,bridgeInfo,runtimeRoot,extraArgs=[],signal}=opts;
   const env=cleanRuntimeEnv(process.env,launch.env,authMode==='shared'&&Boolean(bridgeInfo));
   const args=['--mode','json','-p'];
   const effectiveModel=model||'default';
@@ -487,6 +499,9 @@ async function* runPiTurn(opts){
     args.push('--agent-dir',agentDir,'--session-dir',sessionDir,'--provider','naumi-shared','--model',effectiveModel);
   }else if(model){
     args.push('--model',model);
+  }
+  if(typeof reasoningEffort==='string'&&['off','minimal','low','medium','high','xhigh','max'].includes(reasoningEffort)){
+    args.push('--thinking',reasoningEffort);
   }
 
   const piSessionKey=remoteSessionId||`naumi-${sessionHash(sessionId)}`;
@@ -505,7 +520,7 @@ async function* runPiTurn(opts){
 
 /** 4. OMP / Oh My Pi (`omp --mode json -p ...`) */
 async function* runOmpTurn(opts){
-  const {launch,cwd,prompt,model,sessionId,remoteSessionId,permissionMode,authMode,bridgeInfo,runtimeRoot,extraArgs=[],signal}=opts;
+  const {launch,cwd,prompt,model,reasoningEffort,sessionId,remoteSessionId,permissionMode,authMode,bridgeInfo,runtimeRoot,extraArgs=[],signal}=opts;
   const env=cleanRuntimeEnv(process.env,launch.env,authMode==='shared'&&Boolean(bridgeInfo));
   const args=['--mode','json','-p','--cwd',cwd,'--no-pty','--no-title'];
   const effectiveModel=model||'default';
@@ -519,6 +534,9 @@ async function* runOmpTurn(opts){
     args.push('--session-dir',sessionDir,'--provider','naumi-shared','--model',`naumi-shared/${effectiveModel}`);
   }else if(model){
     args.push('--model',model);
+  }
+  if(typeof reasoningEffort==='string'&&['off','minimal','low','medium','high','xhigh','max'].includes(reasoningEffort)){
+    args.push(`--thinking=${reasoningEffort}`);
   }
 
   if(remoteSessionId)args.push('--resume',remoteSessionId);

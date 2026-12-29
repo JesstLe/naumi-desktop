@@ -2,9 +2,11 @@ import {z} from 'zod';
 import {BlockAssembler,createUserMessage} from '@deepseek-ai/dsh-llm';
 
 function selectLowestReasoningEffort(model){
-  const efforts=Array.isArray(model?.reasoningEfforts)?model.reasoningEfforts:[];
+  const nativeEfforts=Array.isArray(model?.reasoning?.efforts)?model.reasoning.efforts.map(e=>e?.id).filter(Boolean):[];
+  const legacyEfforts=Array.isArray(model?.reasoningEfforts)?model.reasoningEfforts:[];
+  const efforts=nativeEfforts.length?nativeEfforts:legacyEfforts;
   if(!efforts.length)return undefined;
-  return ['none','minimal','low'].find(e=>efforts.includes(e))??efforts[0];
+  return ['off','none','minimal','low'].find(e=>efforts.includes(e))??efforts[0];
 }
 
 const MAX_BODY_BYTES=16384;

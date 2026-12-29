@@ -9,6 +9,7 @@ import {openAICompletionsApi} from '@earendil-works/pi-ai/api/openai-completions
 import {openAIResponsesApi} from '@earendil-works/pi-ai/api/openai-responses.lazy';
 import {anthropicMessagesApi} from '@earendil-works/pi-ai/api/anthropic-messages.lazy';
 import {providerOutputOptions,OUTPUT_POLICY} from './model-output-policy.js';
+import {resolveAccountModelReasoning,supportedThinkingLevels} from './model-reasoning.js';
 import {ModelRequestTrace} from './model-request-trace.js';
 export const NO_RETRY=resolveRetryPolicy({mode:'normal',maxRetries:0},'naumi-account-models-none');
 export const ACCOUNT_RETRY_POLICY=resolveRetryPolicy({
@@ -54,13 +55,26 @@ function classifyRefreshError(error){
  }
  return new LlmError(REFRESH_ERROR_MESSAGES.ACCOUNT_MODEL_UNAVAILABLE,'ACCOUNT_MODEL_UNAVAILABLE',{cause:error});
 }
+export function sanitizeReasoningSelection(routes,selection){
+ if(!selection?.reasoningEffort||!Array.isArray(routes))return selection;
+ const route=routes.find(r=>r.provider===selection.provider&&r.model?.id===selection.model);
+ if(!route)return selection;
+ const resolved=resolveAccountModelReasoning(route);
+ const supported=supportedThinkingLevels({reasoning:resolved.reasoning,thinkingLevelMap:resolved.thinkingLevelMap});
+ if(supported.includes(selection.reasoningEffort))return selection;
+ return {provider:selection.provider,model:selection.model};
+}
 export function accountProfiles(value,_retiredProxy,outputPolicy,retryPolicy=ACCOUNT_RETRY_POLICY){
- return new Map(value.routes.map(r=>{const m={...r.model,provider:r.provider,baseUrl:r.baseURL,api:r.api,reasoning:r.model.reasoning??false,cost:r.model.cost??{input:0,output:0,cacheRead:0,cacheWrite:0}},api=({'openai-completions':openAICompletionsApi,'openai-responses':openAIResponsesApi,'anthropic-messages':anthropicMessagesApi})[r.api];
- if(!api)fail('ACCOUNT_MODEL_PROTOCOL_INVALID');
- const native=api(),dispatch=model=>r.wireModel?{...model,id:r.wireModel}:model,options=v=>providerOutputOptions(r.api,v,outputPolicy);
- const transport=r.wireModel||outputPolicy?{...native,stream:(model,context,v)=>native.stream(dispatch(model),context,options(v)),streamSimple:(model,context,v)=>native.streamSimple(dispatch(model),context,options(v))}:native;
- const piProvider=createProvider({id:r.provider,name:r.group,baseUrl:r.baseURL,models:[m],auth:{apiKey:envApiKeyAuth('Naumi account credential',[])},api:transport});
- return[r.provider,{provider:r.provider,displayName:r.group,api:r.api,baseURL:r.baseURL,streamIdleTimeoutMs:300000,maxRequestImageBytes:8*1024*1024,maxRequestImages:15,imageOffloadCountQuantum:5,requestImagePixelBudget:4194304,requestImageMaxBytes:1048576,retryPolicy,piProvider,modelErrors:new Map(),configuredMaxTokens:new Map(outputPolicy===OUTPUT_POLICY&&['openai-completions','openai-responses'].includes(r.api)?[]:[[m.id,m.maxTokens]])}];}));
+ return new Map(value.routes.map(r=>{
+  const resolvedReasoning=resolveAccountModelReasoning(r);
+  const m={...r.model,provider:r.provider,baseUrl:r.baseURL,api:r.api,reasoning:resolvedReasoning.reasoning,...(resolvedReasoning.thinkingLevelMap?{thinkingLevelMap:resolvedReasoning.thinkingLevelMap}:{}),...(resolvedReasoning.compat?{compat:resolvedReasoning.compat}:{}),cost:r.model.cost??{input:0,output:0,cacheRead:0,cacheWrite:0}};
+  const api=({'openai-completions':openAICompletionsApi,'openai-responses':openAIResponsesApi,'anthropic-messages':anthropicMessagesApi})[r.api];
+  if(!api)fail('ACCOUNT_MODEL_PROTOCOL_INVALID');
+  const native=api(),dispatch=model=>r.wireModel?{...model,id:r.wireModel}:model,options=v=>providerOutputOptions(r.api,v,outputPolicy);
+  const transport=r.wireModel||outputPolicy?{...native,stream:(model,context,v)=>native.stream(dispatch(model),context,options(v)),streamSimple:(model,context,v)=>native.streamSimple(dispatch(model),context,options(v))}:native;
+  const piProvider=createProvider({id:r.provider,name:r.group,baseUrl:r.baseURL,models:[m],auth:{apiKey:envApiKeyAuth('Naumi account credential',[])},api:transport});
+  return[r.provider,{provider:r.provider,displayName:r.group,api:r.api,baseURL:r.baseURL,...(resolvedReasoning.preserveReasoningDefault?{preserveReasoningDefault:true}:{}),streamIdleTimeoutMs:300000,maxRequestImageBytes:8*1024*1024,maxRequestImages:15,imageOffloadCountQuantum:5,requestImagePixelBudget:4194304,requestImageMaxBytes:1048576,retryPolicy,piProvider,modelErrors:new Map(),configuredMaxTokens:new Map(outputPolicy===OUTPUT_POLICY&&['openai-completions','openai-responses'].includes(r.api)?[]:[[m.id,m.maxTokens]])}];
+ }));
 }
 export class AccountModels{
  constructor({initial,home,request=fetch,clock=Date.now,onChange=()=>{},retryDelays=[400,1200],refreshTimeoutMs=20000,outageCooldownMs=5*60*1000}){Object.assign(this,{value:initial,home,request,clock,onChange,retryDelays,refreshTimeoutMs,outageCooldownMs});this.flight=null;this.enabled=true;this.lastRefresh=clock();this.lastFailedRefresh=0;this.lastSignalStamp=0;this.recovery=initial?.recovery??null;this.retired=initial?.recovery?.retired??[];this.trace=home&&initial?.mode==='middle-platform-newapi'?new ModelRequestTrace({home,client:this}):null;}
@@ -80,7 +94,11 @@ export class AccountModels{
  }
  select(agent){
   const v=agent.model.current();
-  if(this.allowed(v))return;
+  if(this.allowed(v)){
+   const cleaned=sanitizeReasoningSelection(this.value.routes,v);
+   if(cleaned!==v)agent.model.select(cleaned);
+   return;
+  }
   const selected=this.resolveSelection(v);
   if(!selected)return;
   const retired=this.retired.find(r=>r.provider===v?.provider&&r.model===v?.model);
@@ -199,7 +217,7 @@ export function installAccountModels(ctx,{config=process.env.NAUMI_ACCOUNT_MODEL
 export function installModelClient(scope,client,serviceName){
  const adapter=createAccountAdapter(scope,client);scope.provide(serviceName,client);let registration;
  const register=()=>{const ids=client.value.routes.map(r=>r.provider);if(registration)registration.replace(ids);else registration=scope.llm.registerAdapter(ids,adapter);};client.onChange=register;register();scope.effect(()=>()=>{client.onChange=()=>{};registration?.();});
- scope.on('agent/created',({agent})=>client.select(agent));scope.on('ready',async()=>{const current=scope.agentDefaultModel.currentSelection();if(!client.allowed(current)){const r=client.value.routes.find(r=>r.model.id===current?.model)??client.value.routes[0];await scope.agentDefaultModel.saveSelection(client.resolveSelection?.(current)??{provider:r.provider,model:r.model.id});}for(const a of scope.agents.list())client.select(a);});
+ scope.on('agent/created',({agent})=>client.select(agent));scope.on('ready',async()=>{const current=scope.agentDefaultModel.currentSelection();if(!client.allowed(current)){const r=client.value.routes.find(r=>r.model.id===current?.model)??client.value.routes[0];await scope.agentDefaultModel.saveSelection(client.resolveSelection?.(current)??{provider:r.provider,model:r.model.id});}else{const cleaned=sanitizeReasoningSelection(client.value.routes,current);if(cleaned!==current)await scope.agentDefaultModel.saveSelection(cleaned);}for(const a of scope.agents.list())client.select(a);});
  scope.on('llm/stream',async function*(options,next){
   if(client.isMiddlePlatformDirect?.()){
    // Never block or abort user turns because the middle platform is unreachable.

@@ -1,19 +1,437 @@
 {
-  "checkedAt": "2026-11-17",
+  "checkedAt": "2026-12-29",
   "models": [
     {
-      "id": "gpt-5.5",
+      "id": "claude-fable-5-2",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh",
+        "max": "max"
+      },
+      "anthropicMode": "adaptive",
+      "supportsTemperature": false,
+      "source": "https://platform.claude.com/docs/en/build-with-claude/effort.md",
+      "sourceFile": "evidence/official-model-specs/sources/claude.txt",
+      "sourceSHA256": "e26fd27126cd8d93f82949d991bc7ff6ae5a84983332cc127affe37e43a9dc09",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "claude-fable-5-1",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh",
+        "max": "max"
+      },
+      "anthropicMode": "adaptive",
+      "supportsTemperature": false,
+      "source": "https://platform.claude.com/docs/en/build-with-claude/effort.md",
+      "sourceFile": "evidence/official-model-specs/sources/claude.txt",
+      "sourceSHA256": "e26fd27126cd8d93f82949d991bc7ff6ae5a84983332cc127affe37e43a9dc09",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "claude-fable-5",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh",
+        "max": "max"
+      },
+      "anthropicMode": "adaptive",
+      "supportsTemperature": false,
+      "source": "https://platform.claude.com/docs/en/build-with-claude/effort.md",
+      "sourceFile": "evidence/official-model-specs/sources/claude.txt",
+      "sourceSHA256": "e26fd27126cd8d93f82949d991bc7ff6ae5a84983332cc127affe37e43a9dc09",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "claude-mythos-5-2",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh",
+        "max": "max"
+      },
+      "anthropicMode": "adaptive",
+      "supportsTemperature": false,
+      "source": "https://platform.claude.com/docs/en/build-with-claude/effort.md",
+      "sourceFile": "evidence/official-model-specs/sources/claude.txt",
+      "sourceSHA256": "e26fd27126cd8d93f82949d991bc7ff6ae5a84983332cc127affe37e43a9dc09",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "claude-mythos-5-1",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh",
+        "max": "max"
+      },
+      "anthropicMode": "adaptive",
+      "supportsTemperature": false,
+      "source": "https://platform.claude.com/docs/en/build-with-claude/effort.md",
+      "sourceFile": "evidence/official-model-specs/sources/claude.txt",
+      "sourceSHA256": "e26fd27126cd8d93f82949d991bc7ff6ae5a84983332cc127affe37e43a9dc09",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "claude-mythos-5",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh",
+        "max": "max"
+      },
+      "anthropicMode": "adaptive",
+      "supportsTemperature": false,
+      "source": "https://platform.claude.com/docs/en/build-with-claude/effort.md",
+      "sourceFile": "evidence/official-model-specs/sources/claude.txt",
+      "sourceSHA256": "e26fd27126cd8d93f82949d991bc7ff6ae5a84983332cc127affe37e43a9dc09",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "claude-opus-5-6",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh",
+        "max": "max"
+      },
+      "anthropicMode": "adaptive",
+      "supportsTemperature": false,
+      "source": "https://platform.claude.com/docs/en/build-with-claude/effort.md",
+      "sourceFile": "evidence/official-model-specs/sources/claude.txt",
+      "sourceSHA256": "e26fd27126cd8d93f82949d991bc7ff6ae5a84983332cc127affe37e43a9dc09",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "claude-opus-5-5",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh",
+        "max": "max"
+      },
+      "anthropicMode": "adaptive",
+      "supportsTemperature": false,
+      "source": "https://platform.claude.com/docs/en/build-with-claude/effort.md",
+      "sourceFile": "evidence/official-model-specs/sources/claude.txt",
+      "sourceSHA256": "e26fd27126cd8d93f82949d991bc7ff6ae5a84983332cc127affe37e43a9dc09",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "claude-sonnet-5-6",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh",
+        "max": "max"
+      },
+      "anthropicMode": "adaptive",
+      "supportsTemperature": false,
+      "source": "https://platform.claude.com/docs/en/build-with-claude/effort.md",
+      "sourceFile": "evidence/official-model-specs/sources/claude.txt",
+      "sourceSHA256": "e26fd27126cd8d93f82949d991bc7ff6ae5a84983332cc127affe37e43a9dc09",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh",
+        "max": "max"
+      },
+      "anthropicMode": "adaptive",
+      "supportsTemperature": false,
+      "source": "https://platform.claude.com/docs/en/build-with-claude/effort.md",
+      "sourceFile": "evidence/official-model-specs/sources/claude.txt",
+      "sourceSHA256": "e26fd27126cd8d93f82949d991bc7ff6ae5a84983332cc127affe37e43a9dc09",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "claude-haiku-5-5",
       "efforts": {
         "off": "none",
         "low": "low",
         "medium": "medium",
         "high": "high",
-        "xhigh": "xhigh"
+        "xhigh": "xhigh",
+        "max": "max"
       },
-      "source": "https://developers.openai.com/api/docs/models/gpt-5.5.md",
-      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-5.5.txt",
-      "sourceSHA256": "5c508a781addc036a8d03475e7b7e22587258fe298a8fe95d59631c3b142d0f6",
+      "anthropicMode": "adaptive",
+      "supportsTemperature": false,
+      "source": "https://platform.claude.com/docs/en/build-with-claude/effort.md",
+      "sourceFile": "evidence/official-model-specs/sources/claude.txt",
+      "sourceSHA256": "e26fd27126cd8d93f82949d991bc7ff6ae5a84983332cc127affe37e43a9dc09",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "claude-opus-5",
+      "efforts": {
+        "off": "none",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh",
+        "max": "max"
+      },
+      "anthropicMode": "adaptive",
+      "supportsTemperature": false,
+      "source": "https://platform.claude.com/docs/en/build-with-claude/effort.md",
+      "sourceFile": "evidence/official-model-specs/sources/claude.txt",
+      "sourceSHA256": "e26fd27126cd8d93f82949d991bc7ff6ae5a84983332cc127affe37e43a9dc09",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "claude-sonnet-5",
+      "efforts": {
+        "off": "none",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh",
+        "max": "max"
+      },
+      "anthropicMode": "adaptive",
+      "supportsTemperature": false,
+      "source": "https://platform.claude.com/docs/en/build-with-claude/effort.md",
+      "sourceFile": "evidence/official-model-specs/sources/claude.txt",
+      "sourceSHA256": "e26fd27126cd8d93f82949d991bc7ff6ae5a84983332cc127affe37e43a9dc09",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "claude-opus-4-8",
+      "efforts": {
+        "off": "none",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh",
+        "max": "max"
+      },
+      "anthropicMode": "adaptive",
+      "supportsTemperature": false,
+      "source": "https://platform.claude.com/docs/en/build-with-claude/effort.md",
+      "sourceFile": "evidence/official-model-specs/sources/claude.txt",
+      "sourceSHA256": "e26fd27126cd8d93f82949d991bc7ff6ae5a84983332cc127affe37e43a9dc09",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "claude-opus-4-7",
+      "efforts": {
+        "off": "none",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh",
+        "max": "max"
+      },
+      "anthropicMode": "adaptive",
+      "supportsTemperature": false,
+      "source": "https://platform.claude.com/docs/en/build-with-claude/effort.md",
+      "sourceFile": "evidence/official-model-specs/sources/claude.txt",
+      "sourceSHA256": "e26fd27126cd8d93f82949d991bc7ff6ae5a84983332cc127affe37e43a9dc09",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "claude-opus-4-6",
+      "efforts": {
+        "off": "none",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "max": "max"
+      },
+      "anthropicMode": "adaptive",
+      "source": "https://platform.claude.com/docs/en/build-with-claude/effort.md",
+      "sourceFile": "evidence/official-model-specs/sources/claude.txt",
+      "sourceSHA256": "e26fd27126cd8d93f82949d991bc7ff6ae5a84983332cc127affe37e43a9dc09",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "claude-sonnet-4-6",
+      "efforts": {
+        "off": "none",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "max": "max"
+      },
+      "anthropicMode": "adaptive",
+      "source": "https://platform.claude.com/docs/en/build-with-claude/effort.md",
+      "sourceFile": "evidence/official-model-specs/sources/claude.txt",
+      "sourceSHA256": "e26fd27126cd8d93f82949d991bc7ff6ae5a84983332cc127affe37e43a9dc09",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "claude-opus-4-5",
+      "efforts": {
+        "off": "none",
+        "low": "low",
+        "medium": "medium",
+        "high": "high"
+      },
+      "anthropicMode": "budget",
+      "source": "https://platform.claude.com/docs/en/build-with-claude/effort.md",
+      "sourceFile": "evidence/official-model-specs/sources/claude.txt",
+      "sourceSHA256": "e26fd27126cd8d93f82949d991bc7ff6ae5a84983332cc127affe37e43a9dc09",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "claude-opus-4-5-20251101",
+      "efforts": {
+        "off": "none",
+        "low": "low",
+        "medium": "medium",
+        "high": "high"
+      },
+      "anthropicMode": "budget",
+      "source": "https://platform.claude.com/docs/en/build-with-claude/effort.md",
+      "sourceFile": "evidence/official-model-specs/sources/claude.txt",
+      "sourceSHA256": "e26fd27126cd8d93f82949d991bc7ff6ae5a84983332cc127affe37e43a9dc09",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "gpt-6.3-astra",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh",
+        "max": "max"
+      },
+      "source": "https://developers.openai.com/api/docs/models/gpt-6.3-astra.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-6-astra.txt",
+      "sourceSHA256": "80500627f25b9deb1b49d732b50323a97fa3f43eb8969d459e8037ec4d20c45a",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "gpt-6.2-astra",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh",
+        "max": "max"
+      },
+      "source": "https://developers.openai.com/api/docs/models/gpt-6.2-astra.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-6-astra.txt",
+      "sourceSHA256": "febc8a004499a8566c05cf6251922cc905c66531d5b33b4970e100b9c7a78ace",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "gpt-6.2-sol",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh",
+        "max": "max"
+      },
+      "source": "https://developers.openai.com/api/docs/models/gpt-6.2-sol.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-6.1-sol.txt",
+      "sourceSHA256": "ebd7db535c5f8c88a11a0dd4cf87f22ab4fa8527d5ce53b0c7c1d8ae33cc7a11",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "gpt-6.1-sol",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh",
+        "max": "max"
+      },
+      "source": "https://developers.openai.com/api/docs/models/gpt-6.1-sol.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-6.1-sol.txt",
+      "sourceSHA256": "02dff9ef937bbc97fb24ba7c936269a549563cfb8a49b91a6ba1c1575d2b77c0",
       "checkedAt": "2026-11-17"
+    },
+    {
+      "id": "gpt-6.1-terra",
+      "efforts": {
+        "off": "none",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh",
+        "max": "max"
+      },
+      "source": "https://developers.openai.com/api/docs/models/gpt-6.1-terra.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-6.1-terra.txt",
+      "sourceSHA256": "6a73b3e2e941fbe3813636d5bd2d653ff190e49cc3692eaf8daa3bb125c877f8",
+      "checkedAt": "2026-11-17"
+    },
+    {
+      "id": "gpt-6-astra",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh",
+        "max": "max"
+      },
+      "source": "https://developers.openai.com/api/docs/models/gpt-6-astra.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-6-astra.txt",
+      "sourceSHA256": "a9b79d0f5988c879aea6f4f7adb19743c469ee538d8e19744bdaee13d0c50ae2",
+      "checkedAt": "2026-11-17"
+    },
+    {
+      "id": "gpt-6-sol",
+      "efforts": {
+        "off": "none",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh",
+        "max": "max"
+      },
+      "source": "https://developers.openai.com/api/docs/models/gpt-6-sol.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-6-sol.txt",
+      "sourceSHA256": "8e3cd3378f0686313dd489ed37347d481d24d4b791e7bd28b1538c4df7762fc4",
+      "checkedAt": "2026-11-17"
+    },
+    {
+      "id": "gpt-6-luna",
+      "efforts": {
+        "off": "none",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh",
+        "max": "max"
+      },
+      "source": "https://developers.openai.com/api/docs/models/gpt-6-luna.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-6-luna.txt",
+      "sourceSHA256": "44dcc0a50961150ee700aa701df8d46c59488f003979f3c755c3230bd8a0dfb2",
+      "checkedAt": "2026-11-17"
+    },
+    {
+      "id": "gpt-5.6-cyber",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh",
+        "max": "max"
+      },
+      "source": "https://developers.openai.com/api/docs/guides/reasoning.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-5.6-sol.txt",
+      "sourceSHA256": "f256bcfd0e6dc68993f80a767a056c93cb004454eff3fe4aeb5f832a5606aa4c",
+      "checkedAt": "2026-12-29"
     },
     {
       "id": "gpt-5.6-luna",
@@ -61,77 +479,271 @@
       "checkedAt": "2026-11-17"
     },
     {
-      "id": "gpt-6-astra",
-      "efforts": {
-        "low": "low",
-        "medium": "medium",
-        "high": "high",
-        "xhigh": "xhigh",
-        "max": "max"
-      },
-      "source": "https://developers.openai.com/api/docs/models/gpt-6-astra.md",
-      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-6-astra.txt",
-      "sourceSHA256": "a9b79d0f5988c879aea6f4f7adb19743c469ee538d8e19744bdaee13d0c50ae2",
-      "checkedAt": "2026-11-17"
-    },
-    {
-      "id": "gpt-6-luna",
+      "id": "gpt-5.5",
       "efforts": {
         "off": "none",
         "low": "low",
         "medium": "medium",
         "high": "high",
-        "xhigh": "xhigh",
-        "max": "max"
+        "xhigh": "xhigh"
       },
-      "source": "https://developers.openai.com/api/docs/models/gpt-6-luna.md",
-      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-6-luna.txt",
-      "sourceSHA256": "44dcc0a50961150ee700aa701df8d46c59488f003979f3c755c3230bd8a0dfb2",
+      "source": "https://developers.openai.com/api/docs/models/gpt-5.5.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-5.5.txt",
+      "sourceSHA256": "5c508a781addc036a8d03475e7b7e22587258fe298a8fe95d59631c3b142d0f6",
       "checkedAt": "2026-11-17"
     },
     {
-      "id": "gpt-6-sol",
+      "id": "gpt-5.5-pro",
+      "efforts": {
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh"
+      },
+      "source": "https://developers.openai.com/api/docs/guides/reasoning.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-5.5.txt",
+      "sourceSHA256": "f256bcfd0e6dc68993f80a767a056c93cb004454eff3fe4aeb5f832a5606aa4c",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "gpt-5.4",
       "efforts": {
         "off": "none",
         "low": "low",
         "medium": "medium",
         "high": "high",
-        "xhigh": "xhigh",
-        "max": "max"
+        "xhigh": "xhigh"
       },
-      "source": "https://developers.openai.com/api/docs/models/gpt-6-sol.md",
-      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-6-sol.txt",
-      "sourceSHA256": "8e3cd3378f0686313dd489ed37347d481d24d4b791e7bd28b1538c4df7762fc4",
-      "checkedAt": "2026-11-17"
+      "source": "https://developers.openai.com/api/docs/models/gpt-5.4.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-5.5.txt",
+      "sourceSHA256": "a80a314220696f48201cefd34839abf04d275f579bf78fe531b50f888e066b0d",
+      "checkedAt": "2026-12-29"
     },
     {
-      "id": "gpt-6.1-sol",
-      "efforts": {
-        "low": "low",
-        "medium": "medium",
-        "high": "high",
-        "xhigh": "xhigh",
-        "max": "max"
-      },
-      "source": "https://developers.openai.com/api/docs/models/gpt-6.1-sol.md",
-      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-6.1-sol.txt",
-      "sourceSHA256": "02dff9ef937bbc97fb24ba7c936269a549563cfb8a49b91a6ba1c1575d2b77c0",
-      "checkedAt": "2026-11-17"
-    },
-    {
-      "id": "gpt-6.1-terra",
+      "id": "gpt-5.4-mini",
       "efforts": {
         "off": "none",
         "low": "low",
         "medium": "medium",
         "high": "high",
-        "xhigh": "xhigh",
-        "max": "max"
+        "xhigh": "xhigh"
       },
-      "source": "https://developers.openai.com/api/docs/models/gpt-6.1-terra.md",
-      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-6.1-terra.txt",
-      "sourceSHA256": "6a73b3e2e941fbe3813636d5bd2d653ff190e49cc3692eaf8daa3bb125c877f8",
-      "checkedAt": "2026-11-17"
+      "source": "https://developers.openai.com/api/docs/models/gpt-5.4.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-5.5.txt",
+      "sourceSHA256": "a80a314220696f48201cefd34839abf04d275f579bf78fe531b50f888e066b0d",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "gpt-5.4-nano",
+      "efforts": {
+        "off": "none",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh"
+      },
+      "source": "https://developers.openai.com/api/docs/models/gpt-5.4.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-5.5.txt",
+      "sourceSHA256": "a80a314220696f48201cefd34839abf04d275f579bf78fe531b50f888e066b0d",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "gpt-5.4-pro",
+      "efforts": {
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh"
+      },
+      "source": "https://developers.openai.com/api/docs/models/gpt-5.4.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-5.5.txt",
+      "sourceSHA256": "a80a314220696f48201cefd34839abf04d275f579bf78fe531b50f888e066b0d",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "gpt-5.3-codex",
+      "efforts": {
+        "off": "none",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh"
+      },
+      "source": "https://developers.openai.com/api/docs/guides/reasoning.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-5.5.txt",
+      "sourceSHA256": "f256bcfd0e6dc68993f80a767a056c93cb004454eff3fe4aeb5f832a5606aa4c",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "gpt-5.3-codex-spark",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh"
+      },
+      "source": "https://developers.openai.com/api/docs/guides/reasoning.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-5.5.txt",
+      "sourceSHA256": "f256bcfd0e6dc68993f80a767a056c93cb004454eff3fe4aeb5f832a5606aa4c",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "gpt-5.2",
+      "efforts": {
+        "off": "none",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh"
+      },
+      "source": "https://developers.openai.com/api/docs/models/gpt-5.2.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-5.5.txt",
+      "sourceSHA256": "bd3f043557df283f937ae230f76db1aaf2cf6bb7fd1c5235ea5e726997fd4270",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "gpt-5.2-pro",
+      "efforts": {
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh"
+      },
+      "source": "https://developers.openai.com/api/docs/models/gpt-5.2.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-5.5.txt",
+      "sourceSHA256": "bd3f043557df283f937ae230f76db1aaf2cf6bb7fd1c5235ea5e726997fd4270",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "gpt-5.1",
+      "efforts": {
+        "off": "none",
+        "low": "low",
+        "medium": "medium",
+        "high": "high"
+      },
+      "source": "https://developers.openai.com/api/docs/models/gpt-5.1.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-5.5.txt",
+      "sourceSHA256": "ae3b6b9f838f3facb3cf55e8dccf8dfebd3b0cbca6086fc9ea3c8d427ec1588b",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "gpt-5",
+      "efforts": {
+        "minimal": "minimal",
+        "low": "low",
+        "medium": "medium",
+        "high": "high"
+      },
+      "source": "https://developers.openai.com/api/docs/models/gpt-5.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-5.5.txt",
+      "sourceSHA256": "56558c135738ecb7335cef6cced3d1b599ee80008080bedc00467a9fca6c8e03",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "gpt-5-mini",
+      "efforts": {
+        "minimal": "minimal",
+        "low": "low",
+        "medium": "medium",
+        "high": "high"
+      },
+      "source": "https://developers.openai.com/api/docs/models/gpt-5.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-5.5.txt",
+      "sourceSHA256": "56558c135738ecb7335cef6cced3d1b599ee80008080bedc00467a9fca6c8e03",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "gpt-5-nano",
+      "efforts": {
+        "minimal": "minimal",
+        "low": "low",
+        "medium": "medium",
+        "high": "high"
+      },
+      "source": "https://developers.openai.com/api/docs/models/gpt-5.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-5.5.txt",
+      "sourceSHA256": "56558c135738ecb7335cef6cced3d1b599ee80008080bedc00467a9fca6c8e03",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "gpt-5-pro",
+      "efforts": {
+        "high": "high"
+      },
+      "source": "https://developers.openai.com/api/docs/models/gpt-5.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-5.5.txt",
+      "sourceSHA256": "56558c135738ecb7335cef6cced3d1b599ee80008080bedc00467a9fca6c8e03",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "o1",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high"
+      },
+      "source": "https://developers.openai.com/api/docs/guides/reasoning.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-5.5.txt",
+      "sourceSHA256": "f256bcfd0e6dc68993f80a767a056c93cb004454eff3fe4aeb5f832a5606aa4c",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "o1-pro",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high"
+      },
+      "source": "https://developers.openai.com/api/docs/guides/reasoning.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-5.5.txt",
+      "sourceSHA256": "f256bcfd0e6dc68993f80a767a056c93cb004454eff3fe4aeb5f832a5606aa4c",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "o3",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high"
+      },
+      "source": "https://developers.openai.com/api/docs/guides/reasoning.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-5.5.txt",
+      "sourceSHA256": "f256bcfd0e6dc68993f80a767a056c93cb004454eff3fe4aeb5f832a5606aa4c",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "o3-mini",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high"
+      },
+      "source": "https://developers.openai.com/api/docs/guides/reasoning.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-5.5.txt",
+      "sourceSHA256": "f256bcfd0e6dc68993f80a767a056c93cb004454eff3fe4aeb5f832a5606aa4c",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "o3-pro",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high"
+      },
+      "source": "https://developers.openai.com/api/docs/guides/reasoning.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-5.5.txt",
+      "sourceSHA256": "f256bcfd0e6dc68993f80a767a056c93cb004454eff3fe4aeb5f832a5606aa4c",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "o4-mini",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high"
+      },
+      "source": "https://developers.openai.com/api/docs/guides/reasoning.md",
+      "sourceFile": "evidence/official-model-specs/sources/openai-gpt-5.5.txt",
+      "sourceSHA256": "f256bcfd0e6dc68993f80a767a056c93cb004454eff3fe4aeb5f832a5606aa4c",
+      "checkedAt": "2026-12-29"
     },
     {
       "id": "k3",
@@ -170,6 +782,18 @@
       "checkedAt": "2026-11-17"
     },
     {
+      "id": "k3.1-pro-highspeed",
+      "efforts": {
+        "low": "low",
+        "high": "high",
+        "max": "max"
+      },
+      "source": "https://www.kimi.com/code/docs/en/kimi-code/models.html",
+      "sourceFile": "evidence/ccswitch-reasoning-audit/sources/kimi-coding-models.txt",
+      "sourceSHA256": "00d4c5aacce45c614be99b69fa77727d1f6517cfb3506011b6098905d0b8cc02",
+      "checkedAt": "2026-12-29"
+    },
+    {
       "id": "kimi-for-coding",
       "efforts": {
         "low": "low",
@@ -182,6 +806,54 @@
       "checkedAt": "2026-11-17"
     },
     {
+      "id": "kimi-k3",
+      "efforts": {
+        "low": "low",
+        "high": "high",
+        "max": "max"
+      },
+      "source": "https://www.kimi.com/code/docs/en/kimi-code/models.html",
+      "sourceFile": "evidence/ccswitch-reasoning-audit/sources/kimi-coding-models.txt",
+      "sourceSHA256": "00d4c5aacce45c614be99b69fa77727d1f6517cfb3506011b6098905d0b8cc02",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "kimi-k3.1-pro",
+      "efforts": {
+        "low": "low",
+        "high": "high",
+        "max": "max"
+      },
+      "source": "https://www.kimi.com/code/docs/en/kimi-code/models.html",
+      "sourceFile": "evidence/ccswitch-reasoning-audit/sources/kimi-coding-models.txt",
+      "sourceSHA256": "00d4c5aacce45c614be99b69fa77727d1f6517cfb3506011b6098905d0b8cc02",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "kimi-k3.1-pro-highspeed",
+      "efforts": {
+        "low": "low",
+        "high": "high",
+        "max": "max"
+      },
+      "source": "https://www.kimi.com/code/docs/en/kimi-code/models.html",
+      "sourceFile": "evidence/ccswitch-reasoning-audit/sources/kimi-coding-models.txt",
+      "sourceSHA256": "00d4c5aacce45c614be99b69fa77727d1f6517cfb3506011b6098905d0b8cc02",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "glm-5.4",
+      "efforts": {
+        "low": "low",
+        "high": "high",
+        "max": "max"
+      },
+      "source": "https://docs.z.ai/api-reference/llm/chat-completion.md",
+      "sourceFile": "evidence/official-model-specs/sources/zhipu-api.txt",
+      "sourceSHA256": "2cf60811c44afca09d2ccb1bce6587ed94ea48a7348c5ec88e9b1fb99b77e81c",
+      "checkedAt": "2026-12-29"
+    },
+    {
       "id": "glm-5.3",
       "efforts": {
         "low": "low",
@@ -190,8 +862,8 @@
       },
       "source": "https://docs.z.ai/api-reference/llm/chat-completion.md",
       "sourceFile": "evidence/official-model-specs/sources/zhipu-api.txt",
-      "sourceSHA256": "6b6465d8434d7f781bf94b4605331b5d18f059829c7b2635e9ae921852f63358",
-      "checkedAt": "2026-11-17"
+      "sourceSHA256": "2cf60811c44afca09d2ccb1bce6587ed94ea48a7348c5ec88e9b1fb99b77e81c",
+      "checkedAt": "2026-12-29"
     },
     {
       "id": "glm-5.3-flash",
@@ -202,8 +874,32 @@
       },
       "source": "https://docs.z.ai/api-reference/llm/chat-completion.md",
       "sourceFile": "evidence/official-model-specs/sources/zhipu-api.txt",
-      "sourceSHA256": "6b6465d8434d7f781bf94b4605331b5d18f059829c7b2635e9ae921852f63358",
-      "checkedAt": "2026-11-17"
+      "sourceSHA256": "2cf60811c44afca09d2ccb1bce6587ed94ea48a7348c5ec88e9b1fb99b77e81c",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "glm-5.3-flashx",
+      "efforts": {
+        "low": "low",
+        "high": "high",
+        "max": "max"
+      },
+      "source": "https://docs.z.ai/api-reference/llm/chat-completion.md",
+      "sourceFile": "evidence/official-model-specs/sources/zhipu-api.txt",
+      "sourceSHA256": "2cf60811c44afca09d2ccb1bce6587ed94ea48a7348c5ec88e9b1fb99b77e81c",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "glm-5.3-highspeed",
+      "efforts": {
+        "low": "low",
+        "high": "high",
+        "max": "max"
+      },
+      "source": "https://docs.z.ai/api-reference/llm/chat-completion.md",
+      "sourceFile": "evidence/official-model-specs/sources/zhipu-api.txt",
+      "sourceSHA256": "2cf60811c44afca09d2ccb1bce6587ed94ea48a7348c5ec88e9b1fb99b77e81c",
+      "checkedAt": "2026-12-29"
     },
     {
       "id": "glm-5.2",
@@ -214,8 +910,20 @@
       },
       "source": "https://docs.z.ai/api-reference/llm/chat-completion.md",
       "sourceFile": "evidence/official-model-specs/sources/zhipu-api.txt",
-      "sourceSHA256": "6b6465d8434d7f781bf94b4605331b5d18f059829c7b2635e9ae921852f63358",
-      "checkedAt": "2026-11-17"
+      "sourceSHA256": "2cf60811c44afca09d2ccb1bce6587ed94ea48a7348c5ec88e9b1fb99b77e81c",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "glm-5.2-highspeed",
+      "efforts": {
+        "off": "none",
+        "high": "high",
+        "max": "max"
+      },
+      "source": "https://docs.z.ai/api-reference/llm/chat-completion.md",
+      "sourceFile": "evidence/official-model-specs/sources/zhipu-api.txt",
+      "sourceSHA256": "2cf60811c44afca09d2ccb1bce6587ed94ea48a7348c5ec88e9b1fb99b77e81c",
+      "checkedAt": "2026-12-29"
     },
     {
       "id": "deepseek-flash",
@@ -257,6 +965,19 @@
       "checkedAt": "2026-11-17"
     },
     {
+      "id": "deepseek-v4.1-flash",
+      "efforts": {
+        "off": "none",
+        "low": "low",
+        "high": "high",
+        "max": "max"
+      },
+      "source": "https://api-docs.deepseek.com/guides/thinking_mode",
+      "sourceFile": "evidence/ccswitch-reasoning-audit/sources/deepseek-thinking.txt",
+      "sourceSHA256": "a909826b4244b97777016a45b1dbdfa90d5755efc1d5f5db5f8a4713f9c91e9e",
+      "checkedAt": "2026-12-29"
+    },
+    {
       "id": "MiniMax-M3.1-Flash",
       "efforts": {
         "low": "low",
@@ -265,10 +986,191 @@
         "xhigh": "xhigh",
         "max": "max"
       },
+      "anthropicMode": "adaptive",
       "source": "https://platform.minimax.io/docs/api-reference/text-anthropic-api.md",
       "sourceFile": "evidence/official-model-specs/sources/minimax-anthropic.txt",
       "sourceSHA256": "c622367780ee9de862cb6be5c48f0d9e77ca272363a23843a20d2a5b1e3b3e39",
       "checkedAt": "2026-11-17"
+    },
+    {
+      "id": "grok-4.7",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh"
+      },
+      "source": "https://docs.x.ai/docs/models/grok-4.7",
+      "sourceFile": "evidence/official-model-specs/sources/xai-grok47.txt",
+      "sourceSHA256": "cf323be0bbc5ccf47c3b50b9f5f4cbcf481584f446cdc79d677d3beaf483c440",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "grok-4.6",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh"
+      },
+      "source": "https://docs.x.ai/docs/models/grok-4.7",
+      "sourceFile": "evidence/official-model-specs/sources/xai-grok47.txt",
+      "sourceSHA256": "cf323be0bbc5ccf47c3b50b9f5f4cbcf481584f446cdc79d677d3beaf483c440",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "grok-4.5",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh"
+      },
+      "source": "https://docs.x.ai/docs/models/grok-4.7",
+      "sourceFile": "evidence/official-model-specs/sources/xai-grok47.txt",
+      "sourceSHA256": "cf323be0bbc5ccf47c3b50b9f5f4cbcf481584f446cdc79d677d3beaf483c440",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "grok-4.3",
+      "efforts": {
+        "off": "none",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh"
+      },
+      "source": "https://docs.x.ai/docs/models/grok-4.7",
+      "sourceFile": "evidence/official-model-specs/sources/xai-grok47.txt",
+      "sourceSHA256": "cf323be0bbc5ccf47c3b50b9f5f4cbcf481584f446cdc79d677d3beaf483c440",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "gemini-4-argon",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high"
+      },
+      "source": "https://aistudio.google.com/docs/models/gemini-4-argon",
+      "sourceFile": "evidence/official-model-specs/sources/gemini-gemini-4-argon.txt",
+      "sourceSHA256": "9099d519cc3b876cf011ad743c7e9ed06ace131205f3bedad631ed66314a3755",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "gemini-3.8-flash",
+      "efforts": {
+        "minimal": "minimal",
+        "low": "low",
+        "medium": "medium",
+        "high": "high"
+      },
+      "source": "https://aistudio.google.com/docs/models/gemini-3.8-flash",
+      "sourceFile": "evidence/official-model-specs/sources/gemini-gemini-3.8-flash.txt",
+      "sourceSHA256": "b31c4e472c77f6e47852480889147841c50f99d114440d680a4871436b014eaf",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "gemini-3.7-flash",
+      "efforts": {
+        "minimal": "minimal",
+        "low": "low",
+        "medium": "medium",
+        "high": "high"
+      },
+      "source": "https://aistudio.google.com/docs/models/gemini-3.8-flash",
+      "sourceFile": "evidence/official-model-specs/sources/gemini-gemini-3.8-flash.txt",
+      "sourceSHA256": "b31c4e472c77f6e47852480889147841c50f99d114440d680a4871436b014eaf",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "gemini-3.6-flash",
+      "efforts": {
+        "minimal": "minimal",
+        "low": "low",
+        "medium": "medium",
+        "high": "high"
+      },
+      "source": "https://aistudio.google.com/docs/models/gemini-3.6-flash",
+      "sourceFile": "evidence/official-model-specs/sources/gemini-gemini-3.6-flash.txt",
+      "sourceSHA256": "38316adc5cda8f62010ceda9c554e0d309661151bf246fd45520588d3e6775ee",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "gemini-3.5-flash",
+      "efforts": {
+        "minimal": "minimal",
+        "low": "low",
+        "medium": "medium",
+        "high": "high"
+      },
+      "source": "https://aistudio.google.com/docs/models/gemini-3.5-flash-lite",
+      "sourceFile": "evidence/official-model-specs/sources/gemini-gemini-3.5-flash-lite.txt",
+      "sourceSHA256": "6b6cb63f8065c4a9d1c694ba95f06102f6a015a2ac5681ef00859a63a40a5a00",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "gemini-3.5-flash-lite",
+      "efforts": {
+        "minimal": "minimal",
+        "low": "low",
+        "medium": "medium",
+        "high": "high"
+      },
+      "source": "https://aistudio.google.com/docs/models/gemini-3.5-flash-lite",
+      "sourceFile": "evidence/official-model-specs/sources/gemini-gemini-3.5-flash-lite.txt",
+      "sourceSHA256": "6b6cb63f8065c4a9d1c694ba95f06102f6a015a2ac5681ef00859a63a40a5a00",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "gemini-3.1-pro-preview",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high"
+      },
+      "source": "https://aistudio.google.com/docs/models/gemini-4-argon",
+      "sourceFile": "evidence/official-model-specs/sources/gemini-gemini-4-argon.txt",
+      "sourceSHA256": "9099d519cc3b876cf011ad743c7e9ed06ace131205f3bedad631ed66314a3755",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "gemini-3.1-pro",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "high": "high"
+      },
+      "source": "https://aistudio.google.com/docs/models/gemini-4-argon",
+      "sourceFile": "evidence/official-model-specs/sources/gemini-gemini-4-argon.txt",
+      "sourceSHA256": "9099d519cc3b876cf011ad743c7e9ed06ace131205f3bedad631ed66314a3755",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "gemini-3.1-flash-lite",
+      "efforts": {
+        "minimal": "minimal",
+        "low": "low",
+        "medium": "medium",
+        "high": "high"
+      },
+      "source": "https://aistudio.google.com/docs/models/gemini-3.5-flash-lite",
+      "sourceFile": "evidence/official-model-specs/sources/gemini-gemini-3.5-flash-lite.txt",
+      "sourceSHA256": "6b6cb63f8065c4a9d1c694ba95f06102f6a015a2ac5681ef00859a63a40a5a00",
+      "checkedAt": "2026-12-29"
+    },
+    {
+      "id": "gemini-3-flash-preview",
+      "efforts": {
+        "minimal": "minimal",
+        "low": "low",
+        "medium": "medium",
+        "high": "high"
+      },
+      "source": "https://aistudio.google.com/docs/models/gemini-3.5-flash-lite",
+      "sourceFile": "evidence/official-model-specs/sources/gemini-gemini-3.5-flash-lite.txt",
+      "sourceSHA256": "6b6cb63f8065c4a9d1c694ba95f06102f6a015a2ac5681ef00859a63a40a5a00",
+      "checkedAt": "2026-12-29"
     }
   ]
 }
