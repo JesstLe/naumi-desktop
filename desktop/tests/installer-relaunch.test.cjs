@@ -36,3 +36,12 @@ test('maintenance probes are hidden at process creation and never route through 
 });
 
 test("a new client with a stale or unknown service never proves update complete",()=>{const f=fixture();try{for(const serviceVersion of [undefined,'0.3.9']){f.write({...f.receipt,serviceVersion});assert.equal(check(f.file,{inspect:()=>[f.process]}),false);}}finally{f.close();}});
+
+test('updated desktop launch defers duplicate startup window until workbench, login, error or fallback timer',()=>{
+ const main=read('app/main.cjs');
+ assert(main.includes("const updatedLaunch=process.argv.includes('--updated');"));
+ assert.match(main,/if\(updatedLaunch\)\{\s*updatedRevealTimer=setTimeout\(\(\)=>\{updatedRevealTimer=null;showMainWindow\(\);\},18000\);/);
+ assert(main.includes('if(error&&!backgroundLaunch)showMainWindow();'));
+ assert(main.includes('if(updatedLaunch&&!backgroundLaunch)showMainWindow();\n  require(\'./profile.cjs\').atomic'));
+ assert(main.includes('if(updatedRevealTimer){clearTimeout(updatedRevealTimer);updatedRevealTimer=null;}'));
+});

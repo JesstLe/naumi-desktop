@@ -109,6 +109,9 @@
     Quit
   ${EndIf}
   StrCpy $INSTDIR $NaumiCanonicalTarget
+  !ifndef BUILD_UNINSTALLER
+    !insertmacro NaumiWaitMotionReady
+  !endif
   !insertmacro NaumiExtractMaintenance
   Push $7
   Push $R8

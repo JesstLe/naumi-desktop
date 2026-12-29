@@ -42,14 +42,29 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor
 .brand button:disabled{opacity:.48;cursor:default}
 #vinyl .brand button,#lake .brand button{background:#ffffff20}
 body:not([data-setup=preview]) .brand{pointer-events:auto;touch-action:none}
-body:not([data-setup=preview]) .minimize:hover{color:inherit;background:#88889a40}
+body:not([data-setup=preview]) .brand button:not(:disabled):hover{color:inherit;background:#88889a40}
 #vinyl .brand img,#lake .brand img{filter:invert(1) grayscale(1)}
 #lake .brand{text-shadow:0 1px 8px #10193c40}
 #lake .brand span{opacity:.92}
-.caption{inset:69% 10px auto;text-align:center}
-h2{font-size:clamp(19px,4cqw,32px);line-height:1.28;font-weight:620;letter-spacing:-.039em}
-p{margin-top:clamp(6px,1.5cqw,13px);font-size:clamp(12px,2.1cqw,16px);opacity:.7}
+.caption{inset:69% 10px auto;text-align:center;transition:top .24s ease}
+.window[data-phase=timeout] .caption{top:64.5%}
+h2{font-size:clamp(19px,4cqw,32px);line-height:1.28;font-weight:620;letter-spacing:-.039em;transition:opacity .2s ease}
+p{margin-top:clamp(6px,1.5cqw,13px);font-size:clamp(12px,2.1cqw,16px);opacity:.7;transition:opacity .2s ease}
+.window[data-phase=timeout] p{margin-top:clamp(4px,1cqw,8px)}
 #lake p{opacity:.87}
+.actions{margin-top:clamp(12px,2.2cqw,16px);display:flex;justify-content:center;gap:12px;pointer-events:auto}
+.actions[hidden]{display:none}
+.actions button{min-width:96px;height:40px;padding:0 22px;border-radius:11px;font-size:14px;font-weight:600;transition:background-color .16s ease,opacity .16s ease,transform .12s ease}
+.actions button:active:not(:disabled){transform:scale(.98)}
+.actions button:disabled{opacity:.52;cursor:default}
+.actions .secondary{background:#171b2814;color:#1f222d}
+.actions .secondary:hover:not(:disabled){background:#171b2822;color:#1f222d}
+.actions .primary{background:#006de5;color:#fff}
+.actions .primary:hover:not(:disabled){background:#005cc4;color:#fff}
+#vinyl .actions .secondary,#lake .actions .secondary{background:#ffffff24;color:#fff;backdrop-filter:blur(8px)}
+#vinyl .actions .secondary:hover:not(:disabled),#lake .actions .secondary:hover:not(:disabled){background:#ffffff38;color:#fff}
+#vinyl .actions .primary,#lake .actions .primary{background:#fff;color:#17181f}
+#vinyl .actions .primary:hover:not(:disabled),#lake .actions .primary:hover:not(:disabled){background:#ffffffe6;color:#17181f}
 .expand{padding:13px 5px 9px;gap:9px;font-size:14px;width:100%}
 .expand span{font-size:12px;letter-spacing:.06em;color:#767986;font-variant-numeric:tabular-nums}
 .expand svg{margin-left:auto;color:#80828d;transition:transform .18s}
@@ -62,7 +77,7 @@ footer{color:#717580;font-size:12px;border-top:1px solid #171b3212;justify-conte
   nav button{padding:8px 2px;font-size:12px;flex:1}h1{font-size:19px}footer span{display:none}
 }
 @media(max-width:660px){main{grid-template-columns:minmax(0,1fr);gap:12px}.window{min-height:260px}}
-@media(prefers-reduced-motion:reduce){.expand svg{transition:none}}
+@media(prefers-reduced-motion:reduce){.expand svg,.caption,h2,p,.actions button{transition:none}}
 body[data-setup]:not([data-setup=preview]){margin:0;padding:0;max-width:none;min-height:0;overflow:hidden}
 body:not([data-setup=preview]) :is(header,footer,.expand){display:none}
 body:not([data-setup=preview]) main{display:block}

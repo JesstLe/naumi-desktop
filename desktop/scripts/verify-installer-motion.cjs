@@ -77,6 +77,38 @@ async function verify(){
     assert.equal(await evaluate('document.querySelector("article").id'),id);
   }
   console.log('PASS one stable scene per run; randomly observed',Array.from(seen).join(','));
+  // Verify continuous post-install launching and timeout/reopen states across all four themes.
+  win.setContentSize(820,520);
+  const testedPhases=new Set();
+  for(let attempt=0;attempt<40&&testedPhases.size<4;attempt++){
+    const file=path.join(out,'production-update.html');
+    fs.writeFileSync(file,html.replace('data-setup="preview"','data-setup="update"'));
+    await win.loadFile(file);
+    await tick();
+    const id=await evaluate('document.querySelector("article").id');
+    if(testedPhases.has(id))continue;
+    testedPhases.add(id);
+    assert.equal(await evaluate('document.querySelector(".brand .close").disabled'),true,id+' close must stay disabled during install');
+    assert.equal(await evaluate('document.querySelector(".actions").hidden'),true,id+' actions hidden during install');
+    await evaluate('window.__naumiSetPhase("launching")');
+    await tick();
+    assert.equal(await evaluate('document.querySelector("h2").innerText'),'正在打开 Naumi');
+    assert.equal(await evaluate('document.querySelector(".brand .close").disabled'),false,id+' close must enable during launching');
+    assert.equal(await evaluate('document.querySelector(".actions").hidden'),true,id+' actions hidden during launching');
+    await capture('phase-'+id+'-launching');
+    await evaluate('window.__naumiSetPhase("timeout")');
+    await tick();
+    assert.equal(await evaluate('document.querySelector("h2").innerText'),'更新已安装');
+    assert.equal(await evaluate('document.querySelector(".actions").hidden'),false,id+' actions visible on timeout');
+    const boundsOk=await evaluate('(()=>{const a=document.querySelector(".actions").getBoundingClientRect();return a.bottom<=innerHeight-16&&a.top>0})()');
+    assert.equal(boundsOk,true,id+' timeout actions must stay inside window bounds');
+    await capture('phase-'+id+'-timeout');
+    await evaluate('window.__naumiSetPhase("launching")');
+    await tick();
+    assert.equal(await evaluate('document.querySelector(".actions").hidden'),true,id+' reopen returns to launching');
+  }
+  assert.equal(testedPhases.size,4,'expected all 4 themes verified in update phases');
+  console.log('PASS continuous update phases across all four themes:',Array.from(testedPhases).join(','));
   win.destroy();
 }
 app.whenReady().then(verify).then(()=>app.exit(0),err=>{console.error(err);app.exit(1);});

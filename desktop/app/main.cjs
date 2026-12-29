@@ -56,8 +56,9 @@ const {enterpriseConnection,allowedEnterpriseNavigation,legacyEnterpriseConnecti
 let cloudBusy=0,browserPluginBusy=0;
 let browserManager=null,browserManagerConnection=null,browserManagerSession=null;
 let browserExtensions=null,extensionPopup=null,browserManagerTab=null;
-let window,primarySession,guests,bridge,backend,settings,enterprise,collabSso=null,collabWatcher=null,collabPrefs=null,middlePlatform=null,mpRealtime=null,mpKeepaliveTimer=null,authExpiring=false,trayController=null,skydiveOverlay=null,stopPowerWatch=null,bgConfig=null,forceQuit=false,pendingDeepLink=extractDeepLinkFromArgv(process.argv),login,loginAfterBoot=false,booting=false,closing=false,connecting=false,editingConnection=false,connectionFlight,maintenanceTicket=null,maintenanceUntil=0,updates=null,quitGate;
+let window,primarySession,guests,bridge,backend,settings,enterprise,collabSso=null,collabWatcher=null,collabPrefs=null,middlePlatform=null,mpRealtime=null,mpKeepaliveTimer=null,authExpiring=false,trayController=null,skydiveOverlay=null,stopPowerWatch=null,bgConfig=null,forceQuit=false,pendingDeepLink=extractDeepLinkFromArgv(process.argv),login,loginAfterBoot=false,booting=false,closing=false,connecting=false,editingConnection=false,connectionFlight,maintenanceTicket=null,maintenanceUntil=0,updates=null,quitGate,updatedRevealTimer=null;
 const backgroundLaunch=isBackgroundLaunch(process.argv);
+const updatedLaunch=process.argv.includes('--updated');
 if(!locked){app.quit();}else{
 try{if(!platformPreview&&app.isPackaged&&process.env.NAUMI_TEST!=='1')app.setAsDefaultProtocolClient('naumi-agent');}catch{}
 let loginTicket;
@@ -493,16 +494,22 @@ app.whenReady().then(async()=>{
   return {ok:false,error:'SKYDIVE_ACTION_INVALID'};
  });
  await showStartup();
- if(process.env.NAUMI_TEST_HIDDEN!=='1'&&!backgroundLaunch)window.show();
+ if(process.env.NAUMI_TEST_HIDDEN!=='1'&&!backgroundLaunch){
+  if(updatedLaunch){
+   updatedRevealTimer=setTimeout(()=>{updatedRevealTimer=null;showMainWindow();},18000);
+   if(updatedRevealTimer.unref)updatedRevealTimer.unref();
+  }else window.show();
+ }
  await boot();
 }).catch(error=>{if(rollbackComponent())return;console.error('NAUMI_DESKTOP_START_FAILED',error.message);app.quit();});
-quitGate=createQuitGate({shutdown:async()=>{try{skydiveOverlay?.destroy();skydiveOverlay=null;stopKeepalive();stopPowerWatch?.();stopPowerWatch=null;collabWatcher?.stop();collabWatcher=null;mpRealtime?.stop();mpRealtime=null;trayController?.destroy();trayController=null;middlePlatform?.stopHeartbeatLoop();connectionFlight?.abort();if(login&&!login.isDestroyed()){login.webContents.stop();login.destroy();}await guests?.flush();await primarySession?.cookies.flushStore();await enterprise?.session.cookies.flushStore();await identityRuntime?.client?.session?.cookies?.flushStore();}finally{await bridge?.close();await stopBackend(backend);await creation.release();}},onReady:()=>app.quit(),onError:()=>app.exit(1)});
+quitGate=createQuitGate({shutdown:async()=>{try{if(updatedRevealTimer){clearTimeout(updatedRevealTimer);updatedRevealTimer=null;}skydiveOverlay?.destroy();skydiveOverlay=null;stopKeepalive();stopPowerWatch?.();stopPowerWatch=null;collabWatcher?.stop();collabWatcher=null;mpRealtime?.stop();mpRealtime=null;trayController?.destroy();trayController=null;middlePlatform?.stopHeartbeatLoop();connectionFlight?.abort();if(login&&!login.isDestroyed()){login.webContents.stop();login.destroy();}await guests?.flush();await primarySession?.cookies.flushStore();await enterprise?.session.cookies.flushStore();await identityRuntime?.client?.session?.cookies?.flushStore();}finally{await bridge?.close();await stopBackend(backend);await creation.release();}},onReady:()=>app.quit(),onError:()=>app.exit(1)});
 app.on('before-quit',event=>{forceQuit=true;closing=true;quitGate.beforeQuit(event);});
 app.on('window-all-closed',()=>{if(forceQuit||!bgConfig?.keepRunningInBackground||process.env.NAUMI_TEST==='1')app.quit();});
 }
 async function showStartup(error=''){
  if(closing||!window||window.isDestroyed())return;
  await window.loadFile(path.join(__dirname,'startup.html'),{query:error?{error}:{}});
+ if(error&&!backgroundLaunch)showMainWindow();
 }
 function setStartupStage(text){
  if(closing||!window||window.isDestroyed())return;
@@ -517,8 +524,8 @@ async function boot(){
    if(candidate.isolated||app.isPackaged||process.env.NAUMI_IDENTITY_ORIGIN){
     identityRuntime??=new IdentityRuntime({userData:app.getPath('userData'),sessionFor:name=>session.fromPartition(name),managedOrigin:process.env.NAUMI_IDENTITY_ORIGIN??(app.isPackaged?DEFAULT_IDENTITY_ORIGIN:''),legacyHome:candidate.isolated?undefined:candidate.home,authMode:middlePlatformModels?'middle-platform':'canvas',safeStorage});
     const active=await identityRuntime.restore();
-    if(!active){await window.loadFile(path.join(__dirname,'identity.html'));if(backgroundLaunch&&process.env.NAUMI_TEST_HIDDEN!=='1')showMainWindow();return;}
-    if(candidate.isolated&&identityRuntime.status().legacyMigrationPrompt){await window.loadFile(path.join(__dirname,'identity.html'));if(backgroundLaunch&&process.env.NAUMI_TEST_HIDDEN!=='1')showMainWindow();return;}
+    if(!active){await window.loadFile(path.join(__dirname,'identity.html'));if((backgroundLaunch||updatedLaunch)&&process.env.NAUMI_TEST_HIDDEN!=='1')showMainWindow();return;}
+    if(candidate.isolated&&identityRuntime.status().legacyMigrationPrompt){await window.loadFile(path.join(__dirname,'identity.html'));if((backgroundLaunch||updatedLaunch)&&process.env.NAUMI_TEST_HIDDEN!=='1')showMainWindow();return;}
     identityUserData=active.root;
     if(candidate.isolated)settings=platformPreview?localSettings(accountApp(),{platformPreview,resourcesPath:resources}):localSettings(accountApp(),{resourcesPath:resources});else settings=candidate;
    }else settings=candidate;
@@ -526,7 +533,7 @@ async function boot(){
   if(settings.isolated||settings.linkedService||settings.linkedServiceCandidate){
    if(settings.isolated)installerState.registerProfile(path.resolve(process.resourcesPath,'..'),identityUserData??app.getPath('userData'));
    const connection=enterpriseConnection({home:settings.home,packaged:app.isPackaged,identityOrigin:identityRuntime?.active?.origin??'',configuredOrigin:process.env.NAUMI_ENTERPRISE_ORIGIN});
-   if(!connection&&!identityRuntime?.active){await window.loadFile(path.join(__dirname,middlePlatformModels?'identity.html':'connect.html'));return;}
+   if(!connection&&!identityRuntime?.active){await window.loadFile(path.join(__dirname,middlePlatformModels?'identity.html':'connect.html'));if(updatedLaunch&&!backgroundLaunch)showMainWindow();return;}
    settings.enterpriseOrigin=connection?.origin??'';
    if(connection&&!enterprise){const enterpriseBrowser=session.fromPartition('persist:naumi-enterprise-'+(identityRuntime?.active?.profileId??'legacy')+'-'+require('node:crypto').createHash('sha256').update(connection.origin).digest('hex'));const contract=require(path.join(require('./backend.cjs').enterprisePlugin(settings.releaseRoot??settings.root),'business-contract.cjs'));enterprise=new EnterpriseSession({origin:connection.origin,session:enterpriseBrowser,business:new BusinessSession({origin:connection.origin,session:enterpriseBrowser,root:path.join(settings.home,'naumi/business-private'),safeStorage,contract,ensureAuthenticated:({reason,signal}={})=>collabSso?collabSso.ensureAuthenticated({reason,signal}):Promise.resolve(false)})});}
   }
@@ -545,6 +552,7 @@ async function boot(){
     identityRuntime.error=err.message;
     settings=null;identityUserData=null;
     await window.loadFile(path.join(__dirname,'identity.html'));
+    if(updatedLaunch&&!backgroundLaunch)showMainWindow();
     return;
    }
    throw err;
@@ -594,6 +602,7 @@ async function boot(){
   }
   if(pendingDeepLink){window.webContents.send('naumi:middle-platform-deeplink',pendingDeepLink);pendingDeepLink=null;}
   const serviceVersion=await verifyServiceVersion();
+  if(updatedLaunch&&!backgroundLaunch)showMainWindow();
   require('./profile.cjs').atomic(path.join(app.getPath('userData'),'desktop-runtime.json'),{version:1,pid:process.pid,clientVersion:app.getVersion(),executable:process.execPath,backendMode:settings.isolated||settings.linkedService?'managed':'external',backendURL:settings.url,serviceVersion,serviceBundleId:settings.runtime?.bundleId??null,readyAt:new Date().toISOString()});
   components?.slots.confirm();
   if(loginAfterBoot){loginAfterBoot=false;openEnterpriseLogin();}
@@ -601,6 +610,7 @@ async function boot(){
  finally{booting=false;if(process.env.NAUMI_TEST==='1')globalThis.__naumiTest={window,guests,bridge,settings,backend,enterprise,collabSso,collabWatcher,mpRealtime,bgConfig,get login(){return login;}};}
 }
 function showMainWindow(){
+ if(updatedRevealTimer){clearTimeout(updatedRevealTimer);updatedRevealTimer=null;}
  if(!window||window.isDestroyed()||closing)return;
  if(process.env.NAUMI_TEST_HIDDEN==='1')return;
  if(window.isMinimized())window.restore();

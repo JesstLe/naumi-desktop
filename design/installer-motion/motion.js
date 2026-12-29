@@ -175,7 +175,7 @@ function bubbles(article){
       const hover=d<=b.r;
       if(((held&&hover)||press===i)&&t-b.burst>1.45){
         b.burst=t;
-        label.textContent=`已捏破 ${++count} 个泡泡`;
+        if(preview||phase==='installing')label.textContent=`已捏破 ${++count} 个泡泡`;
       }
       const age=t-b.burst;
       if(age<.65){
@@ -263,7 +263,7 @@ const mode=document.body.dataset.setup;
 const preview=mode==='preview';
 const selection=preview?-1:crypto.getRandomValues(new Uint32Array(1))[0]%4;
 const preference=matchMedia('(prefers-reduced-motion: reduce)');
-let paused=preference.matches,frame=0,last=0;
+let paused=preference.matches,frame=0,last=0,phase='installing';
 const scenes=[...document.querySelectorAll('article')].flatMap((article,index)=>{
   if(!preview&&index!==selection){
     article.remove();
@@ -291,7 +291,7 @@ const scenes=[...document.querySelectorAll('article')].flatMap((article,index)=>
   }
   canvas.onpointerdown=e=>{
     canvas.setPointerCapture(e.pointerId);move(e);s.held=true;
-    if(paused)playback(false);
+    if(paused&&phase!=='timeout')playback(false);
     render(s,0);
   };
   canvas.onpointermove=move;
@@ -300,19 +300,22 @@ const scenes=[...document.querySelectorAll('article')].flatMap((article,index)=>
   canvas.onkeydown=e=>{
     if(e.key===' '||e.key==='Enter'){
       e.preventDefault();
-      if(paused)playback(false);
+      if(paused&&phase!=='timeout')playback(false);
       s.press=key++%12;s.held=true;s.drag=95;
     }
   };
   canvas.onblur=canvas.onkeyup=()=>{s.held=false;};
-  new ResizeObserver(()=>{
+  function syncSize(){
     const {width,height}=canvas.getBoundingClientRect();
-    if(!height)return;
+    if(!height)return false;
     const dpr=Math.min(devicePixelRatio,2);
     canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
     s.w=width*520/height;
     render(s,0);
-  }).observe(canvas);
+    return true;
+  }
+  syncSize();
+  new ResizeObserver(syncSize).observe(canvas);
   return s;
 });
 
@@ -348,6 +351,42 @@ function select(id){
   for(const button of document.querySelectorAll('nav button'))button.setAttribute('aria-pressed',button.dataset.view===id);
   window.scrollTo(0,0);
 }
+function setPhase(next){
+  if(preview||!scenes.length)return;
+  if(next!=='installing'&&next!=='launching'&&next!=='timeout')return;
+  phase=next;
+  const {article}=scenes[0];
+  const win=article.querySelector('.window');
+  const heading=article.querySelector('h2');
+  const subtitle=article.querySelector('p');
+  const closeBtn=article.querySelector('.brand .close');
+  const actions=article.querySelector('.actions');
+  const reopenBtn=actions?.querySelector('[data-action="reopen"]');
+  win.dataset.phase=phase;
+  if(phase==='installing'){
+    heading.textContent={install:'正在安装 Naumi',update:'正在更新 Naumi',remove:'正在卸载 Naumi'}[mode];
+    subtitle.textContent=article.dataset.hint;
+    if(closeBtn){closeBtn.disabled=true;closeBtn.title='操作完成后可以关闭';}
+    if(actions)actions.hidden=true;
+    if(reopenBtn)reopenBtn.disabled=false;
+    playback(preference.matches);
+  }else if(phase==='launching'){
+    heading.textContent='正在打开 Naumi';
+    subtitle.textContent='新版本已安装，启动完成后将自动切换';
+    if(closeBtn){closeBtn.disabled=false;closeBtn.title='关闭窗口';}
+    if(actions)actions.hidden=true;
+    if(reopenBtn)reopenBtn.disabled=false;
+    playback(preference.matches);
+  }else if(phase==='timeout'){
+    heading.textContent='更新已安装';
+    subtitle.textContent='Naumi 尚未就绪。你可以重新打开应用，无需再次安装。';
+    if(closeBtn){closeBtn.disabled=false;closeBtn.title='关闭窗口';}
+    if(actions)actions.hidden=false;
+    if(reopenBtn)reopenBtn.disabled=false;
+    playback(true);
+  }
+}
+window.__naumiSetPhase=setPhase;
 document.querySelectorAll('nav button').forEach(button=>{button.onclick=()=>select(button.dataset.view);});
 document.addEventListener('keydown',e=>{
   if(!preview||e.ctrlKey||e.altKey||e.metaKey)return;
@@ -355,7 +394,7 @@ document.addEventListener('keydown',e=>{
   else if(/^[1-4]$/.test(e.key))select(scenes[+e.key-1].article.id);
 });
 document.addEventListener('visibilitychange',()=>playback(paused));
-preference.addEventListener('change',()=>playback(preference.matches));
+preference.addEventListener('change',()=>playback(phase==='timeout'?true:preference.matches));
 play.onclick=()=>playback(!paused);
 if(preview)select('all');
 else{
@@ -364,5 +403,27 @@ else{
     if(event.button===0&&!event.target.closest('button'))window.chrome?.webview?.postMessage('move');
   };
   bar.querySelector('.minimize').onclick=()=>window.chrome?.webview?.postMessage('minimize');
+  const closeBtn=bar.querySelector('.close');
+  if(closeBtn)closeBtn.onclick=()=>{if(!closeBtn.disabled)window.chrome?.webview?.postMessage('close');};
+  const actions=document.querySelector('.actions');
+  if(actions){
+    const closeAction=actions.querySelector('[data-action="close"]');
+    const reopenAction=actions.querySelector('[data-action="reopen"]');
+    if(closeAction)closeAction.onclick=()=>window.chrome?.webview?.postMessage('close');
+    if(reopenAction)reopenAction.onclick=()=>{
+      if(reopenAction.disabled)return;
+      reopenAction.disabled=true;
+      window.chrome?.webview?.postMessage('reopen');
+    };
+  }
+  window.chrome?.webview?.addEventListener?.('message',event=>{
+    const next=typeof event.data==='string'?event.data:event.data?.phase;
+    if(next)setPhase(next);
+  });
 }
 playback(paused);
+if(!preview){
+  requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    window.chrome?.webview?.postMessage('ready');
+  })));
+}

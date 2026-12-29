@@ -83,6 +83,29 @@ test('progress keeps native window controls until WebView2 is visible and releas
  assert(host.includes('button.Click += (s,e) => minimize()'));
  assert(build.includes('action-minimize.bmp') && build.includes('/resource:$minimize,minimize.bmp'));
 });
+test('update mode defers reveal until first WebView2 paint and stays continuous across post-install launch',()=>{
+ const host=read('desktop/installer/MotionWindow.cs');
+ const updateUi=read('desktop/installer/update-ui.nsh');
+ const hook=read('desktop/installer/maintenance.nsh');
+ const motionJs=read('design/installer-motion/motion.js');
+ assert(source.includes('!macro NaumiDeferReveal'));
+ assert(source.includes('!macro NaumiRevealFallback'));
+ assert(source.includes('!macro NaumiWaitMotionReady'));
+ assert(source.includes('${If} $NaumiMotionReadyEvent != ""\n  ${AndIf} $NaumiMotionReadyEvent != "0"'));
+ assert(hook.includes('!insertmacro NaumiWaitMotionReady'));
+ assert(host.includes('Local\\\\NaumiMotionReady-'));
+ assert(host.includes('hostParent = isUpdate ? wizard : page;'));
+ assert(host.includes('case "\\"ready\\"": ShowWebView(); break;'));
+ assert(host.includes('case "\\"close\\"":'));
+ assert(host.includes('case "\\"reopen\\"":'));
+ assert(host.includes('const int WM_NAUMI_PHASE = 0x8001;'));
+ assert(updateUi.includes('!macro NaumiNotifyMotion PHASE PARAM'));
+ assert(updateUi.includes('PostMessageW(p $0, i 0x8001, p 1, p $NaumiUpdateRetry)'));
+ assert(updateUi.includes('!insertmacro NaumiNotifyMotion 2 $NaumiUpdateRetry'));
+ assert(updateUi.includes('!insertmacro NaumiNotifyMotion 4 0'));
+ assert(motionJs.includes("postMessage('ready')"));
+ assert(motionJs.includes('function setPhase(next)'));
+});
 test('maintenance gate, user data retention, product identity and package staging stay enabled',()=>{
  const hook=read('desktop/installer/maintenance.nsh');
  for(const s of ['!macro customCheckAppRunning','SetErrorLevel 42','installer-preflight.cjs','!macro customInstall','!macro customUnInstall'])assert(hook.includes(s));
