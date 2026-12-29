@@ -68,6 +68,21 @@ function installNaumiContextUI(ctx,React,createPortal,Icon){
   });
   ctx.effect(()=>{
     let dispose,closed=false;
+    void import('/naumi/assets/command-palette.js').then(module=>{if(!closed)dispose=module.installCommandPaletteUI(ctx,React,createPortal);}).catch(error=>console.error('Naumi command palette:',error));
+    return()=>{closed=true;dispose?.();};
+  });
+  ctx.effect(()=>{
+    let dispose,closed=false;
+    void import('/naumi/assets/desktop-alerts.js').then(module=>{if(!closed)dispose=module.installDesktopAlertsUI(ctx,React,createPortal);}).catch(error=>console.error('Naumi desktop alerts:',error));
+    return()=>{closed=true;dispose?.();};
+  });
+  ctx.effect(()=>{
+    let dispose,closed=false;
+    void import('/naumi/assets/handoff.js').then(module=>{if(!closed)dispose=module.installHandoffUI(ctx,React,createPortal);}).catch(error=>console.error('Naumi handoff:',error));
+    return()=>{closed=true;dispose?.();};
+  });
+  ctx.effect(()=>{
+    let dispose,closed=false;
     void import('/naumi/assets/employee-experience.js').then(module=>{if(!closed)dispose=module.installEmployeeExperience(ctx,React,createPortal);}).catch(error=>console.error('Naumi employee experience:',error));
     return()=>{closed=true;dispose?.();};
   });

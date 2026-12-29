@@ -2,6 +2,7 @@ import {botCatalog,threadOwnership} from './bot-sidebar-model.js';
 import {createBotAvatar} from './bot-avatar.js';
 import {taskActivity} from './bot-task-model.js';
 import {groupCatalog} from './bot-chat-model.js';
+import {openHandoffModal} from './handoff-model.js';
 import {
   SIDE_CHAT_ID,
   SIDE_CHAT_KIND,
@@ -317,6 +318,16 @@ function mountSideChat(ctx,React,createPortal){
         disabled:Boolean(busyAction),
         onClick:()=>void runAction('blank'),
       },h(SideIcon,{name:'plus',size:14}),h('span',null,busyAction==='blank'?'正在新建…':'新建空白并列对话')),
+      hostSessionId&&h('button',{
+        type:'button',
+        className:'naumi-sc-quick-btn',
+        disabled:Boolean(busyAction),
+        onClick:()=>{
+          const title=sessions?.byId?.[hostSessionId]?.title||'当前对话';
+          onClose();
+          openHandoffModal({sessionId:hostSessionId,title});
+        },
+      },h(SideIcon,{name:'swap',size:14}),h('span',null,'一键整理并交接此对话…')),
       showFocusExisting&&onFocusExisting&&h('button',{
         type:'button',
         className:'naumi-sc-quick-btn',

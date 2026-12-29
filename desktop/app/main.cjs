@@ -438,6 +438,28 @@ app.whenReady().then(async()=>{
    return {ok:false,error:/^COLLABORATION_[A-Z_0-9]+$/.test(error.message)?error.message:'COLLABORATION_REQUEST_FAILED'};
   }
  });
+ ipcMain.handle('naumi:turn-notify',async(event,input)=>{
+  if(event.sender!==window?.webContents||closing)return {ok:false};
+  if(process.env.NAUMI_TEST==='1'&&process.env.NAUMI_TEST_NOTIFICATIONS!=='1')return {ok:true,suppressed:true};
+  if(typeof Notification!=='function'||!Notification.isSupported?.())return {ok:false,reason:'UNSUPPORTED'};
+  const title=typeof input?.title==='string'?input.title.trim().slice(0,120):'Naumi 提醒';
+  const body=typeof input?.body==='string'?input.body.trim().slice(0,240):'';
+  const sessionId=typeof input?.sessionId==='string'?input.sessionId.trim().slice(0,160):'';
+  if(!title)return {ok:false,reason:'INVALID'};
+  try{
+   const n=new Notification({title,body,icon:path.join(__dirname,'assets/naumi.ico')});
+   n.on('click',()=>{
+    showMainWindow();
+    if(sessionId&&window&&!window.isDestroyed()){
+     window.webContents.send('naumi:notification-focus',{sessionId});
+    }
+   });
+   n.show();
+   return {ok:true};
+  }catch{
+   return {ok:false,reason:'NOTIFY_FAILED'};
+  }
+ });
  await showStartup();
  if(process.env.NAUMI_TEST_HIDDEN!=='1'&&!backgroundLaunch)window.show();
  await boot();

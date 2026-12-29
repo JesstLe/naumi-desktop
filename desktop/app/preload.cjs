@@ -81,5 +81,7 @@ contextBridge.exposeInMainWorld('naumiDesktop',{
     onState:listener=>subscribe('naumi:collaboration-state',listener),
     onOpen:listener=>subscribe('naumi:collab-open',listener),
   },
+  notifyTurn:payload=>ipcRenderer.invoke('naumi:turn-notify',payload),
+  onNotificationFocus:listener=>subscribe('naumi:notification-focus',listener),
   product:'Naumi'
 });
