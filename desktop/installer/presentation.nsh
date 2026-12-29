@@ -23,6 +23,7 @@ XPStyle on
 Var NaumiDpi
 Var NaumiPage
 Var NaumiMotion
+Var NaumiMotionReadyEvent
 Var NaumiAnimate
 Var NaumiHeadingText
 Var NaumiStatusText
@@ -165,14 +166,61 @@ Var NaumiCanonicalTarget
   SetCtlColors $0 "E8E8ED" "E8E8ED"
 !macroend
 
+!macro NaumiDeferReveal
+  System::Call 'user32::GetWindowLongW(p $HWNDPARENT, i -20) i .r0'
+  IntOp $0 $0 | 0x00080000
+  System::Call 'user32::SetWindowLongW(p $HWNDPARENT, i -20, i r0)'
+  System::Call 'user32::SetLayeredWindowAttributes(p $HWNDPARENT, i 0, i 0, i 2)'
+!macroend
+
+!macro NaumiRevealFallback
+  ${If} $NaumiMotion != ""
+  ${AndIf} $NaumiMotion != "0"
+    ShowWindow $NaumiMotion ${SW_SHOW}
+  ${EndIf}
+  System::Call 'user32::GetWindowLongW(p $HWNDPARENT, i -20) i .r0'
+  IntOp $1 $0 & 0x00080000
+  ${If} $1 != 0
+    System::Call 'user32::SetLayeredWindowAttributes(p $HWNDPARENT, i 0, i 255, i 2)'
+    IntOp $0 $0 & 0xFFF7FFFF
+    System::Call 'user32::SetWindowLongW(p $HWNDPARENT, i -20, i r0)'
+    System::Call 'user32::SetWindowPos(p $HWNDPARENT, p 0, i 0, i 0, i 0, i 0, i 0x0037)'
+    System::Call 'user32::RedrawWindow(p $HWNDPARENT, p 0, p 0, i 0x0185)'
+  ${EndIf}
+!macroend
+
+!macro NaumiWaitMotionReady
+  ${If} $NaumiMotionReadyEvent != ""
+  ${AndIf} $NaumiMotionReadyEvent != "0"
+    System::Call 'kernel32::WaitForSingleObject(p $NaumiMotionReadyEvent, i 2600) i .r0'
+    System::Call 'kernel32::CloseHandle(p $NaumiMotionReadyEvent)'
+    StrCpy $NaumiMotionReadyEvent 0
+    ; Safety net if the motion child never signaled or crashed before revealing.
+    ${If} $0 != 0
+      !insertmacro NaumiRevealFallback
+    ${EndIf}
+  ${EndIf}
+!macroend
+
 !macro NaumiInteractive MODE
+  StrCpy $NaumiMotionReadyEvent 0
   !if /FileExists "${NAUMI_MOTION_DIR}\NaumiMotion.exe"
     ${IfNot} ${Silent}
       File /oname=$PLUGINSDIR\NaumiMotion.exe "${NAUMI_MOTION_DIR}\NaumiMotion.exe"
       File /oname=$PLUGINSDIR\Microsoft.Web.WebView2.Core.dll "${NAUMI_MOTION_DIR}\Microsoft.Web.WebView2.Core.dll"
       File /oname=$PLUGINSDIR\WebView2Loader.dll "${NAUMI_MOTION_DIR}\WebView2Loader.dll"
       File /oname=$PLUGINSDIR\WebView2-LICENSE.txt "${NAUMI_MOTION_DIR}\LICENSE.txt"
+      ; Avoid flashing the native spinner while WebView2 renders frame 1.
+      ${If} $NaumiMotion != ""
+      ${AndIf} $NaumiMotion != "0"
+        ShowWindow $NaumiMotion ${SW_HIDE}
+      ${EndIf}
+      !if "${MODE}" == "update"
+        !insertmacro NaumiDeferReveal
+      !endif
       System::Call 'kernel32::GetCurrentProcessId() i .r0'
+      System::Call 'kernel32::CreateEventW(p 0, i 1, i 0, w "Local\NaumiMotionReady-$0") p .r1'
+      StrCpy $NaumiMotionReadyEvent $1
       ; The child only paints this page. Keep the native indicator if WebView2 is unavailable.
       Exec '"$PLUGINSDIR\NaumiMotion.exe" $NaumiPage $0 ${MODE}'
       ClearErrors
@@ -220,6 +268,16 @@ FunctionEnd
 Function ${PREFIX}NaumiProgressShow
   SetAutoClose true
   SetDetailsPrint none
+  !if "${MODE}" == "install"
+    !ifdef NAUMI_PRODUCT_ENGINE
+      !if /FileExists "${NAUMI_MOTION_DIR}\NaumiMotion.exe"
+        ${If} ${isUpdated}
+        ${AndIfNot} ${Silent}
+          !insertmacro NaumiDeferReveal
+        ${EndIf}
+      !endif
+    !endif
+  !endif
   !insertmacro NaumiWindowSize
   !insertmacro NaumiScale 0 0 820 520
   System::Call 'user32::SetWindowPos(p $mui.InstFilesPage, p 0, i 0, i 0, i $R6, i $R7, i 4)'
@@ -304,8 +362,15 @@ FunctionEnd
 Function ${PREFIX}${EVENT}
   SetAutoClose false
   ${IfNot} ${Silent}
+    !insertmacro NaumiRevealFallback
     System::Call 'user32::FindWindowExW(p $NaumiPage, p 0, p 0, w "Naumi.Motion") p .r0'
-    ShowWindow $0 ${SW_HIDE}
+    ${If} $0 == 0
+      System::Call 'user32::FindWindowExW(p $HWNDPARENT, p 0, p 0, w "Naumi.Motion") p .r0'
+    ${EndIf}
+    ${If} $0 != 0
+      System::Call 'user32::PostMessageW(p $0, i 0x8001, p 3, p 0)'
+      ShowWindow $0 ${SW_HIDE}
+    ${EndIf}
     ${NSD_Anim_Stop} $NaumiMotion
     ShowWindow $NaumiMotion ${SW_HIDE}
     GetDlgItem $0 $HWNDPARENT 2

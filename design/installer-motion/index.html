@@ -30,9 +30,16 @@
       <div class="brand">
         <img src="../../desktop/app/assets/symbol.svg" width="28" height="28" alt="" draggable="false">Naumi<span>v0.4.31</span>
         <button class="minimize" aria-label="最小化"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
-        <button disabled aria-label="关闭" title="操作完成后可以关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        <button class="close" disabled aria-label="关闭" title="操作完成后可以关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
-      <div class="caption"><h2>正在安装 Naumi</h2><p></p></div>
+      <div class="caption">
+        <h2>正在安装 Naumi</h2>
+        <p></p>
+        <div class="actions" hidden>
+          <button type="button" class="secondary" data-action="close">关闭</button>
+          <button type="button" class="primary" data-action="reopen">重新打开</button>
+        </div>
+      </div>
     </div>
     <button class="expand"><span></span><strong></strong><svg viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></svg></button>
   </template>
