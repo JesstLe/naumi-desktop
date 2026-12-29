@@ -5,7 +5,8 @@
 复用 Naumi 已内置且通过 Authenticode 签名的原生 Rust Windows CUA 驱动（`cua-driver.exe` v0.54.0 + `naumi_cua` 工具，不引入第二个未签名输入驱动、不破坏 `DesktopLease` 全局输入锁），吸收 **Freefall**（三档接管模式 + 屏幕高亮引导）、**DeskDive**（物理鼠标移动自动急停 + 毫秒级快捷键急停）与 **Opensky**（Electron 悬浮命令条）的核心优势，落地完整的「类 Skydive」实时桌面控屏体验：
 
 1. **后端 Skydive 安全接管控制面（`plugins/naumi-enterprise/skydive.js` + `cua-runtime.js` 最小守卫钩子）**
-   - 3 档控制模式：
+   - 4 档控制模式（默认安全启动在 `drive`，绝不默认开启 Bypass）：
+     - `bypass`（Bypass 全放行模式）：跳过全部步骤确认与高危快捷键拦截，并在通过悬浮框下发指令时调用原生公开接口 `permissionPresets.apply(session, 'danger-full-access', ...)` 同步将目标会话切为免审批权限；**仍完整保留 `Ctrl+Shift+Esc` 急停、手动点击「急停」及物理鼠标抢占自动暂停**；
      - `drive`（接管执行）：正常执行键鼠动作，同时对 `Alt+F4` / `Ctrl+W` / `Ctrl+Q` / `Win+L` / `Delete` 等高危操作自动拦截弹窗确认；
      - `confirm`（逐步确认 / Dry-run 预演）：每次物理点击/输入前暂停并输出目标坐标，等待用户在悬浮框点「放行一次」或「拒绝」；
      - `guide`（屏幕引导模式）：完全拦截物理键鼠写入，仅返回屏幕高亮坐标与指引状态，绝不抢占用户鼠标。

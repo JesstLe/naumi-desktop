@@ -21,6 +21,7 @@
   .dot[data-state="busy"]{background:#6d55ad;box-shadow:0 0 0 3px rgba(109,85,173,.22)}
   .dot[data-state="confirm"]{background:#d97706;box-shadow:0 0 0 3px rgba(217,119,6,.22)}
   .dot[data-state="paused"]{background:#d63f4d;box-shadow:0 0 0 3px rgba(214,63,77,.2)}
+  .dot[data-state="bypass"]{background:#ea580c;box-shadow:0 0 0 3px rgba(234,88,12,.22)}
   .input-wrap{flex:1;min-width:0;display:flex;align-items:center;gap:6px}
   input[type=text]{
     flex:1;min-width:0;height:34px;padding:0 11px;border:1px solid #e1e5f0;border-radius:9px;
@@ -37,6 +38,9 @@
     font:inherit;font-size:11.5px;font-weight:550;cursor:pointer;
   }
   .mode-btn.active{background:#fff;color:#5d4399;box-shadow:0 1px 2px rgba(24,20,48,.08)}
+  .mode-btn.is-bypass{color:#b45309}
+  .mode-btn.is-bypass.active{background:#fff1e6;color:#c2410c;box-shadow:inset 0 0 0 1px #fdba74,0 1px 2px rgba(194,65,12,.14)}
+  .card[data-mode="bypass"]{border-color:#f6c79c}
   .btn{
     height:30px;padding:0 10px;border:1px solid #dfe4ef;border-radius:8px;background:#fff;
     color:#3a4358;font:inherit;font-size:12px;font-weight:550;cursor:pointer;flex:none;
@@ -68,7 +72,7 @@
 </head>
 <body>
 <div class="shell" id="shell">
-  <div class="card">
+  <div class="card" id="card" data-mode="drive">
     <form class="row" id="form">
       <span class="brand" title="拖动悬浮条位置">
         <span class="dot" id="dot" data-state="idle"></span>
@@ -79,7 +83,8 @@
         <input id="prompt" type="text" placeholder="输入桌面指令（Enter 发送）" autocomplete="off">
       </div>
       <div class="modes no-drag" role="group" aria-label="接管模式">
-        <button type="button" class="mode-btn active" data-mode="drive" title="完整执行桌面操作">接管</button>
+        <button type="button" class="mode-btn is-bypass" data-mode="bypass" title="全放行：跳过所有确认与高危快捷键拦截，并同步免审批权限（仍支持急停）">Bypass</button>
+        <button type="button" class="mode-btn active" data-mode="drive" title="正常执行桌面操作，高危快捷键仍会拦截确认">接管</button>
         <button type="button" class="mode-btn" data-mode="confirm" title="每步执行前高亮预览并等待确认">确认</button>
         <button type="button" class="mode-btn" data-mode="guide" title="仅在屏幕高亮指引，不抢占鼠标">引导</button>
       </div>
@@ -107,6 +112,7 @@
 <script>
   const api=window.naumiSkydiveBar;
   const shell=document.getElementById('shell');
+  const card=document.getElementById('card');
   const form=document.getElementById('form');
   const promptEl=document.getElementById('prompt');
   const targetEl=document.getElementById('target');
@@ -143,6 +149,7 @@
   function render(st){
     if(!st)return;
     latest=st;
+    card.dataset.mode=st.mode||'drive';
     for(const b of modeBtns){
       b.classList.toggle('active',b.dataset.mode===st.mode);
     }
@@ -156,6 +163,10 @@
       stopBtn.className='btn btn-stop no-drag';
     }else if(st.busy){
       dotEl.dataset.state='busy';
+      stopBtn.textContent='急停';
+      stopBtn.className='btn btn-stop no-drag';
+    }else if(st.mode==='bypass'){
+      dotEl.dataset.state='bypass';
       stopBtn.textContent='急停';
       stopBtn.className='btn btn-stop no-drag';
     }else{
@@ -182,11 +193,13 @@
     }else if(latestStep){
       statusText.textContent=latestStep;
     }else{
-      statusText.textContent=st.mode==='guide'
-        ?'屏幕引导模式 · 仅高亮提示，绝不抢占鼠标'
-        :st.mode==='confirm'
-          ?'逐步确认模式 · 每步点击前等待你确认'
-          :'就绪 · 直接输入想让 Naumi 在屏幕上完成的事';
+      statusText.textContent=st.mode==='bypass'
+        ?'Bypass 全放行模式 · 自动跳过确认与高危拦截 · 随时 Ctrl+Shift+Esc 急停'
+        :st.mode==='guide'
+          ?'屏幕引导模式 · 仅高亮提示，绝不抢占鼠标'
+          :st.mode==='confirm'
+            ?'逐步确认模式 · 每步点击前等待你确认'
+            :'就绪 · 直接输入想让 Naumi 在屏幕上完成的事';
     }
 
     // Populate target Bots / sessions smoothly without resetting user pick

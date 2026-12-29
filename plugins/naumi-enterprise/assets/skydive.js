@@ -47,8 +47,8 @@ function mountSkydive(ctx,React,createPortal){
   add(registerPaletteAction({
     id:'skydive-overlay',
     title:'唤起 Skydive 桌面悬浮指挥框',
-    subtitle:'Alt+Space 随时悬浮控屏 · 接管 / 确认 / 屏幕引导三档模式 · 一键急停',
-    keywords:['skydive','desktop','cua','float','overlay','悬浮框','控屏','桌面控制','急停'],
+    subtitle:'Alt+Space 随时悬浮控屏 · Bypass / 接管 / 确认 / 屏幕引导四档模式 · 一键急停',
+    keywords:['skydive','bypass','desktop','cua','float','overlay','悬浮框','全放行','控屏','桌面控制','急停'],
     icon:'spark',
     order:25,
     run:()=>triggerSkydive({preferNative:true}),
@@ -185,7 +185,7 @@ function mountSkydive(ctx,React,createPortal){
       }
     };
 
-    const dotState=state?.paused?'paused':state?.pendingConfirm?'confirm':state?.busy?'busy':'idle';
+    const dotState=state?.paused?'paused':state?.pendingConfirm?'confirm':state?.busy?'busy':state?.mode==='bypass'?'bypass':'idle';
     const bots=state?.targets?.bots??[];
     const liveSessions=state?.targets?.liveSessions??[];
     const hasNativeElectron=Boolean(globalThis.naumiDesktop?.skydive?.toggle);
@@ -236,7 +236,7 @@ function mountSkydive(ctx,React,createPortal){
           SKYDIVE_MODES.map(m=>h('button',{
             key:m.id,
             type:'button',
-            className:'naumi-sky-mode'+((state?.mode??'drive')===m.id?' is-active':''),
+            className:'naumi-sky-mode'+(m.danger?' is-bypass':'')+((state?.mode??'drive')===m.id?' is-active':''),
             'aria-pressed':(state?.mode??'drive')===m.id,
             title:m.hint,
             onClick:()=>void handleMode(m.id),

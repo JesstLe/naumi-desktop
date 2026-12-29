@@ -125,7 +125,7 @@ function createSkydiveOverlay({
     if(barWin&&!barWin.isDestroyed())return barWin;
     const display=screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
     const area=display?.workArea||{x:0,y:0,width:1440,height:900};
-    const width=720;
+    const width=780;
     const height=120;
     const x=Math.round(area.x+(area.width-width)/2);
     const y=Math.round(area.y+18);
@@ -263,7 +263,7 @@ function createSkydiveOverlay({
       if(action==='focus-main'){showMainWindow?.();return {ok:true};}
       if(action==='resize'){
         const h=Math.max(96,Math.min(340,Math.round(Number(input?.height)||120)));
-        if(barWin&&!barWin.isDestroyed())barWin.setSize(720,h,false);
+        if(barWin&&!barWin.isDestroyed())barWin.setSize(780,h,false);
         return {ok:true};
       }
       if(action==='state'){
