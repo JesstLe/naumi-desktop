@@ -140,8 +140,17 @@
     }
   }
 
+  const ERR_LABELS={
+    SKYDIVE_NO_TARGET_SESSION:'请先在主窗口打开一个对话或创建 Bot 后再发送指令',
+    SKYDIVE_TARGET_UNAVAILABLE:'目标 Bot 或会话尚未就绪，请打开主窗口点击对应 Bot 后重试',
+    SKYDIVE_TARGET_WAKE_FAILED:'自动唤醒目标 Bot 失败，请打开主窗口检查该 Bot 状态',
+    BOT_SESSION_NOT_FOUND:'目标 Bot 会话不存在，请切换其他 Bot 或主会话',
+    SKYDIVE_BACKEND_UNAVAILABLE:'Naumi 本地服务尚未就绪，请稍候重试',
+    SKYDIVE_CONFIRM_NOT_FOUND:'该桌面操作确认已过期或已处理',
+  };
+
   function showErr(msg){
-    errBox.textContent=msg||'';
+    errBox.textContent=msg?(ERR_LABELS[msg]||msg):'';
     errBox.style.display=msg?'block':'none';
     syncHeight();
   }

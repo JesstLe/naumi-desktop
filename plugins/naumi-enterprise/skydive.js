@@ -446,6 +446,8 @@ export function installSkydive(ctx,{getCuaRuntime,getBots}={}){
         if(controller.paused)controller.resume();
 
         const botCtx=getBots?.();
+        const taskService=botCtx?.getTasks?.()??botCtx?.tasks??scope.get?.('naumiBotTasks');
+        const botRuntime=taskService?.runtime;
         let targetSessionId=body.sessionId;
         if(!targetSessionId&&body.targetBotId){
           const found=botCtx?.directory?.list?.().bots?.find(b=>b.id===body.targetBotId&&b.status==='active');
@@ -469,8 +471,27 @@ export function installSkydive(ctx,{getCuaRuntime,getBots}={}){
         const promptText=modeHint+body.text;
         const messageId=randomUUID();
 
+        let liveAgent=scope.agents.get?.(targetSessionId);
+        // Wake cold/dormant Bot or persisted session automatically so Skydive works even before the Bot tab is opened.
+        if(!liveAgent&&typeof botRuntime?.ensure==='function'){
+          try{
+            liveAgent=await botRuntime.ensure(targetSessionId);
+          }catch(wakeErr){
+            liveAgent=scope.agents.get?.(targetSessionId)??null;
+            if(!liveAgent&&typeof botRuntime?.deliver!=='function'){
+              send(502,{error:wakeErr?.message||'SKYDIVE_TARGET_WAKE_FAILED'});
+              return;
+            }
+          }
+        }
+        if(!liveAgent&&typeof scope.agents.resume==='function'){
+          try{
+            const resumed=await scope.agents.resume({resumeSessionId:targetSessionId});
+            liveAgent=resumed?.agent??scope.agents.get?.(targetSessionId)??null;
+          }catch{}
+        }
+
         let bypassPresetApplied=false;
-        const liveAgent=scope.agents.get?.(targetSessionId);
         if(controller.mode==='bypass'&&liveAgent?.session){
           try{
             const presets=scope.get?.('permissionPresets');
@@ -488,8 +509,8 @@ export function installSkydive(ctx,{getCuaRuntime,getBots}={}){
           const msg=freezeMessage({id:messageId,role:'user',source:{kind:'user'},content:[{type:'text',text:promptText}]});
           liveAgent.followup(msg);
           await scope.sessions.flush?.(liveAgent.session);
-        }else if(botCtx?.tasks?.runtime?.deliver){
-          await botCtx.tasks.runtime.deliver({
+        }else if(typeof botRuntime?.deliver==='function'){
+          await botRuntime.deliver({
             sessionId:targetSessionId,
             messageId,
             fromUser:true,
