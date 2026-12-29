@@ -276,6 +276,60 @@ test('skydive HTTP routes enforce auth/same-origin and dispatch commands to live
   assert.deepEqual(appliedPolicies,[{agentId:'sess-live-1',policy:'never'}]);
 });
 
+test('skydive dispatch wakes cold Bot via getTasks().runtime.ensure and syncs Bypass preset',async()=>{
+  const delivered=[];
+  const appliedPresets=[];
+  let wokenAgent=null;
+  const scope=createFakeScope({agentsList:[]});
+  scope.provide('permissionPresets',{
+    names:['workspace-write','danger-full-access'],
+    apply(session,name,setApproval){
+      appliedPresets.push({session,name});
+      setApproval('never');
+    },
+  });
+  scope.provide('approval',{setPolicy(){}});
+
+  const botCtx={
+    directory:{
+      list:()=>({bots:[{id:'bot-ops',name:'运营助手',status:'active',homeSessionId:'sess-cold-ops'}]}),
+      primary:()=>({id:'bot-ops',name:'运营助手',status:'active',homeSessionId:'sess-cold-ops'}),
+    },
+    getTasks:()=>({
+      runtime:{
+        async ensure(sid){
+          assert.equal(sid,'sess-cold-ops');
+          wokenAgent={
+            id:sid,
+            status:'idle',
+            session:{id:sid,title:'运营助手'},
+            followup(msg){delivered.push(msg);},
+            cancel(){},
+          };
+          return wokenAgent;
+        },
+        async deliver(){throw new Error('should prefer woken liveAgent.followup');},
+      },
+    }),
+  };
+
+  installSkydive(scope,{getBots:()=>botCtx});
+
+  const res=await invokeRoute(scope.routes.get('/naumi/skydive/dispatch'),{
+    method:'POST',
+    url:'/naumi/skydive/dispatch',
+    headers:{'x-naumi-skydive':'1',origin:'http://127.0.0.1:3080'},
+    body:{text:'想干啥就干啥',targetBotId:'bot-ops',mode:'bypass'},
+  });
+  assert.equal(res.status,200);
+  assert.equal(res.json.sessionId,'sess-cold-ops');
+  assert.equal(res.json.bypassPresetApplied,true);
+  assert.equal(delivered.length,1);
+  assert.match(delivered[0].content[0].text,/Bypass/);
+  assert.match(delivered[0].content[0].text,/想干啥就干啥/);
+  assert.equal(appliedPresets[0]?.name,'danger-full-access');
+});
+
 // ── 3. Electron Overlay Controller & Physical-Input Takeover Heuristic ──
 
 test('electron skydive-overlay: detects physical mouse takeover cleanly and enforces IPC sender guard',async()=>{
