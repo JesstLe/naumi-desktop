@@ -1,0 +1,299 @@
+/* Structured Handoff Modal */
+
+.naumi-ho-backdrop{
+  position:fixed;
+  inset:0;
+  z-index:1500;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:20px;
+  background:rgba(24,22,38,.32);
+  backdrop-filter:blur(3px);
+}
+
+.naumi-ho-dialog{
+  width:100%;
+  max-width:600px;
+  max-height:min(680px,88vh);
+  display:flex;
+  flex-direction:column;
+  background:#fff;
+  border:1px solid #e1e5f0;
+  border-radius:14px;
+  box-shadow:0 22px 54px rgba(24,20,44,.22);
+  overflow:hidden;
+  color:#252c3f;
+  font-family:Inter,"Segoe UI","Microsoft YaHei",sans-serif;
+}
+
+.naumi-ho-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:14px 18px;
+  border-bottom:1px solid #eef0f6;
+}
+.naumi-ho-title{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-width:0;
+}
+.naumi-ho-icon{
+  width:32px;
+  height:32px;
+  border-radius:9px;
+  background:#f3eefc;
+  color:#644ba6;
+  display:grid;
+  place-items:center;
+  flex:none;
+}
+.naumi-ho-title h2{
+  margin:0;
+  font-size:15px;
+  font-weight:600;
+}
+.naumi-ho-title small{
+  display:block;
+  margin-top:2px;
+  font-size:12px;
+  color:#7e869c;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  max-width:440px;
+}
+.naumi-ho-close{
+  width:28px;
+  height:28px;
+  border:0;
+  border-radius:7px;
+  background:transparent;
+  color:#8a90a4;
+  font-size:18px;
+  cursor:pointer;
+}
+.naumi-ho-close:hover{background:#f2f3f8;color:#333a4f;}
+
+.naumi-ho-body{
+  flex:1;
+  min-height:0;
+  overflow:auto;
+  padding:14px 18px;
+  display:flex;
+  flex-direction:column;
+  gap:11px;
+}
+
+.naumi-ho-focus-row{
+  display:flex;
+  gap:8px;
+}
+.naumi-ho-focus-row input{
+  flex:1;
+  min-width:0;
+  height:34px;
+  padding:0 11px;
+  border:1px solid #e0e4ef;
+  border-radius:8px;
+  background:#fafbfe;
+  color:#272e42;
+  font:inherit;
+  font-size:12.5px;
+  outline:none;
+}
+.naumi-ho-note{
+  flex:none;
+  width:100%;
+  box-sizing:border-box;
+  height:34px;
+  padding:0 11px;
+  border:1px solid #e0e4ef;
+  border-radius:8px;
+  background:#fafbfe;
+  color:#272e42;
+  font:inherit;
+  font-size:12.5px;
+  outline:none;
+}
+.naumi-ho-focus-row input:focus,
+.naumi-ho-note:focus,
+.naumi-ho-textarea:focus{
+  border-color:#8d76c4;
+  background:#fff;
+  box-shadow:0 0 0 3px rgba(120,96,184,.11);
+}
+.naumi-ho-regen{
+  flex:none;
+  height:34px;
+  padding:0 12px;
+  border:1px solid #dcd5f0;
+  border-radius:8px;
+  background:#f8f5fe;
+  color:#5b429a;
+  font:inherit;
+  font-size:12.5px;
+  cursor:pointer;
+}
+.naumi-ho-regen:hover:not(:disabled){background:#efe9fb;}
+.naumi-ho-regen:disabled{opacity:.55;cursor:default;}
+
+.naumi-ho-brief-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  font-size:12px;
+  font-weight:550;
+  color:#5c657c;
+}
+.naumi-ho-badge{
+  padding:2px 8px;
+  border-radius:999px;
+  background:#f1ecfa;
+  color:#60469e;
+  font-size:11px;
+  font-weight:500;
+}
+
+.naumi-ho-textarea{
+  width:100%;
+  box-sizing:border-box;
+  min-height:170px;
+  padding:10px 12px;
+  border:1px solid #e0e4ef;
+  border-radius:10px;
+  background:#fcfcfe;
+  color:#252c3f;
+  font:12.5px/1.6 ui-monospace,SFMono-Regular,"Segoe UI","Microsoft YaHei",sans-serif;
+  resize:vertical;
+  outline:none;
+}
+
+.naumi-ho-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+}
+.naumi-ho-field{
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+.naumi-ho-label{
+  font-size:12px;
+  font-weight:550;
+  color:#5c657c;
+}
+.naumi-ho-seg{
+  display:flex;
+  padding:3px;
+  gap:3px;
+  border-radius:9px;
+  background:#f1f2f7;
+}
+.naumi-ho-seg button{
+  flex:1;
+  border:0;
+  border-radius:7px;
+  padding:6px 8px;
+  background:transparent;
+  color:#677087;
+  font:inherit;
+  font-size:12px;
+  cursor:pointer;
+}
+.naumi-ho-seg button[aria-pressed=true]{
+  background:#fff;
+  color:#523a8f;
+  font-weight:550;
+  box-shadow:0 1px 3px rgba(24,20,44,.08);
+}
+.naumi-ho-seg button:disabled{opacity:.45;cursor:default;}
+
+.naumi-ho-bots{
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+}
+.naumi-ho-bot-chip{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:5px 10px 5px 6px;
+  border:1px solid #e2e5f0;
+  border-radius:999px;
+  background:#fff;
+  color:#384158;
+  font:inherit;
+  font-size:12px;
+  cursor:pointer;
+}
+.naumi-ho-bot-chip .naumi-bot-avatar{
+  width:20px!important;
+  height:20px!important;
+  border-radius:7px!important;
+  box-shadow:none;
+}
+.naumi-ho-bot-chip.is-selected{
+  border-color:#7d64bc;
+  background:#f4effd;
+  color:#523a8f;
+  font-weight:550;
+}
+
+.naumi-ho-check{
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  font-size:12px;
+  color:#4f586e;
+  cursor:pointer;
+}
+.naumi-ho-check input{accent-color:#6d55ad;margin:0;}
+
+.naumi-ho-error{
+  padding:8px 10px;
+  border-radius:8px;
+  background:#fff2f2;
+  color:#a83b47;
+  font-size:12px;
+}
+
+.naumi-ho-foot{
+  display:flex;
+  justify-content:flex-end;
+  gap:8px;
+  padding:12px 18px;
+  border-top:1px solid #eef0f6;
+  background:#fafbfe;
+}
+.naumi-ho-cancel{
+  padding:7px 14px;
+  border:1px solid #dfe3ef;
+  border-radius:8px;
+  background:#fff;
+  color:#4e576e;
+  font:inherit;
+  font-size:13px;
+  cursor:pointer;
+}
+.naumi-ho-submit{
+  padding:7px 16px;
+  border:0;
+  border-radius:8px;
+  background:#6d55ad;
+  color:#fff;
+  font:inherit;
+  font-size:13px;
+  font-weight:550;
+  cursor:pointer;
+}
+.naumi-ho-submit:hover:not(:disabled){background:#5d469c;}
+.naumi-ho-submit:disabled,.naumi-ho-cancel:disabled{opacity:.5;cursor:default;}
+
+@media(max-width:540px){
+  .naumi-ho-grid{grid-template-columns:1fr;}
+}
