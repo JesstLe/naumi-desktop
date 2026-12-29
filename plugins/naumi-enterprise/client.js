@@ -63,6 +63,11 @@ function installNaumiContextUI(ctx,React,createPortal,Icon){
   });
   ctx.effect(()=>{
     let dispose,closed=false;
+    void import('/naumi/assets/side-chat.js').then(module=>{if(!closed)dispose=module.installSideChatUI(ctx,React,createPortal);}).catch(error=>console.error('Naumi side chat:',error));
+    return()=>{closed=true;dispose?.();};
+  });
+  ctx.effect(()=>{
+    let dispose,closed=false;
     void import('/naumi/assets/employee-experience.js').then(module=>{if(!closed)dispose=module.installEmployeeExperience(ctx,React,createPortal);}).catch(error=>console.error('Naumi employee experience:',error));
     return()=>{closed=true;dispose?.();};
   });

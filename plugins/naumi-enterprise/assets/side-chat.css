@@ -1,0 +1,554 @@
+/* Naumi Side Chat (左右双侧对话) — native right-sidebar embedded conversation chrome */
+
+.naumi-side-chat{
+  display:flex;
+  flex-direction:column;
+  width:100%;
+  height:100%;
+  min-width:0;
+  min-height:0;
+  background:var(--dsw-alias-bg-base,#fff);
+  color:var(--dsw-alias-label-primary,#23293a);
+  font-family:Inter,"Segoe UI","Microsoft YaHei",sans-serif;
+}
+
+.naumi-sc-bar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  height:42px;
+  padding:0 10px 0 12px;
+  flex:none;
+  border-bottom:.5px solid var(--dsw-alias-border-l3,#e8ebf2);
+  background:var(--dsw-alias-bg-base,#fff);
+}
+
+.naumi-sc-switcher{
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  min-width:0;
+  max-width:calc(100% - 136px);
+  height:30px;
+  padding:0 8px 0 6px;
+  border:0;
+  border-radius:8px;
+  background:transparent;
+  color:inherit;
+  font:inherit;
+  cursor:pointer;
+  transition:background .14s ease;
+}
+.naumi-sc-switcher:hover,
+.naumi-sc-switcher[aria-expanded=true]{
+  background:var(--dsw-alias-interactive-bg-hover,#f2f4fa);
+}
+.naumi-sc-switcher:focus-visible,
+.naumi-sc-tool:focus-visible,
+.naumi-sc-quick-btn:focus-visible,
+.naumi-sc-picker-item:focus-visible,
+.naumi-sc-btn:focus-visible,
+.naumi-sc-row-action:focus-visible{
+  outline:2px solid #7f67b8;
+  outline-offset:2px;
+}
+
+.naumi-sc-avatar{
+  display:inline-flex;
+  flex:none;
+  width:20px;
+  height:20px;
+}
+.naumi-sc-avatar .naumi-bot-avatar{
+  width:20px!important;
+  height:20px!important;
+  border-radius:7px!important;
+  box-shadow:none;
+}
+.naumi-sc-icon-lead{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:none;
+  width:20px;
+  height:20px;
+  border-radius:6px;
+  background:#f1eef8;
+  color:#6c55a3;
+}
+.naumi-sc-title{
+  font-size:13px;
+  font-weight:550;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  min-width:0;
+}
+.naumi-sc-badge{
+  flex:none;
+  padding:1px 6px;
+  border-radius:999px;
+  background:#f1ecfa;
+  color:#6c50a8;
+  font-size:10.5px;
+  font-weight:500;
+  line-height:16px;
+}
+.naumi-sc-running{
+  display:inline-flex;
+  align-items:center;
+  flex:none;
+}
+.naumi-sc-running>i{
+  display:block;
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:#42a67d;
+  box-shadow:0 0 0 3px rgba(66,166,125,.18);
+}
+.naumi-sc-caret{
+  display:inline-flex;
+  flex:none;
+  color:var(--dsw-alias-label-tertiary,#8690a3);
+}
+
+.naumi-sc-tools{
+  display:inline-flex;
+  align-items:center;
+  gap:2px;
+  flex:none;
+}
+.naumi-sc-tool{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:28px;
+  height:28px;
+  padding:0;
+  border:0;
+  border-radius:7px;
+  background:transparent;
+  color:var(--dsw-alias-label-secondary,#647087);
+  cursor:pointer;
+  transition:background .14s ease,color .14s ease;
+}
+.naumi-sc-tool:hover{
+  background:var(--dsw-alias-interactive-bg-hover,#eef2fa);
+  color:var(--dsw-alias-label-primary,#2b354b);
+}
+.naumi-sc-tool.is-active{
+  background:#efeaf9;
+  color:#6c50a8;
+}
+
+.naumi-sc-body{
+  display:flex;
+  flex:1;
+  min-width:0;
+  min-height:0;
+  overflow:hidden;
+}
+.naumi-sc-body>[data-conversation-content]{
+  flex:1;
+  min-width:0;
+  min-height:0;
+}
+.naumi-side-chat .naumi-task-dock{
+  width:calc(100% - 24px);
+  max-width:none;
+}
+
+/* Tab strip chip live title */
+.naumi-sc-chip-title{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  min-width:0;
+  max-width:100%;
+}
+.naumi-sc-chip-dot{
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  flex:none;
+  background:#42a67d;
+}
+.naumi-sc-chip-text{
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.naumi-sc-chip-pin{
+  display:inline-flex;
+  align-items:center;
+  flex:none;
+  color:#6c50a8;
+}
+
+/* Loading & conflict / error empty states */
+.naumi-sc-loading,
+.naumi-sc-state{
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  padding:28px 22px;
+  text-align:center;
+  color:var(--dsw-alias-label-secondary,#5d6980);
+}
+.naumi-sc-spinner{
+  width:20px;
+  height:20px;
+  border-radius:50%;
+  border:2px solid #e4e8f2;
+  border-top-color:#745bb3;
+  animation:naumi-sc-spin .75s linear infinite;
+}
+.naumi-sc-state-icon{
+  width:42px;
+  height:42px;
+  border-radius:12px;
+  background:#f4f1fb;
+  color:#745bb3;
+  display:grid;
+  place-items:center;
+}
+.naumi-sc-state h3{
+  margin:0;
+  font-size:14px;
+  font-weight:600;
+  color:var(--dsw-alias-label-primary,#263044);
+}
+.naumi-sc-state p{
+  margin:0;
+  max-width:280px;
+  font-size:12.5px;
+  line-height:1.55;
+  color:var(--dsw-alias-label-tertiary,#727e96);
+}
+.naumi-sc-state-actions{
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:8px;
+  margin-top:6px;
+}
+.naumi-sc-btn{
+  padding:7px 12px;
+  border:1px solid #dfe4f0;
+  border-radius:8px;
+  background:#fff;
+  color:#3b465e;
+  font:inherit;
+  font-size:12.5px;
+  cursor:pointer;
+}
+.naumi-sc-btn:hover:not(:disabled){background:#f5f7fc;}
+.naumi-sc-btn.is-primary{
+  background:#6f57ad;
+  border-color:#6f57ad;
+  color:#fff;
+}
+.naumi-sc-btn.is-primary:hover:not(:disabled){background:#5f489d;}
+.naumi-sc-btn.is-quiet{
+  border-color:transparent;
+  background:transparent;
+  color:#727e96;
+}
+.naumi-sc-btn:disabled{opacity:.55;cursor:default;}
+
+/* Picker popover */
+.naumi-sc-picker{
+  position:fixed;
+  z-index:220;
+  display:flex;
+  flex-direction:column;
+  max-height:min(440px,calc(100vh - 96px));
+  background:#fff;
+  border:1px solid #e3e6f0;
+  border-radius:12px;
+  box-shadow:0 12px 34px rgba(32,27,54,.14),0 2px 6px rgba(32,27,54,.06);
+  overflow:hidden;
+  color:#2d3448;
+  font-family:Inter,"Segoe UI","Microsoft YaHei",sans-serif;
+}
+.naumi-sc-picker-quick{
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  padding:8px;
+  border-bottom:1px solid #eff1f7;
+}
+.naumi-sc-quick-btn{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  width:100%;
+  padding:8px 10px;
+  border:0;
+  border-radius:8px;
+  background:transparent;
+  color:#3c455c;
+  font:inherit;
+  font-size:12.5px;
+  text-align:left;
+  cursor:pointer;
+}
+.naumi-sc-quick-btn:hover:not(:disabled){background:#f3f0fa;color:#5a4194;}
+.naumi-sc-quick-btn.is-primary{
+  background:#f5f1fc;
+  color:#5b4299;
+  font-weight:550;
+}
+.naumi-sc-quick-btn.is-primary:hover:not(:disabled){background:#ebe4f9;}
+.naumi-sc-quick-btn:disabled{opacity:.5;cursor:default;}
+
+.naumi-sc-picker-error{
+  padding:6px 10px;
+  background:#fff3f0;
+  color:#a94c3c;
+  font-size:12px;
+}
+.naumi-sc-picker-search{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  margin:8px 8px 4px;
+  padding:0 9px;
+  height:32px;
+  border:1px solid #e4e7f0;
+  border-radius:8px;
+  background:#fafbfe;
+  color:#8c95a8;
+}
+.naumi-sc-picker-search:focus-within{
+  border-color:#9e89cf;
+  background:#fff;
+}
+.naumi-sc-picker-search input{
+  flex:1;
+  min-width:0;
+  border:0;
+  background:transparent;
+  outline:none;
+  font:inherit;
+  font-size:12.5px;
+  color:#2d3448;
+}
+.naumi-sc-picker-list{
+  flex:1;
+  min-height:0;
+  overflow:auto;
+  padding:4px 8px 8px;
+  scrollbar-width:thin;
+}
+.naumi-sc-picker-group+.naumi-sc-picker-group{
+  margin-top:6px;
+  padding-top:6px;
+  border-top:1px solid #f1f3f8;
+}
+.naumi-sc-picker-heading{
+  padding:4px 8px;
+  font-size:11px;
+  font-weight:600;
+  color:#8f96a8;
+}
+.naumi-sc-picker-item{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  width:100%;
+  padding:7px 8px;
+  border:0;
+  border-radius:8px;
+  background:transparent;
+  color:inherit;
+  font:inherit;
+  text-align:left;
+  cursor:pointer;
+}
+.naumi-sc-picker-item:hover{background:#f3f4fa;}
+.naumi-sc-picker-item.is-active{background:#f2eefb;}
+.naumi-sc-picker-item .naumi-bot-avatar{
+  width:24px!important;
+  height:24px!important;
+  border-radius:8px!important;
+  flex:none;
+}
+.naumi-sc-thread-icon{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:24px;
+  height:24px;
+  border-radius:7px;
+  flex:none;
+  background:#f1f3f8;
+  color:#6c768c;
+}
+.naumi-sc-picker-meta{
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+  flex:1;
+}
+.naumi-sc-picker-meta strong{
+  font-size:12.5px;
+  font-weight:500;
+  color:#2d3448;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.naumi-sc-picker-meta small{
+  font-size:11px;
+  color:#8c93a6;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.naumi-sc-picker-tag{
+  flex:none;
+  padding:1px 6px;
+  border-radius:999px;
+  background:#e7defa;
+  color:#5d4399;
+  font-size:10.5px;
+}
+.naumi-sc-picker-empty{
+  padding:18px 8px;
+  text-align:center;
+  font-size:12px;
+  color:#949cae;
+}
+
+/* Native thread row hover action button (matches ui-workspace Rows_iconButton metrics) */
+.naumi-sc-row-action{
+  border-radius:var(--dsw-radius-xs,4px);
+  cursor:pointer;
+  width:24px;
+  height:24px;
+  color:var(--dsw-alias-label-tertiary,#8c8899);
+  background:0 0;
+  border:none;
+  flex:none;
+  justify-content:center;
+  align-items:center;
+  margin:-4px;
+  padding:0;
+  display:inline-flex;
+  transition:color .12s ease,background .12s ease;
+}
+.naumi-sc-row-action:hover{
+  color:var(--dsw-alias-label-primary,#3c3450);
+  background:var(--dsw-alias-interactive-bg-hover,rgba(111,87,173,.09));
+}
+.naumi-sc-row-action.is-open{
+  color:#6f57ad;
+}
+
+/* Header button active indicator */
+.naumi-sc-header-btn.is-active{
+  border-color:#d4c7f0;
+  background:#f4effd;
+  color:#5b4299;
+}
+
+/* Bot sidebar hover quick side-open button */
+.naumi-bot-side-open{
+  flex:none;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:24px;
+  height:26px;
+  padding:0;
+  border:0;
+  border-radius:6px;
+  background:transparent;
+  color:#8e7fa0;
+  opacity:0;
+  cursor:pointer;
+  transition:opacity .12s ease,background .12s ease,color .12s ease;
+}
+.naumi-bot-row:hover>.naumi-bot-side-open,
+.naumi-bot-row:focus-within>.naumi-bot-side-open,
+.naumi-bot-side-open:focus-visible{
+  opacity:1;
+}
+.naumi-bot-side-open:hover{
+  background:#e7e1f2;
+  color:#5d4399;
+}
+.naumi-navigation[data-wide=false] .naumi-bot-side-open{
+  display:none!important;
+}
+@media(pointer:coarse){
+  .naumi-bot-side-open{opacity:1;}
+}
+
+/* Bot overview companion side-open button */
+.nbo-work-actions{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  flex-shrink:0;
+}
+.nbo-work-actions>button{
+  font-size:12px;
+  padding:5px 9px;
+}
+.nbo-thread-row{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  margin-top:5px;
+}
+.nbo-thread-row>.nbo-thread{
+  flex:1;
+  min-width:0;
+  margin-top:0;
+}
+.nbo-thread-side{
+  flex:none;
+  padding:5px 8px!important;
+  font-size:11.5px!important;
+  color:#6c5299!important;
+  border-color:#e5ddf3!important;
+  background:#faf8fe!important;
+}
+.nbo-thread-side:hover:not(:disabled){
+  background:#efeaf9!important;
+}
+
+/* Floating non-blocking status toast (top-center so it never covers either composer Send button) */
+.naumi-sc-toast{
+  position:fixed;
+  left:50%;
+  top:52px;
+  transform:translateX(-50%);
+  z-index:260;
+  padding:8px 14px;
+  border-radius:9px;
+  background:#2d2740;
+  color:#fff;
+  font-size:12.5px;
+  line-height:1.45;
+  box-shadow:0 8px 24px rgba(24,20,40,.22);
+  pointer-events:none;
+  animation:naumi-sc-toast-in .18s ease-out;
+}
+.naumi-sc-toast[data-tone=warn]{background:#6b4d22;}
+.naumi-sc-toast[data-tone=error]{background:#8b343d;}
+
+@keyframes naumi-sc-spin{to{transform:rotate(360deg);}}
+@keyframes naumi-sc-toast-in{from{opacity:0;transform:translate(-50%,-6px);}to{opacity:1;transform:translate(-50%,0);}}
+@media(prefers-reduced-motion:reduce){
+  .naumi-sc-spinner,.naumi-sc-toast{animation:none;}
+  .naumi-sc-switcher,.naumi-sc-tool,.naumi-sc-row-action,.naumi-bot-side-open{transition:none;}
+}

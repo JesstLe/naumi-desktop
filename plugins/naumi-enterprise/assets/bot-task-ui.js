@@ -1,5 +1,6 @@
 import {taskActivity,taskDockRows,taskLabel,ACTIVE_TASKS,SETTLED_TASKS,filePreviewAddress,readTaskCardDismissals,dismissTaskCard,TASK_CARD_DISMISSALS_KEY} from './bot-task-model.js';
 import {botCatalog} from './bot-sidebar-model.js';
+import {openSessionInSideChat} from './side-chat-model.js';
 
 export function createBotTaskCard(scope,React,activity=taskActivity()){
   const h=React.createElement,{useState,useEffect,useRef}=React;
@@ -12,7 +13,7 @@ export function createBotTaskCard(scope,React,activity=taskActivity()){
     },[expanded,task.id,task.revision]);
     useEffect(()=>setRefreshGoal(false),[currentWorkGoal?.revision]);
     const reference=task.workGoalUpdates?.at(-1)??task.workGoal,goalChanged=currentWorkGoal&&reference&&(reference.title!==currentWorkGoal.title||reference.description!==currentWorkGoal.description||JSON.stringify(reference.criteria)!==JSON.stringify(currentWorkGoal.criteria)),goalPaused=currentWorkGoal&&!['planned','in_progress'].includes(currentWorkGoal.status);
-    const target=bots.find(b=>b.id===task.targetBotId),open=()=>{try{scope.layout?.beginNavigation?.();scope.uiWorkspace.openSession(task.targetSessionId);}catch{setError('任务会话暂未就绪');}};
+    const target=bots.find(b=>b.id===task.targetBotId),open=e=>{try{if(e?.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){openSessionInSideChat(scope,task.targetSessionId);return;}scope.layout?.beginNavigation?.();scope.uiWorkspace.openSession(task.targetSessionId);}catch{setError('任务会话暂未就绪');}},openSide=()=>{try{openSessionInSideChat(scope,task.targetSessionId);}catch{setError('任务会话暂未就绪');}};
     const amend=async event=>{
       event.preventDefault();const text=note.trim(),pendingSameText=request.current?.text===text,workGoalRevision=pendingSameText?request.current.workGoalRevision:goalChanged&&refreshGoal?currentWorkGoal.revision:undefined;if(busy||!text||!pendingSameText&&(goalPaused||goalChanged&&!refreshGoal))return;setBusy(true);setError('');setAccepted(false);
       if(request.current?.text!==text||request.current?.workGoalRevision!==workGoalRevision)request.current={text,workGoalRevision,key:'ui-continue-'+crypto.randomUUID()};
@@ -29,7 +30,7 @@ export function createBotTaskCard(scope,React,activity=taskActivity()){
       catch{setError('操作未完成，请刷新任务后重试');}finally{setBusy(false);}
     };
     return h('article',{className:'naumi-background-task','data-task-id':task.id,'data-task-state':task.status},
-      h('div',{className:'nbt-heading'},h('span',{className:'nbt-state','aria-live':'polite'},h('span',{'aria-hidden':true,className:'nbt-dot'}),target?.name??'员工',' · ',taskLabel(task)),h('div',{className:'nbt-actions'},h('button',{type:'button',onClick:open,disabled:task.status==='queued','aria-label':'查看'+(target?.name??'员工')+'的任务会话'},'查看任务'),h('button',{type:'button',onClick:()=>{setExpanded(!expanded);onExpanded?.(task.id,!expanded);},'aria-expanded':expanded},expanded?'收起':'详情'),onDismiss&&SETTLED_TASKS.has(task.status)&&h('button',{type:'button',className:'nbt-dismiss',onClick:()=>onDismiss(task),'aria-label':'收起任务卡片',title:'收起任务卡片'},'×'))),
+      h('div',{className:'nbt-heading'},h('span',{className:'nbt-state','aria-live':'polite'},h('span',{'aria-hidden':true,className:'nbt-dot'}),target?.name??'员工',' · ',taskLabel(task)),h('div',{className:'nbt-actions'},h('button',{type:'button',onClick:open,disabled:task.status==='queued','aria-label':'查看'+(target?.name??'员工')+'的任务会话'},'查看任务'),h('button',{type:'button',onClick:openSide,disabled:task.status==='queued'||!task.targetSessionId,'aria-label':'在右侧并列打开'+(target?.name??'员工')+'的任务会话',title:'在右侧并列打开，不覆盖当前对话'},'并列'),h('button',{type:'button',onClick:()=>{setExpanded(!expanded);onExpanded?.(task.id,!expanded);},'aria-expanded':expanded},expanded?'收起':'详情'),onDismiss&&SETTLED_TASKS.has(task.status)&&h('button',{type:'button',className:'nbt-dismiss',onClick:()=>onDismiss(task),'aria-label':'收起任务卡片',title:'收起任务卡片'},'×'))),
       h('div',{className:'nbt-subject'},task.subject),
       expanded&&h('div',{className:'nbt-detail'},task.progress&&h('p',null,task.progress),detail?.result&&h('pre',null,detail.result),detail?.delivery?.files?.map(f=>h('button',{type:'button',className:'nbt-file',key:f.sessionId+':'+f.seq+':'+f.index,onClick:()=>openFile(f)},'↗ ',f.description??f.path.split(/[\\/]/).at(-1))),
         detail?.deliveryHistory?.slice().reverse().map(v=>h('section',{key:v.attempt,className:'nbt-version'},h('strong',null,'版本 '+v.attempt),...v.files.map(f=>h('button',{type:'button',className:'nbt-file',key:f.seq+':'+f.index,onClick:()=>openFile(f)},'↗ '+(f.description??f.path.split(/[\\/]/).at(-1)))))),
