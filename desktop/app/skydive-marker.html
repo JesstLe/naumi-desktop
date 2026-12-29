@@ -6,7 +6,8 @@
 <style>
   html,body{margin:0;padding:0;width:100vw;height:100vh;overflow:hidden;background:transparent;pointer-events:none;user-select:none;font-family:Inter,"Segoe UI","Microsoft YaHei",sans-serif}
   #marker{position:fixed;left:0;top:0;transform:translate(-9999px,-9999px);pointer-events:none;will-change:transform}
-  .ring{position:relative;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:3px solid #6d55ad;box-shadow:0 0 0 4px rgba(109,85,173,.22),0 6px 20px rgba(24,20,44,.22);animation:pulse 1.35s ease-out infinite}
+  .ring{position:relative;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:3px solid #6d55ad;box-shadow:0 0 0 4px rgba(109,85,173,.22),0 6px 20px rgba(24,20,44,.22);animation:none}
+  #marker[data-active="true"] .ring{animation:pulse 1.35s ease-out infinite}
   .dot{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#6d55ad}
   .tag{position:absolute;left:28px;top:-14px;white-space:nowrap;padding:5px 10px;border-radius:999px;background:rgba(28,24,46,.92);color:#fff;font-size:12px;font-weight:500;box-shadow:0 6px 18px rgba(0,0,0,.22)}
   #marker[data-mode="guide"] .ring{border-color:#159457;box-shadow:0 0 0 4px rgba(21,148,87,.22)}
@@ -19,7 +20,7 @@
   #marker[data-mode="bypass"] .dot{background:#ea580c}
   #marker[data-mode="bypass"] .tag{background:rgba(176,55,10,.95)}
   @keyframes pulse{0%{transform:scale(.85);opacity:1}70%{transform:scale(1.18);opacity:.85}100%{transform:scale(.85);opacity:1}}
-  @media(prefers-reduced-motion:reduce){.ring{animation:none}}
+  @media(prefers-reduced-motion:reduce){#marker[data-active="true"] .ring,.ring{animation:none}}
 </style>
 </head>
 <body>
@@ -32,12 +33,14 @@
   const tag=document.getElementById('tag');
   window.naumiSkydiveMarker?.onHighlight(hl=>{
     if(!hl||!Number.isFinite(hl.x)||!Number.isFinite(hl.y)){
+      delete marker.dataset.active;
       marker.style.transform='translate(-9999px,-9999px)';
       return;
     }
     const sx=hl.width&&hl.width>0?(hl.x/hl.width)*window.innerWidth:hl.x;
     const sy=hl.height&&hl.height>0?(hl.y/hl.height)*window.innerHeight:hl.y;
     marker.dataset.mode=hl.mode||'drive';
+    marker.dataset.active='true';
     tag.textContent=hl.label||'目标位置';
     marker.style.transform=`translate(${Math.round(sx)}px,${Math.round(sy)}px)`;
   });

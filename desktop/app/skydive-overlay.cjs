@@ -46,9 +46,14 @@ function createSkydiveOverlay({
   let lastState=null;
   let pollTimer=null;
   let cursorTimer=null;
+  let markerHideTimer=null;
   let prevCursor=null;
   let takeoverStreak=0;
   let shortcutsRegistered=false;
+
+  function clearMarkerHideTimer(){
+    if(markerHideTimer){clearTimeout(markerHideTimer);markerHideTimer=null;}
+  }
 
   async function backendRequest(endpoint,{method='GET',body}={}){
     const fetcher=getBackendFetch?.();
@@ -97,20 +102,24 @@ function createSkydiveOverlay({
       },
     });
     markerWin.setAlwaysOnTop(true,'screen-saver');
-    markerWin.setIgnoreMouseEvents(true,{forward:true});
+    // Purely visual click-through overlay: never pass `{ forward: true }`, which installs
+    // Electron's Windows mouse-forwarding hook/loop and causes high-Hz arrow<->hand cursor flicker.
+    markerWin.setIgnoreMouseEvents(true);
     markerWin.webContents.setWindowOpenHandler(()=>({action:'deny'}));
     markerWin.webContents.on('will-navigate',e=>e.preventDefault());
-    markerWin.on('closed',()=>{markerWin=null;});
+    markerWin.on('closed',()=>{clearMarkerHideTimer();markerWin=null;});
     void markerWin.loadFile(markerHtml).catch(()=>{});
     return markerWin;
   }
 
   function updateMarker(highlight){
     if(destroyed||env.NAUMI_TEST_HIDDEN==='1')return;
-    if(!highlight){
+    clearMarkerHideTimer();
+    const expired=Boolean(highlight&&Number.isFinite(highlight.expiresAt)&&highlight.expiresAt<=Date.now());
+    if(!highlight||expired){
       if(markerWin&&!markerWin.isDestroyed()){
         markerWin.webContents.send('naumi:skydive-marker-update',null);
-        markerWin.hide();
+        if(markerWin.isVisible())markerWin.hide();
       }
       return;
     }
@@ -118,6 +127,16 @@ function createSkydiveOverlay({
     if(!win||win.isDestroyed())return;
     if(!win.isVisible())win.showInactive();
     win.webContents.send('naumi:skydive-marker-update',highlight);
+    const ttlMs=Number.isFinite(highlight.expiresAt)
+      ?Math.max(50,Math.min(120000,highlight.expiresAt-Date.now()+60))
+      :10000;
+    markerHideTimer=setTimeout(()=>{
+      markerHideTimer=null;
+      if(destroyed)return;
+      if(lastState)lastState={...lastState,highlight:null};
+      updateMarker(null);
+    },ttlMs);
+    markerHideTimer.unref?.();
   }
 
   function ensureBarWindow(){
@@ -204,7 +223,8 @@ function createSkydiveOverlay({
     if(pollTimer||destroyed)return;
     pollTimer=setInterval(()=>{
       const barVisible=Boolean(barWin&&!barWin.isDestroyed()&&barWin.isVisible());
-      if(barVisible||lastState?.busy||lastState?.pendingConfirm){
+      const markerVisible=Boolean(markerWin&&!markerWin.isDestroyed()&&markerWin.isVisible());
+      if(barVisible||markerVisible||lastState?.busy||lastState?.pendingConfirm||lastState?.highlight){
         void pollOnce();
       }
     },900);
@@ -318,6 +338,7 @@ function createSkydiveOverlay({
 
   function destroy(){
     destroyed=true;
+    clearMarkerHideTimer();
     if(pollTimer){clearInterval(pollTimer);pollTimer=null;}
     syncCursorWatch(false);
     if(shortcutsRegistered&&globalShortcut){

@@ -14,7 +14,7 @@
    - **快速下发**：`POST /naumi/skydive/dispatch` 直接通过原生 Harness `agent.followup` / `botTasks.runtime.deliver` 把悬浮框指令投递给当前会话或指定 Bot（复用原生会话与模型路由，不另建推理链路）。
 2. **Electron 系统级悬浮指挥框与 Windows 屏幕穿透高亮层（`desktop/app/skydive-overlay.cjs` 等）**
    - **系统级置顶悬浮条**（`skydive-bar.html` + `skydive-bar-preload.cjs`）：无边框毛玻璃可拖动置顶窗口（`alwaysOnTop: 'screen-saver'`、`skipTaskbar: true`、`contextIsolation: true`、`sandbox: true`），支持全局快捷键 `Alt+Space` 在任意 Windows 软件上随时唤起、托盘菜单唤起，以及 `Ctrl+Shift+Esc` 全局急停。
-   - **Windows 屏幕穿透高亮层**（`skydive-marker.html` + `skydive-marker-preload.cjs`）：全屏透明 `setIgnoreMouseEvents(true, { forward: true })` 无焦点窗口，在引导/确认/执行瞬间直接在真实屏幕坐标 `(x, y)` 渲染脉冲光圈与中文标签（补齐 Freefall Windows 端缺失的屏幕绘制反馈）。
+   - **Windows 屏幕穿透高亮层**（`skydive-marker.html` + `skydive-marker-preload.cjs`）：全屏透明 `setIgnoreMouseEvents(true)`（严禁传 `{ forward: true }`，避免触发 Electron Windows 鼠标转发循环导致底层窗口箭头↔小手高频闪烁）无焦点窗口，在引导/确认/执行瞬间直接在真实屏幕坐标 `(x, y)` 渲染脉冲光圈与中文标签（高亮过期或取消后自动隐藏并暂停脉冲动画，补齐 Freefall Windows 端缺失的屏幕绘制反馈）。
    - **物理鼠标抢占自动暂停**（`detectPhysicalMouseTakeover`）：仅在 CUA 执行期间轻量采样光标，检测到人工拉动鼠标远离 CUA 目标点后立即触发 `physical_input` 急停让权。
 3. **Web / 应用内悬浮指挥框与入口（`plugins/naumi-enterprise/assets/skydive*`）**
    - 顶部会话操作栏新增「悬浮框」按钮（Electron 下唤起系统置顶悬浮条，浏览器/Harness 下展开可拖拽应用内悬浮框，Shift+点击可切换），同时注册 `Ctrl+K` 快捷动作「唤起 Skydive 桌面悬浮指挥框」。
