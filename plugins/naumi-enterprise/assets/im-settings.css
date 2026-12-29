@@ -138,6 +138,7 @@
 .nim-binding-footer{display:flex;align-items:center;justify-content:space-between;padding:5px 12px;border-top:1px solid #f0f3f7}
 .nim-binding-footer button{font-size:11px;min-height:31px}
 .nim-settings .nim-unbind{color:#a4adbd}
+.nim-settings .nim-alert-toggle[aria-pressed=true]{background:#edf3ff;color:#2b58ba}
 .nim-settings .nim-danger{color:#c16b5c;background:#fff6f4;border-color:#fae5e1}
 .nim-members-form{padding:0 20px 18px;border-top:1px solid #f0f3f7}
 .nim-members-form>.nim-actions{justify-content:flex-end;margin-top:13px}

@@ -25,6 +25,7 @@ import {installHandoff} from './handoff.js';
 import {installCheckpoints} from './checkpoints.js';
 import {installWorkspaceDiff} from './workspace-diff.js';
 import {installWorkspaceScripts} from './workspace-scripts.js';
+import {installWorktrees} from './worktrees.js';
 import {installDingTalk} from './dingtalk.js';
 import {installCommerceSkills} from './commerce.js';
 import {installOperationsSkills} from './operations.js';
@@ -69,6 +70,7 @@ export function apply(ctx,config) {
   installCheckpoints(ctx);
   installWorkspaceDiff(ctx);
   installWorkspaceScripts(ctx);
+  installWorktrees(ctx);
   const designOrigin=validateOrigin(config.designOrigin);
   const assets=new Map([['employee-enterprise-work.js','text/javascript; charset=utf-8'],['employee-memory-maintenance.js','text/javascript; charset=utf-8'],['employee-sync-panel.js','text/javascript; charset=utf-8'],['employee-center.js','text/javascript; charset=utf-8'],['employee-center-model.js','text/javascript; charset=utf-8'],['employee-center.css','text/css; charset=utf-8'],['style.css','text/css; charset=utf-8'],['symbol.svg','image/svg+xml'],['wordmark.svg','image/svg+xml'],['browser-client.js','text/javascript; charset=utf-8'],['browser-native-client.js','text/javascript; charset=utf-8'],['browser-native.css','text/css; charset=utf-8'],['browser-scheduler.js','text/javascript; charset=utf-8'],['browser.css','text/css; charset=utf-8'],['team-panel.css','text/css; charset=utf-8'],['team-panel.js','text/javascript; charset=utf-8'],['team-panel-model.js','text/javascript; charset=utf-8'],['bot-sidebar.js','text/javascript; charset=utf-8'],['bot-sidebar-model.js','text/javascript; charset=utf-8'],['bot-sidebar.css','text/css; charset=utf-8']]);
   assets.set('session-import.js','text/javascript; charset=utf-8');

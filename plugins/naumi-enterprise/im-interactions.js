@@ -18,14 +18,76 @@ export class IMInteractions{
   constructor(service){this.service=service;}
   install(agent){
     const disposers=[];
+    const raceWithDesktop=(target,request,next)=>{
+      const imAc=new AbortController();
+      const onOuterAbort=()=>imAc.abort();
+      request.signal?.addEventListener('abort',onOuterAbort,{once:true});
+      if(request.signal?.aborted)imAc.abort();
+      const imPromise=this.open(target,{...request,signal:imAc.signal,remoteDesktop:true});
+      const desktopPromise=Promise.resolve().then(()=>next());
+      // Suppress unhandled rejections from whichever side loses the race
+      imPromise.catch(()=>{});
+      desktopPromise.catch(()=>{});
+      return new Promise((resolve,reject)=>{
+        let done=false;
+        let desktopSettled=null;
+        let imSettled=null;
+        const finish=(ok,val)=>{
+          if(done)return;done=true;
+          request.signal?.removeEventListener('abort',onOuterAbort);
+          imAc.abort();
+          ok?resolve(val):reject(val);
+        };
+        const checkBoth=()=>{
+          if(desktopSettled&&imSettled){
+            finish(desktopSettled.ok,desktopSettled.val);
+          }
+        };
+        desktopPromise.then(
+          val=>{
+            desktopSettled={ok:true,val};
+            // When no desktop UI is attached ('unavailable'), keep waiting for remote IM answer!
+            if(request.type==='approval'&&val==='unavailable'){checkBoth();return;}
+            finish(true,val);
+          },
+          err=>{
+            desktopSettled={ok:false,val:err};
+            // When no desktop question answerer is attached, keep waiting for remote IM answer!
+            if(request.type==='question'&&/UNAVAILABLE/i.test(String(err?.message??''))){checkBoth();return;}
+            finish(false,err);
+          },
+        );
+        imPromise.then(
+          val=>{
+            imSettled={ok:true,val};
+            // Ignore IM cancellation/expiry when desktop dialog is still live
+            if(request.type==='approval'&&(val==='allowed-once'||val==='rejected')){finish(true,val);return;}
+            if(request.type==='question'&&val&&Array.isArray(val.answers)){finish(true,val);return;}
+            checkBoth();
+          },
+          err=>{
+            imSettled={ok:false,val:err};
+            checkBoth();
+          },
+        );
+      });
+    };
     disposers.push(agent.ctx.on('approval/request',async(req,next)=>{
-      if(req.agent!==agent)return next();const origin=await this.service.activeOrigin(agent.id);if(!origin)return next();
-      return this.open(origin,{type:'approval',sessionId:agent.id,toolName:req.toolName,reason:req.reason??'',signal:req.signal});
+      if(req.agent!==agent)return next();
+      const origin=await this.service.activeOrigin(agent.id);
+      if(origin)return this.open(origin,{type:'approval',sessionId:agent.id,toolName:req.toolName,reason:req.reason??'',signal:req.signal});
+      const remoteTarget=this.service.desktopApprovalTarget?.();
+      if(!remoteTarget)return next();
+      return raceWithDesktop(remoteTarget,{type:'approval',sessionId:agent.id,toolName:req.toolName,reason:req.reason??'',signal:req.signal},next);
     }));
     disposers.push(agent.ctx.on('user-questions/request',async(req,next)=>{
-      if(req.agent!==agent)return next();const origin=await this.service.activeOrigin(agent.id);if(!origin)return next();
+      if(req.agent!==agent)return next();
+      const origin=await this.service.activeOrigin(agent.id);
       const questions=req.questions.map(q=>({...q,...q.intent?.kind==='approval'?{options:q.options.filter(o=>o.label!==q.intent.always)}:{}}));
-      return this.open(origin,{type:'question',sessionId:agent.id,questions,callId:req.wait?.callId,signal:req.signal,agent});
+      if(origin)return this.open(origin,{type:'question',sessionId:agent.id,questions,callId:req.wait?.callId,signal:req.signal,agent});
+      const remoteTarget=this.service.desktopApprovalTarget?.();
+      if(!remoteTarget)return next();
+      return raceWithDesktop(remoteTarget,{type:'question',sessionId:agent.id,questions,callId:req.wait?.callId,signal:req.signal,agent},next);
     }));
     return()=>{for(const dispose of disposers.reverse())dispose();};
   }
@@ -35,11 +97,12 @@ export class IMInteractions{
     if(request.signal?.aborted)return request.type==='approval'?Promise.resolve('cancelled'):Promise.reject(Error('ASK_ABORTED'));
     s.store.saveInteraction(row);
     let text,buttons;
+    const prefix=request.remoteDesktop?'桌面':'';
     if(request.type==='approval'){
-      text=`审批 · ${request.toolName}\n${request.reason}\n\n/answer ${id} allow\n/answer ${id} reject`;
+      text=`${prefix}审批 · ${request.toolName}\n${request.reason}\n\n/answer ${id} allow\n/answer ${id} reject`;
       buttons=[{label:'允许一次',data:`im:${id}:allow`},{label:'拒绝',data:`im:${id}:reject`}];
     }else{
-      text=request.questions.map((q,i)=>`${i+1}. ${q.question}${q.detail?'\n'+q.detail:''}\n${(q.options??[]).map((o,j)=>`${j+1}) ${o.label}`).join('\n')}`).join('\n\n')+`\n\n/answer ${id} 答案（多题用 | 分隔，多选用逗号）`;
+      text=(request.remoteDesktop?'桌面待确认\n':'')+request.questions.map((q,i)=>`${i+1}. ${q.question}${q.detail?'\n'+q.detail:''}\n${(q.options??[]).map((o,j)=>`${j+1}) ${o.label}`).join('\n')}`).join('\n\n')+`\n\n/answer ${id} 答案（多题用 | 分隔，多选用逗号）`;
       if(request.questions.length===1&&!request.questions[0].multiSelect)buttons=(request.questions[0].options??[]).slice(0,5).map((o,i)=>({label:o.label,data:`im:${id}:${i+1}`}));
     }
     s.delivery.text(input,'interaction:'+id,text,buttons,{interactionId:id});
@@ -55,8 +118,8 @@ export class IMInteractions{
       s.waiters.set(id,{cancel,answer:value=>finish('answered',value)});
       request.signal?.addEventListener('abort',cancel,{once:true});
       if(request.signal?.aborted){cancel();return;}
-      // Native timed waits require a public UI claim. Abort releases it on answer, revoke or shutdown.
-      if(request.callId&&request.agent?.ctx.userQuestions)void(async()=>{try{for await(const _ of request.agent.ctx.userQuestions.attachWait(request.agent,request.callId,ac.signal)){/* native service owns wait lifetime */}}catch{if(!ac.signal.aborted)cancel();}})();
+      // Native timed waits require a public UI claim. For desktop-raced IM prompts, next() owns the wait claim.
+      if(!request.remoteDesktop&&request.callId&&request.agent?.ctx.userQuestions)void(async()=>{try{for await(const _ of request.agent.ctx.userQuestions.attachWait(request.agent,request.callId,ac.signal)){/* native service owns wait lifetime */}}catch{if(!ac.signal.aborted)cancel();}})();
     });
   }
   respond(connectionId,event,id,value){
