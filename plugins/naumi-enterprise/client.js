@@ -83,6 +83,11 @@ function installNaumiContextUI(ctx,React,createPortal,Icon){
   });
   ctx.effect(()=>{
     let dispose,closed=false;
+    void import('/naumi/assets/workspace-tools.js').then(module=>{if(!closed)dispose=module.installWorkspaceToolsUI(ctx,React);}).catch(error=>console.error('Naumi workspace tools:',error));
+    return()=>{closed=true;dispose?.();};
+  });
+  ctx.effect(()=>{
+    let dispose,closed=false;
     void import('/naumi/assets/employee-experience.js').then(module=>{if(!closed)dispose=module.installEmployeeExperience(ctx,React,createPortal);}).catch(error=>console.error('Naumi employee experience:',error));
     return()=>{closed=true;dispose?.();};
   });
