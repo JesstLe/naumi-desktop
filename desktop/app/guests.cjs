@@ -3,10 +3,23 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const {randomUUID}=require('node:crypto');
-const {session}=require('electron');
+const {BrowserWindow,session}=require('electron');
 const {SHARED_BROWSER_SCOPE,MAX_SYNC_COOKIES,partitionFor,sharedPartitionFor,browserURL,isAppHost,binding,cookieDomainMatchesHost,normalizeSyncCookie,electronCookieToCdp}=require('./policy.cjs');
+const DEFAULT_BG_MAX=4;
+const DEFAULT_BG_IDLE_MS=10*60*1000;
+function isAbortError(err){return err?.code==='ERR_ABORTED'||err?.errno===-3||/ERR_ABORTED/.test(String(err?.message||''));}
+function waitForGuestSettled(guest,timeoutMs=4000){
+  if(!guest||guest.isDestroyed?.()||!guest.isLoading?.())return Promise.resolve();
+  return new Promise(resolve=>{
+    let done=false;
+    const finish=()=>{if(done)return;done=true;clearTimeout(t);guest.removeListener?.('did-stop-loading',finish);guest.removeListener?.('destroyed',finish);resolve();};
+    const t=setTimeout(finish,timeoutMs);t.unref?.();
+    guest.once?.('did-stop-loading',finish);
+    guest.once?.('destroyed',finish);
+  });
+}
 class Guests {
-  constructor({hostURL,account='local',timeout=30000,extensions=null,middlePlatformAuth=null,collaborationAuth=null,userData=null,legacyPartitionExists=null}){this.hostURL=hostURL;this.account=account;this.timeout=timeout;this.extensions=extensions;this.middlePlatformAuth=typeof middlePlatformAuth==='function'?middlePlatformAuth:null;this.collaborationAuth=typeof collaborationAuth==='function'?collaborationAuth:null;this.userData=userData;this.legacyPartitionExists=typeof legacyPartitionExists==='function'?legacyPartitionExists:null;this.syncedMiddlePlatform=new Map();this.ssoPending=new Map();this.ssoEpoch=0;this.ssoClearing=false;this.lastMiddlePlatformOrigin=null;this.syncedCollaboration=new Map();this.collabPending=new Map();this.collabEpoch=0;this.collabClearing=false;this.lastCollaborationOrigin=null;this.leases=new Map();this.partitions=new Set();this.migratedLegacy=new Set();this.migrationPending=new Map();this.sequence=0;this.pluginOperations=new Map();this.downloadHandlers=new WeakMap();}
+  constructor({hostURL,account='local',timeout=30000,extensions=null,middlePlatformAuth=null,collaborationAuth=null,userData=null,legacyPartitionExists=null,createBackgroundWindow=null,maxBackgroundWindows=DEFAULT_BG_MAX,backgroundIdleMs=DEFAULT_BG_IDLE_MS}){this.hostURL=hostURL;this.account=account;this.timeout=timeout;this.extensions=extensions;this.middlePlatformAuth=typeof middlePlatformAuth==='function'?middlePlatformAuth:null;this.collaborationAuth=typeof collaborationAuth==='function'?collaborationAuth:null;this.userData=userData;this.legacyPartitionExists=typeof legacyPartitionExists==='function'?legacyPartitionExists:null;this.createBackgroundWindow=typeof createBackgroundWindow==='function'?createBackgroundWindow:null;this.maxBackgroundWindows=Math.max(1,Number(maxBackgroundWindows)||DEFAULT_BG_MAX);this.backgroundIdleMs=Math.max(1000,Number(backgroundIdleMs)||DEFAULT_BG_IDLE_MS);this.syncedMiddlePlatform=new Map();this.ssoPending=new Map();this.ssoEpoch=0;this.ssoClearing=false;this.lastMiddlePlatformOrigin=null;this.syncedCollaboration=new Map();this.collabPending=new Map();this.collabEpoch=0;this.collabClearing=false;this.lastCollaborationOrigin=null;this.leases=new Map();this.partitions=new Set();this.migratedLegacy=new Set();this.migrationPending=new Map();this.sequence=0;this.pluginOperations=new Map();this.toolOpenPending=new Map();this.downloadHandlers=new WeakMap();}
   sharedPartition(){
     const partition=sharedPartitionFor(this.account);
     if(!this.partitions.has(partition)){this.configureSession(session.fromPartition(partition));this.partitions.add(partition);}
@@ -103,8 +116,145 @@ class Guests {
     }
     return {url,origin:new URL(url).origin,cookies};
   }
-  async release(owner,id){const entry=this.leases.get(id);if(!entry)return;if(entry.owner!==owner)throw Error('BROWSER_OWNER_MISMATCH');clearTimeout(entry.timer);this.leases.delete(id);if(entry.guest&&!entry.guest.isDestroyed())entry.guest.close({waitForBeforeUnload:false});}
-  bind(owner,value){const data=binding(value),entry=this.leases.get(data.lease);if(!entry||entry.owner!==owner)throw Error('BROWSER_OWNER_MISMATCH');Object.assign(entry,data);if(data.visible){entry.selectedAt=Date.now();if(entry.guest)this.extensions?.apiFor?.(entry.guest.session)?.select(entry);}return {bound:true};}
+  async release(owner,id){
+    const entry=this.leases.get(id);if(!entry)return;
+    if(!entry.background&&entry.owner!==owner)throw Error('BROWSER_OWNER_MISMATCH');
+    clearTimeout(entry.timer);clearTimeout(entry.idleTimer);this.leases.delete(id);
+    if(entry.background){
+      if(entry.bgWindow&&!entry.bgWindow.isDestroyed?.())entry.bgWindow.destroy();
+      else if(entry.guest&&!entry.guest.isDestroyed?.())entry.guest.close?.({waitForBeforeUnload:false});
+      return;
+    }
+    if(entry.guest&&!entry.guest.isDestroyed())entry.guest.close({waitForBeforeUnload:false});
+  }
+  async releaseBackground(id){
+    const entry=this.leases.get(id);
+    if(!entry||!entry.background)return;
+    await this.release(null,id);
+  }
+  touchBackground(entry){
+    if(!entry?.background||!this.leases.has(entry.lease))return;
+    entry.lastUsedAt=Date.now();
+    entry.selectedAt=entry.lastUsedAt;
+    clearTimeout(entry.idleTimer);
+    entry.idleTimer=setTimeout(()=>{void this.releaseBackground(entry.lease);},this.backgroundIdleMs);
+    entry.idleTimer.unref?.();
+  }
+  async _evictBackgroundIfNeeded(){
+    const bg=[...this.leases.values()].filter(e=>e.background&&e.guest&&!e.guest.isDestroyed?.()).sort((a,b)=>(a.lastUsedAt??a.selectedAt??0)-(b.lastUsedAt??b.selectedAt??0));
+    while(bg.length>=this.maxBackgroundWindows){
+      const oldest=bg.shift();
+      if(oldest)await this.releaseBackground(oldest.lease);
+    }
+  }
+  _wireGuestSecurity(entry,guest,{isBackground=false}={}){
+    this.extensions?.apiFor?.(guest.session)?.register(entry);
+    guest.once?.('destroyed',()=>{clearTimeout(entry.timer);clearTimeout(entry.idleTimer);this.leases.delete(entry.lease);});
+    guest.on?.('did-start-navigation',(_event,_url,_inPlace,mainFrame)=>{
+      if(!mainFrame)return;
+      if(!isBackground)this.issue(entry,null);else entry.error=null;
+      clearTimeout(entry.timer);
+      entry.timer=setTimeout(()=>{if(guest.isDestroyed?.())return;guest.stop?.();if(!isBackground)this.issue(entry,'页面加载超时，请重试');else entry.error='页面加载超时，请重试';},this.timeout);
+      entry.timer.unref?.();
+    });
+    guest.on?.('did-stop-loading',()=>{clearTimeout(entry.timer);void this.syncMiddlePlatformSSO(entry);void this.syncCollaborationSSO(entry);});
+    guest.on?.('did-navigate',()=>{void this.syncMiddlePlatformSSO(entry);void this.syncCollaborationSSO(entry);});
+    guest.on?.('did-fail-load',(_event,code,description,_url,mainFrame)=>{if(mainFrame&&code!==-3){clearTimeout(entry.timer);if(!isBackground)this.issue(entry,description+' ('+code+')');else entry.error=description+' ('+code+')';}});
+    guest.on?.('render-process-gone',()=>{clearTimeout(entry.timer);if(!isBackground)this.issue(entry,'页面进程已退出，请刷新');else{entry.error='页面进程已退出';void this.releaseBackground(entry.lease);}});
+    if(!isBackground){
+      guest.on?.('before-input-event',(_event,input)=>{if(input.type==='keyDown'&&input.key==='F5'){guest.reload();_event.preventDefault();}});
+    }else{
+      guest.setWindowOpenHandler?.(({url,postBody})=>{
+        try{
+          const safe=browserURL(url,this.hostURL);
+          if(postBody===undefined&&!guest.isDestroyed?.())void guest.loadURL(safe).catch(()=>{});
+        }catch{}
+        return {action:'deny'};
+      });
+      guest.on?.('will-frame-navigate',event=>{if(event.isMainFrame&&!this.allowed(event.url))event.preventDefault();});
+      guest.on?.('will-redirect',(event,url,_inPlace,mainFrame)=>{if(mainFrame&&!this.allowed(url))event.preventDefault();});
+      guest.on?.('will-attach-webview',event=>event.preventDefault());
+      guest.on?.('login',(event,_details,_auth,callback)=>{event.preventDefault();callback();});
+    }
+  }
+  async openBackground(sessionId,rawUrl){
+    if(typeof sessionId!=='string'||!sessionId||sessionId.length>200)throw Error('BROWSER_SESSION_REQUIRED');
+    const url=browserURL(rawUrl,this.hostURL);
+    const existing=this.selected(sessionId);
+    if(existing){
+      this.touchBackground(existing);
+      try{await existing.guest.loadURL(url);}catch(err){if(!isAbortError(err))throw err;await waitForGuestSettled(existing.guest);}
+      return existing;
+    }
+    const factory=this.createBackgroundWindow||(typeof BrowserWindow==='function'?(opts=>new BrowserWindow(opts)):null);
+    if(!factory)throw Error('NATIVE_BROWSER_OPEN_CURRENT_SESSION');
+    const partition=this.sharedPartition();
+    await this.extensions?.prepare?.(partition)?.catch?.(()=>{});
+    await this.prepareCollaborationPartition(partition).catch(()=>{});
+    await this._evictBackgroundIfNeeded();
+    const win=factory({
+      show:false,width:1280,height:820,skipTaskbar:true,focusable:false,
+      webPreferences:{partition,nodeIntegration:false,nodeIntegrationInWorker:false,nodeIntegrationInSubFrames:false,contextIsolation:true,sandbox:true,webSecurity:true,allowRunningInsecureContent:false,webviewTag:false,plugins:false,navigateOnDragDrop:false,backgroundThrottling:false},
+    });
+    const guest=win.webContents;
+    const lease=randomUUID();
+    const seq=++this.sequence;
+    const now=Date.now();
+    const entry={lease,owner:null,workspace:SHARED_BROWSER_SCOPE,partition,attached:true,background:true,bgWindow:win,guest,sessionId,tabId:'bg-'+seq,label:'p'+seq,visible:false,selectedAt:now,lastUsedAt:now,error:null};
+    this.leases.set(lease,entry);
+    this._wireGuestSecurity(entry,guest,{isBackground:true});
+    win.once?.('closed',()=>{clearTimeout(entry.timer);clearTimeout(entry.idleTimer);this.leases.delete(lease);});
+    this.touchBackground(entry);
+    try{
+      await guest.loadURL(url);
+    }catch(err){
+      if(isAbortError(err)){
+        await waitForGuestSettled(guest);
+      }else{
+        const loadedUrl=!guest.isDestroyed?.()?guest.getURL?.():'';
+        if(!loadedUrl||loadedUrl==='about:blank'){
+          await this.releaseBackground(lease);
+          throw err;
+        }
+      }
+    }
+    if(guest.isDestroyed?.()){await this.releaseBackground(lease);throw Error('NATIVE_BROWSER_OPEN_CURRENT_SESSION');}
+    await waitForGuestSettled(guest,1500);
+    this.touchBackground(entry);
+    return entry;
+  }
+  toolOpenResult(owner,value){
+    const pending=this.toolOpenPending.get(value?.requestId);
+    if(!pending||pending.owner!==owner)return {ok:false};
+    this.toolOpenPending.delete(value.requestId);
+    pending.resolve(Boolean(value.accepted));
+    return {ok:true};
+  }
+  requestForegroundOpen(window,{sessionId,url,timeoutMs=600}){
+    if(!window||window.isDestroyed?.()||!window.webContents||window.webContents.isDestroyed?.())return Promise.resolve(false);
+    const requestId=randomUUID();
+    return new Promise(resolve=>{
+      const timer=setTimeout(()=>{this.toolOpenPending.delete(requestId);resolve(false);},timeoutMs);
+      timer.unref?.();
+      this.toolOpenPending.set(requestId,{owner:window.webContents,resolve:accepted=>{clearTimeout(timer);resolve(Boolean(accepted));}});
+      try{window.webContents.send('naumi:browser-tool-request',{action:'open',requestId,sessionId,url});}
+      catch{clearTimeout(timer);this.toolOpenPending.delete(requestId);resolve(false);}
+    });
+  }
+  bind(owner,value){
+    const data=binding(value),entry=this.leases.get(data.lease);
+    if(!entry||entry.owner!==owner)throw Error('BROWSER_OWNER_MISMATCH');
+    Object.assign(entry,data);
+    if(data.visible){
+      entry.selectedAt=Date.now();
+      if(entry.guest)this.extensions?.apiFor?.(entry.guest.session)?.select(entry);
+      // Retire any hidden background browser for this same session now that the user has a visible foreground tab.
+      for(const other of [...this.leases.values()]){
+        if(other.background&&other.sessionId===data.sessionId)void this.releaseBackground(other.lease);
+      }
+    }
+    return {bound:true};
+  }
   issue(entry,error){entry.error=error;if(!entry.owner.isDestroyed())entry.owner.send('naumi:browser-issue',{lease:entry.lease,error});}
   attach(window){
     const owner=window.webContents;
@@ -122,17 +272,7 @@ class Guests {
       guest.once('dom-ready',()=>{
         const url=guest.getURL();entry=this.leases.get(url.startsWith('about:blank#')?url.slice(12):'');
         if(!entry||entry.owner!==owner||entry.guest){guest.close({waitForBeforeUnload:false});return;}
-        entry.guest=guest;this.extensions?.apiFor?.(guest.session)?.register(entry);
-        guest.once('destroyed',()=>{clearTimeout(entry.timer);this.leases.delete(entry.lease);});
-        guest.on('did-start-navigation',(_event,url,_inPlace,mainFrame)=>{
-          if(!mainFrame)return;this.issue(entry,null);clearTimeout(entry.timer);
-          entry.timer=setTimeout(()=>{if(guest.isDestroyed())return;guest.stop();this.issue(entry,'页面加载超时，请重试');},this.timeout);
-        });
-        guest.on('did-stop-loading',()=>{clearTimeout(entry.timer);void this.syncMiddlePlatformSSO(entry);void this.syncCollaborationSSO(entry);});
-        guest.on('did-navigate',()=>{void this.syncMiddlePlatformSSO(entry);void this.syncCollaborationSSO(entry);});
-        guest.on('did-fail-load',(_event,code,description,_url,mainFrame)=>{if(mainFrame&&code!==-3){clearTimeout(entry.timer);this.issue(entry,description+' ('+code+')');}});
-        guest.on('render-process-gone',()=>{clearTimeout(entry.timer);this.issue(entry,'页面进程已退出，请刷新');});
-        guest.on('before-input-event',(_event,input)=>{if(input.type==='keyDown'&&input.key==='F5'){guest.reload();_event.preventDefault();}});
+        entry.guest=guest;this._wireGuestSecurity(entry,guest,{isBackground:false});
       });
       guest.setWindowOpenHandler(({url,postBody})=>{try{browserURL(url,this.hostURL);if(entry&&postBody===undefined&&!owner.isDestroyed())owner.send('naumi:browser-open',{lease:entry.lease,url});}catch{}return {action:'deny'};});
       guest.on('will-frame-navigate',event=>{if(event.isMainFrame&&!this.allowed(event.url))event.preventDefault();});
@@ -140,8 +280,9 @@ class Guests {
       guest.on('will-attach-webview',event=>event.preventDefault());
       guest.on('login',(event,_details,_auth,callback)=>{event.preventDefault();callback();});
     });
-    const release=()=>{for(const entry of this.leases.values())if(entry.owner===owner)void this.release(owner,entry.lease);};
-    owner.on('did-start-navigation',(_e,_u,inPlace,main)=>{if(main&&!inPlace)release();});owner.on('render-process-gone',release);owner.once('destroyed',release);
+    const release=()=>{for(const entry of [...this.leases.values()])if(entry.owner===owner)void this.release(owner,entry.lease);};
+    const releaseAll=()=>{release();for(const entry of [...this.leases.values()])if(entry.background)void this.releaseBackground(entry.lease);};
+    owner.on('did-start-navigation',(_e,_u,inPlace,main)=>{if(main&&!inPlace)release();});owner.on('render-process-gone',release);owner.once('destroyed',releaseAll);
   }
   pluginResult(owner,value){const pending=this.pluginOperations.get(value?.id);if(!pending||pending.owner!==owner)throw Error('EXTENSION_OPERATION_UNKNOWN');if(value.error)pending.reject(Error('EXTENSION_TAB_UI_FAILED'));else if(typeof value.tabId==='string')pending.resolve(value.tabId);else throw Error('EXTENSION_OPERATION_INVALID');this.pluginOperations.delete(value.id);}
   async pluginOpen(source,details){const url=browserURL(details.url,this.hostURL),id=randomUUID();const tabId=await new Promise((resolve,reject)=>{const timer=setTimeout(()=>{this.pluginOperations.delete(id);reject(Error('EXTENSION_TAB_CREATE_UNKNOWN'));},12000);this.pluginOperations.set(id,{owner:source.owner,resolve:v=>{clearTimeout(timer);resolve(v);},reject:e=>{clearTimeout(timer);reject(e);}});source.owner.send('naumi:browser-plugin-tab',{id,action:'create',sourceTab:source.tabId,sessionId:source.sessionId,url,active:details.active!==false});});for(let i=0;i<250;i++){const entry=[...this.leases.values()].find(e=>e.owner===source.owner&&e.partition===source.partition&&e.sessionId===source.sessionId&&e.tabId===tabId&&e.guest&&!e.guest.isDestroyed());if(entry)return entry;await new Promise(r=>setTimeout(r,40));}throw Error('EXTENSION_TAB_CREATE_UNKNOWN');}
@@ -154,7 +295,7 @@ class Guests {
     s.webRequest.onBeforeRequest((details,cb)=>{let cancel=true;try{const u=new URL(details.url);cancel=['http:','https:','ws:','wss:'].includes(u.protocol)?!!(u.username||u.password||isAppHost(u,this.hostURL)):u.protocol==='chrome-extension:'?!this.extensions?.allowedExtension(s,u.href):!['about:','data:','blob:'].includes(u.protocol);}catch{}cb(cancel?{cancel:true}:(this.extensions?.apiFor?.(s)?.network.before(details)??{}));});
   }
   entries(sessionId){return [...this.leases.values()].filter(e=>e.sessionId===sessionId&&e.guest&&!e.guest.isDestroyed());}
-  selected(sessionId){return this.entries(sessionId).sort((a,b)=>(b.selectedAt??0)-(a.selectedAt??0))[0];}
+  selected(sessionId){return this.entries(sessionId).sort((a,b)=>(Number(Boolean(a.background))-Number(Boolean(b.background)))||((b.selectedAt??0)-(a.selectedAt??0)))[0];}
   findByOrigin(targetOrigin){
     if(typeof targetOrigin!=='string'||!targetOrigin)return null;
     const matches=[...this.leases.values()].filter(e=>{
@@ -321,6 +462,6 @@ class Guests {
     this.collabClearing=false;
   }
   async flush(){for(const partition of this.partitions)await session.fromPartition(partition).cookies.flushStore();}
-  async reset({hostURL,account,collaborationOrigin=null}){let origin=this.lastMiddlePlatformOrigin;try{origin=this.middlePlatformAuth?.()?.origin||origin;}catch{}let collabOrigin=collaborationOrigin||this.lastCollaborationOrigin;try{collabOrigin=collabOrigin||this.collaborationAuth?.()?.origin||null;}catch{}await this.clearMiddlePlatformSSO(origin);await this.clearCollaborationSSO(collabOrigin);await this.flush();for(const entry of [...this.leases.values()])await this.release(entry.owner,entry.lease);this.migratedLegacy.clear();this.migrationPending.clear();this.hostURL=hostURL;this.account=account;}
+  async reset({hostURL,account,collaborationOrigin=null}){let origin=this.lastMiddlePlatformOrigin;try{origin=this.middlePlatformAuth?.()?.origin||origin;}catch{}let collabOrigin=collaborationOrigin||this.lastCollaborationOrigin;try{collabOrigin=collabOrigin||this.collaborationAuth?.()?.origin||null;}catch{}for(const pending of this.toolOpenPending.values())pending.resolve(false);this.toolOpenPending.clear();await this.clearMiddlePlatformSSO(origin);await this.clearCollaborationSSO(collabOrigin);await this.flush();for(const entry of [...this.leases.values()])await this.release(entry.owner,entry.lease);this.migratedLegacy.clear();this.migrationPending.clear();this.hostURL=hostURL;this.account=account;}
 }
 module.exports={Guests};
