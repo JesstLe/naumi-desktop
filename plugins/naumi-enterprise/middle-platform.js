@@ -14,13 +14,21 @@ export function createMiddlePlatformTool(runtime) {
   return defineTool({
     name: 'naumi_middle_platform',
     description:
-      'Naumi 多渠道电商企业中台官方互通工具（v0.4.49）。支持：查询中台连接状态(status)、拉取零密钥模型清单(list_models)、列出并调用受 @MallDataScope 数据权限保护的中台原生工具(list_tools/invoke_tool，如查经营利润/查库存/建钉钉协作任务/查知识库SOP/查智能评价商品ID清单 naumi_list_smart_review_items)、同步企业 AI 技能库(sync_skills)、将本机采集的 VOC 评价/RPA 投流/选品情报/智能评价竞品带图主评回流中台(ingest_voc/ingest_ad_spend/ingest_market_intel/ingest_competitor_reviews)、以及经用户明确确认后的工作流归档(archive_session)。严禁泄露或猜测任何令牌密钥。',
+      'Naumi 多渠道电商企业中台官方互通工具（v0.4.49）。支持：查询中台连接状态(status)、拉取零密钥模型清单(list_models)、列出并调用受 @MallDataScope 数据权限保护的中台原生工具(list_tools/invoke_tool)、同步企业 AI 技能库(sync_skills)、按钉钉花名向同事的 Naumi 互传技能(find_colleagues查同事花名与在线状态 / list_local_skills列本机技能 / preview_skill_share预检文件清单与密钥脱敏 / share_skill经用户确认后confirmSend=true发送 / list_skill_shares查收发箱 / accept_skill_share与reject_skill_share收下或忽略同事发来的技能)、将本机采集的 VOC/投流/选品/竞品评价回流中台(ingest_*)、以及经确认后的工作流归档(archive_session)。严禁泄露或猜测任何令牌密钥。',
     parameters: {
       action: { type: 'string', enum: MIDDLE_PLATFORM_ACTIONS, required: true },
       toolName: { type: 'string' },
       argumentsJson: { type: 'string' },
       payloadJson: { type: 'string' },
       activity: { type: 'string' },
+      query: { type: 'string' },
+      skillSlug: { type: 'string' },
+      skillPath: { type: 'string' },
+      recipientUserId: { type: 'number' },
+      recipientFlowerName: { type: 'string' },
+      shareId: { type: 'string' },
+      note: { type: 'string' },
+      confirmSend: { type: 'boolean' },
     },
     output: {
       schema: { type: 'json' },
@@ -241,6 +249,9 @@ export function installMiddlePlatform(ctx, { home = process.env.DSH_HOME } = {})
   return ctx.inject(['skills', 'tools'], (scope) => {
     const customSkillDirs = [];
     if (home) {
+      const sharedSkillsDir = path.join(path.resolve(home), 'shared-skills');
+      fs.mkdirSync(sharedSkillsDir, { recursive: true });
+      customSkillDirs.push(sharedSkillsDir);
       const syncedSkillsDir = path.join(path.resolve(home), 'middle-platform-skills');
       fs.mkdirSync(syncedSkillsDir, { recursive: true });
       customSkillDirs.push(syncedSkillsDir);

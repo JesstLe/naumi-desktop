@@ -13,9 +13,12 @@ const path = require('node:path');
 const os = require('node:os');
 const { randomUUID } = require('node:crypto');
 const { normalizeOrigin } = require('./deep-link.cjs');
+const skillShare = require('./skill-share.cjs');
 
 const CONFIG_FILE = 'naumi-middle-platform.json';
 const SKILLS_DIR = 'middle-platform-skills';
+const SHARED_SKILLS_DIR = 'shared-skills';
+const INLINE_FALLBACK_MAX_BYTES = 8 * 1024 * 1024;
 const MAX_JSON_BYTES = 8 * 1024 * 1024;
 const MODEL_FIELDS = ['id', 'object', 'created', 'owned_by', 'naumi_provider_name', 'naumi_capability', 'naumi_credit_cost'];
 const ARCHIVE_FIELDS = ['externalSessionId', 'botName', 'sceneType', 'title', 'summary', 'status',
@@ -124,6 +127,7 @@ class MiddlePlatformSession {
     this.deviceName = String(deviceName || 'Naumi-Desktop').slice(0, 96);
     this.configPath = path.join(this.home, CONFIG_FILE);
     this.skillsRoot = path.join(this.home, SKILLS_DIR);
+    this.sharedSkillsRoot = path.join(this.home, SHARED_SKILLS_DIR);
     this.running = 0;
     this._binding = 0;
     this._connectAttempt = 0;
@@ -635,6 +639,279 @@ class MiddlePlatformSession {
     }
   }
 
+  /** 按钉钉花名/姓名检索在职同事及在线状态 */
+  async searchColleagues({ query = '', limit = 20, signal } = {}) {
+    const q = typeof query === 'string' ? query.trim().slice(0, 64) : '';
+    const safeLimit = Math.max(1, Math.min(50, Number(limit) || 20));
+    const qs = new URLSearchParams({ q, limit: String(safeLimit) }).toString();
+    const res = await this._request(`/api/open/desktop/colleagues?${qs}`, { signal });
+    if (!Array.isArray(res?.data)) throw Error('MIDDLE_PLATFORM_RESPONSE_INVALID');
+    return res.data;
+  }
+
+  /** 列出本机可分享的技能（含账号 skills / shared-skills / 企业同步技能 / ~/.agents/skills） */
+  listLocalSkills({ extraRoots = [] } = {}) {
+    return skillShare.listLocalSkills({ home: this.home, extraRoots });
+  }
+
+  /** 列出已通过同事分享安装到本机的技能 */
+  listInstalledSharedSkills() {
+    return Object.values(skillShare.readInstalledSharedCatalog(this.sharedSkillsRoot));
+  }
+
+  /** 预览将要分享的本地技能文件清单、体积、是否含脚本与密钥扫描结果（不执行上传） */
+  previewSkillShare({ skillSlug = '', skillPath = '', extraRoots = [] } = {}) {
+    const prepared = skillShare.prepareSkillBundle({
+      home: this.home,
+      skillSlug,
+      skillPath,
+      extraRoots,
+      includeArchive: false,
+    });
+    return {
+      skillSlug: prepared.skillSlug,
+      skillName: prepared.skillName,
+      description: prepared.description,
+      sourceDir: prepared.sourceDir,
+      fileCount: prepared.fileCount,
+      totalBytes: prepared.totalBytes,
+      hasScripts: prepared.hasScripts,
+      fileManifest: prepared.fileManifest,
+      skillMdPreview: prepared.skillMdPreview,
+      secretFindings: prepared.secretFindings,
+      skippedSensitiveFiles: prepared.skippedSensitiveFiles,
+      blockedBySecrets: prepared.secretFindings.length > 0,
+    };
+  }
+
+  /**
+   * 将本机技能打包直传对象存储（不限文件大小）并按钉钉花名发送给指定同事的 Naumi 桌面端。
+   * 必须显式传入 confirmSend: true，防止 Agent 未经用户确认擅自发送。
+   */
+  async shareSkill({
+    recipientUserId = null,
+    recipientFlowerName = '',
+    skillSlug = '',
+    skillPath = '',
+    note = '',
+    confirmSend = false,
+    sendDingTalkNotice = true,
+    extraRoots = [],
+    signal,
+  } = {}) {
+    if (confirmSend !== true) throw Error('MIDDLE_PLATFORM_SKILL_SHARE_CONFIRM_REQUIRED');
+    let targetUserId = Number(recipientUserId);
+    if (!Number.isSafeInteger(targetUserId) || targetUserId <= 0) {
+      const q = typeof recipientFlowerName === 'string' ? recipientFlowerName.trim() : '';
+      if (!q) throw Error('MIDDLE_PLATFORM_COLLEAGUE_REQUIRED');
+      const matches = await this.searchColleagues({ query: q, limit: 10, signal });
+      const exact = matches.filter(
+        m => m.flowerName === q || m.nickName === q || m.username === q,
+      );
+      const picked = exact.length === 1 ? exact : (matches.length === 1 ? matches : []);
+      if (picked.length === 1) {
+        targetUserId = Number(picked[0].userId);
+      } else if (matches.length > 1) {
+        throw Error('MIDDLE_PLATFORM_COLLEAGUE_AMBIGUOUS');
+      } else {
+        throw Error('MIDDLE_PLATFORM_COLLEAGUE_NOT_FOUND');
+      }
+    }
+
+    const prepared = skillShare.prepareSkillBundle({
+      home: this.home,
+      skillSlug,
+      skillPath,
+      extraRoots,
+      includeArchive: true,
+    });
+    if (prepared.secretFindings.length > 0) {
+      throw Error('MIDDLE_PLATFORM_SKILL_SECRETS_DETECTED');
+    }
+
+    let storageMode = 'OSS';
+    let ossKey = null;
+    let bundleUrl = null;
+    let inlineBundleBase64 = null;
+
+    // 优先走中台签发的 OSS 预签名直传 PUT（支持任意大体积技能，零 Tomcat/Nginx 转发瓶颈）
+    try {
+      const preRes = await this._request('/api/open/desktop/skills/shares/presign', {
+        method: 'POST',
+        body: { fileName: `${prepared.skillSlug}.tgz` },
+        signal,
+      });
+      const presign = preRes?.data;
+      if (!presign?.uploadUrl || !presign?.ossKey || !presign?.publicUrl) {
+        throw Error('MIDDLE_PLATFORM_PRESIGN_INVALID');
+      }
+      const uploadTimeoutMs = Math.max(60000, Math.min(3600000, Math.ceil(prepared.archiveBytes / 16384) * 1000));
+      const putSig = signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(uploadTimeoutMs)])
+        : AbortSignal.timeout(uploadTimeoutMs);
+      const putResp = await this.fetcher(presign.uploadUrl, {
+        method: 'PUT',
+        body: prepared.archiveBuffer,
+        redirect: 'error',
+        cache: 'no-store',
+        signal: putSig,
+      });
+      if (!putResp.ok) {
+        await putResp.body?.cancel().catch(() => {});
+        throw Error(`MIDDLE_PLATFORM_OSS_UPLOAD_HTTP_${putResp.status}`);
+      }
+      await putResp.body?.cancel().catch(() => {});
+      ossKey = presign.ossKey;
+      bundleUrl = presign.publicUrl;
+    } catch (uploadErr) {
+      if (prepared.archiveBytes <= INLINE_FALLBACK_MAX_BYTES) {
+        storageMode = 'INLINE';
+        inlineBundleBase64 = prepared.archiveBuffer.toString('base64');
+      } else {
+        throw Error('MIDDLE_PLATFORM_SKILL_UPLOAD_FAILED');
+      }
+    }
+
+    const res = await this._request('/api/open/desktop/skills/shares', {
+      method: 'POST',
+      body: {
+        recipientUserId: targetUserId,
+        skillSlug: prepared.skillSlug,
+        skillName: prepared.skillName,
+        description: prepared.description,
+        note: typeof note === 'string' ? note.trim().slice(0, 500) : '',
+        storageMode,
+        ...(ossKey ? { ossKey } : {}),
+        ...(bundleUrl ? { bundleUrl } : {}),
+        ...(inlineBundleBase64 ? { inlineBundleBase64 } : {}),
+        archiveSha256: prepared.archiveSha256,
+        archiveBytes: prepared.archiveBytes,
+        totalBytes: prepared.totalBytes,
+        fileCount: prepared.fileCount,
+        hasScripts: prepared.hasScripts,
+        fileManifest: prepared.fileManifest,
+        skillMdPreview: prepared.skillMdPreview,
+        sendDingTalkNotice: sendDingTalkNotice !== false,
+      },
+      signal,
+    });
+    return {
+      ...(res?.data || {}),
+      skippedSensitiveFiles: prepared.skippedSensitiveFiles,
+    };
+  }
+
+  /** 查询收到的同事技能分享收件箱，并标注本机是否已安装同名技能 */
+  async listSkillSharesInbox({ status = 'PENDING', limit = 30, signal } = {}) {
+    const safeStatus = typeof status === 'string' && status.trim() ? status.trim().toUpperCase() : 'PENDING';
+    const safeLimit = Math.max(1, Math.min(50, Number(limit) || 30));
+    const qs = new URLSearchParams({ status: safeStatus, limit: String(safeLimit) }).toString();
+    const res = await this._request(`/api/open/desktop/skills/shares/inbox?${qs}`, { signal });
+    if (!Array.isArray(res?.data)) throw Error('MIDDLE_PLATFORM_RESPONSE_INVALID');
+    const catalog = skillShare.readInstalledSharedCatalog(this.sharedSkillsRoot);
+    return res.data.map(item => {
+      const slug = skillShare.sanitizeSkillSlug(item?.skillSlug);
+      const installed = catalog[slug] || null;
+      return {
+        ...item,
+        alreadyInstalled: Boolean(installed),
+        installedSha256: installed?.archiveSha256 || '',
+        installedAt: installed?.installedAt || '',
+      };
+    });
+  }
+
+  /** 查询本人发出的技能分享记录与对方响应状态 */
+  async listSkillSharesOutbox({ limit = 20, signal } = {}) {
+    const safeLimit = Math.max(1, Math.min(50, Number(limit) || 20));
+    const res = await this._request(`/api/open/desktop/skills/shares/outbox?limit=${safeLimit}`, { signal });
+    if (!Array.isArray(res?.data)) throw Error('MIDDLE_PLATFORM_RESPONSE_INVALID');
+    return res.data;
+  }
+
+  /** 接收并校验 SHA256 后原子落盘安装同事分享的技能到 <home>/shared-skills/<slug> */
+  async acceptSkillShare({ shareId, signal } = {}) {
+    const id = typeof shareId === 'string' ? shareId.trim() : '';
+    if (!id || id.length > 40 || !/^[a-zA-Z0-9_-]+$/.test(id)) {
+      throw Error('MIDDLE_PLATFORM_SKILL_SHARE_ID_INVALID');
+    }
+    const detailRes = await this._request(
+      `/api/open/desktop/skills/shares/${encodeURIComponent(id)}?includeBundle=true`,
+      { signal },
+    );
+    const detail = detailRes?.data;
+    if (!detail || detail.shareId !== id) throw Error('MIDDLE_PLATFORM_RESPONSE_INVALID');
+
+    let archiveBuffer;
+    if (String(detail.storageMode || 'OSS').toUpperCase() === 'INLINE' && typeof detail.inlineBundleBase64 === 'string') {
+      archiveBuffer = Buffer.from(detail.inlineBundleBase64, 'base64');
+    } else if (typeof detail.bundleUrl === 'string' && /^https?:\/\//i.test(detail.bundleUrl)) {
+      const dlTimeoutMs = Math.max(60000, Math.min(3600000, Math.ceil((Number(detail.archiveBytes) || 1048576) / 16384) * 1000));
+      const dlSig = signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(dlTimeoutMs)])
+        : AbortSignal.timeout(dlTimeoutMs);
+      const dlResp = await this.fetcher(detail.bundleUrl, {
+        method: 'GET',
+        redirect: 'follow',
+        cache: 'no-store',
+        signal: dlSig,
+      });
+      if (!dlResp.ok) {
+        await dlResp.body?.cancel().catch(() => {});
+        throw Error('MIDDLE_PLATFORM_SKILL_DOWNLOAD_FAILED');
+      }
+      archiveBuffer = Buffer.from(await dlResp.arrayBuffer());
+    } else {
+      throw Error('MIDDLE_PLATFORM_RESPONSE_INVALID');
+    }
+
+    const installed = skillShare.installSharedSkillBundle({
+      sharedSkillsRoot: this.sharedSkillsRoot,
+      share: detail,
+      archiveBuffer,
+    });
+    await this._request(`/api/open/desktop/skills/shares/${encodeURIComponent(id)}/respond`, {
+      method: 'POST',
+      body: { action: 'ACCEPT' },
+      signal,
+    });
+    return {
+      shareId: id,
+      skillName: detail.skillName,
+      senderFlowerName: detail.senderFlowerName || '',
+      senderDeptName: detail.senderDeptName || '',
+      ...installed,
+    };
+  }
+
+  /** 忽略/拒绝同事分享的技能（不向本机写入任何文件） */
+  async rejectSkillShare({ shareId, signal } = {}) {
+    const id = typeof shareId === 'string' ? shareId.trim() : '';
+    if (!id || id.length > 40 || !/^[a-zA-Z0-9_-]+$/.test(id)) {
+      throw Error('MIDDLE_PLATFORM_SKILL_SHARE_ID_INVALID');
+    }
+    const res = await this._request(`/api/open/desktop/skills/shares/${encodeURIComponent(id)}/respond`, {
+      method: 'POST',
+      body: { action: 'REJECT' },
+      signal,
+    });
+    return res?.data;
+  }
+
+  /** 撤回发出的待接收技能分享 */
+  async cancelSkillShare({ shareId, signal } = {}) {
+    const id = typeof shareId === 'string' ? shareId.trim() : '';
+    if (!id || id.length > 40 || !/^[a-zA-Z0-9_-]+$/.test(id)) {
+      throw Error('MIDDLE_PLATFORM_SKILL_SHARE_ID_INVALID');
+    }
+    const res = await this._request(`/api/open/desktop/skills/shares/${encodeURIComponent(id)}/respond`, {
+      method: 'POST',
+      body: { action: 'CANCEL' },
+      signal,
+    });
+    return res?.data;
+  }
+
   /** 统一处理来自 loopback bridge 或 IPC 的受控动作分发 */
   async perform(input, { signal } = {}) {
     if (!input || typeof input !== 'object') throw Error('MIDDLE_PLATFORM_INPUT_INVALID');
@@ -655,6 +932,36 @@ class MiddlePlatformSession {
         return this.invokeTool({ toolName: input.toolName, arguments: input.arguments, signal });
       case 'sync-skills':
         return this.syncSkills({ signal });
+      case 'colleagues':
+        return this.searchColleagues({ query: input.query, limit: input.limit, signal });
+      case 'local-skills':
+        return this.listLocalSkills({ extraRoots: input.extraRoots });
+      case 'installed-shared-skills':
+        return this.listInstalledSharedSkills();
+      case 'skill-share-preview':
+        return this.previewSkillShare({ skillSlug: input.skillSlug, skillPath: input.skillPath, extraRoots: input.extraRoots });
+      case 'skill-share-send':
+        return this.shareSkill({
+          recipientUserId: input.recipientUserId,
+          recipientFlowerName: input.recipientFlowerName,
+          skillSlug: input.skillSlug,
+          skillPath: input.skillPath,
+          note: input.note,
+          confirmSend: input.confirmSend,
+          sendDingTalkNotice: input.sendDingTalkNotice,
+          extraRoots: input.extraRoots,
+          signal,
+        });
+      case 'skill-shares-inbox':
+        return this.listSkillSharesInbox({ status: input.status, limit: input.limit, signal });
+      case 'skill-shares-outbox':
+        return this.listSkillSharesOutbox({ limit: input.limit, signal });
+      case 'skill-share-accept':
+        return this.acceptSkillShare({ shareId: input.shareId, signal });
+      case 'skill-share-reject':
+        return this.rejectSkillShare({ shareId: input.shareId, signal });
+      case 'skill-share-cancel':
+        return this.cancelSkillShare({ shareId: input.shareId, signal });
       case 'ingest':
         return this.ingestEdgeData({ kind: input.kind, payload: input.payload, signal });
       case 'archive':
