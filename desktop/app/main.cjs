@@ -281,13 +281,44 @@ app.whenReady().then(async()=>{
   try{const origin=identityOrigin(value||identityRuntime.origin());if(identityRuntime.managedOrigin&&origin!==identityRuntime.managedOrigin)throw Error('IDENTITY_MANAGED_ORIGIN');await shell.openExternal(origin+'/');return {ok:true};}
   catch(error){return {ok:false,error:/^IDENTITY_[A-Z_]+$/.test(error.message)?error.message:'IDENTITY_UNAVAILABLE'};}
  });
+ const identityErrorPayload=error=>{
+  const code=/^(IDENTITY|LEGACY_PROFILE)_[A-Z_]+$/.test(error?.message)?error.message:'IDENTITY_UNAVAILABLE';
+  const out={ok:false,error:code};
+  if(typeof error?.detail==='string'&&error.detail)out.detail=error.detail;
+  if(error?.mfa&&typeof error.mfa==='object')out.mfa=error.mfa;
+  if(error?.captcha&&typeof error.captcha==='object')out.captcha=error.captcha;
+  if(Number.isSafeInteger(error?.retryAfterSeconds)&&error.retryAfterSeconds>0)out.retryAfterSeconds=error.retryAfterSeconds;
+  if(error?.mfaSessionExpired===true)out.mfaSessionExpired=true;
+  return out;
+ };
  ipcMain.handle('naumi:identity-login',async(e,input)=>{
   if(!accountPage(e)||!identityRuntime)throw Error('INVALID_DESKTOP_SENDER');
   if(booting||connecting||closing)return {ok:false,error:'IDENTITY_BUSY'};
   connecting=true;
   try{await identityRuntime.login(input);settings=null;identityUserData=identityRuntime.active.root;void showStartup().then(()=>boot());return {ok:true};}
-  catch(error){return {ok:false,error:/^IDENTITY_[A-Z_]+$/.test(error.message)?error.message:'IDENTITY_UNAVAILABLE'};}
+  catch(error){return identityErrorPayload(error);}
   finally{connecting=false;}
+ });
+ ipcMain.handle('naumi:identity-mfa-verify',async(e,input)=>{
+  if(!accountPage(e)||!identityRuntime)throw Error('INVALID_DESKTOP_SENDER');
+  if(booting||connecting||closing)return {ok:false,error:'IDENTITY_BUSY'};
+  connecting=true;
+  try{await identityRuntime.verifyMfa(input);settings=null;identityUserData=identityRuntime.active.root;void showStartup().then(()=>boot());return {ok:true};}
+  catch(error){return identityErrorPayload(error);}
+  finally{connecting=false;}
+ });
+ ipcMain.handle('naumi:identity-mfa-resend',async e=>{
+  if(!accountPage(e)||!identityRuntime)throw Error('INVALID_DESKTOP_SENDER');
+  if(booting||connecting||closing)return {ok:false,error:'IDENTITY_BUSY'};
+  connecting=true;
+  try{const data=await identityRuntime.resendMfa();return {ok:true,...data};}
+  catch(error){return identityErrorPayload(error);}
+  finally{connecting=false;}
+ });
+ ipcMain.handle('naumi:identity-mfa-cancel',e=>{
+  if(!accountPage(e)||!identityRuntime)throw Error('INVALID_DESKTOP_SENDER');
+  identityRuntime.cancelMfa();
+  return {ok:true};
  });
  ipcMain.handle('naumi:identity-open',async e=>{
   if(!localPage(e,['startup.html']))trusted(e);
