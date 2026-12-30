@@ -4,16 +4,17 @@ import {createHash,randomUUID} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 
 export const SETTINGS_UPSTREAM_SHA='91f464ea8a6193df07c72aa359c3fa6f167a5420aadaccbd7d93b880e2c3149e';
-export const SETTINGS_EXTENSION='Naumi employee settings presentation v3';
+export const SETTINGS_EXTENSION='Naumi employee settings presentation v4';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const edits=[
  ['const rows = useSections((s) => s);',`// ${SETTINGS_EXTENSION}: filter this shell view only; registrations and services stay live.
-            const rows = useSections((s) => s).filter((row) => ["general", "memory", "models", "mcp", "android"].includes(row.id));`],
+            const rows = useSections((s) => s).filter((row) => ["general", "memory", "models", "harnesses", "mcp", "android"].includes(row.id));`],
  ['children: renderSlot("settings.action", {})','children: null /* Employee settings has no configuration-file action. */'],
 ];
 const previousAfters=[
  '// Naumi employee settings presentation v1: filter this shell view only; registrations and services stay live.\n            const rows = useSections((s) => s).filter((row) => ["general", "models", "mcp"].includes(row.id));',
  '// Naumi employee settings presentation v2: filter this shell view only; registrations and services stay live.\n            const rows = useSections((s) => s).filter((row) => ["general", "models", "mcp", "android"].includes(row.id));',
+ '// Naumi employee settings presentation v3: filter this shell view only; registrations and services stay live.\n            const rows = useSections((s) => s).filter((row) => ["general", "memory", "models", "mcp", "android"].includes(row.id));',
 ];
 const normalizePrevious=code=>previousAfters.reduce((acc,prev)=>acc.replace(prev,'const rows = useSections((s) => s);'),code);
 function transform(code){for(const [before,after] of edits){if(code.split(before).length!==2)throw Error('SETTINGS_ANCHOR_CHANGED');code=code.replace(before,after);}return code;}

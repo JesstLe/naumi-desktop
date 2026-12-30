@@ -123,6 +123,7 @@
     "harness-catalog.js",
     "harness-bridge.js",
     "harness-acp.js",
+    "harness-persistent.js",
     "harness-runners.js",
     "harnesses.js",
     "weixin-api.js",

@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {resolveCliLaunch} from './harness-catalog.js';
 import {runAcpTurn,killProcessTree} from './harness-acp.js';
+import {CodexAppServerSession,ClaudeBidiSession,PiOmpRpcSession} from './harness-persistent.js';
 import {resolveAccountModelReasoning} from './model-reasoning.js';
 
 function sessionHash(id){
@@ -692,7 +693,7 @@ async function* runGeminiTurn(opts){
 
 /** 8. Universal ACP Driver (Copilot, Kiro, FX, Muse, Antigravity, and Custom ACP Agents) */
 async function* runGenericAcpHarness(opts){
-  const {def,launch,cwd,prompt,model,remoteSessionId,permissionMode,authMode,bridgeInfo,extraArgs=[],signal}=opts;
+  const {def,launch,cwd,prompt,model,remoteSessionId,permissionMode,authMode,bridgeInfo,extraArgs=[],signal,onInteraction=null}=opts;
   const env=cleanRuntimeEnv(process.env,launch.env,authMode==='shared'&&Boolean(bridgeInfo));
   if(authMode==='shared'&&bridgeInfo){
     env.NAUMI_HARNESS_API_KEY=bridgeInfo.token;
@@ -715,15 +716,162 @@ async function* runGenericAcpHarness(opts){
     remoteSessionId,
     permissionMode,
     signal,
+    onInteraction,
   });
+}
+
+async function* runPersistentCodex(opts){
+  const {pool,sessionId,launch,cwd,prompt,model,reasoningEffort,remoteSessionId,permissionMode,authMode,bridgeInfo,extraArgs=[],signal,onInteraction=null}=opts;
+  const env=cleanRuntimeEnv(process.env,launch.env,authMode==='shared'&&Boolean(bridgeInfo));
+  if(authMode==='shared'&&bridgeInfo){
+    env.NAUMI_HARNESS_API_KEY=bridgeInfo.token;
+    env.OPENAI_API_KEY=bridgeInfo.token;
+    env.OPENAI_BASE_URL=`${bridgeInfo.baseUrl}/v1`;
+  }
+  const fp=JSON.stringify([cwd,authMode,bridgeInfo?.baseUrl||'',permissionMode,launch.resolvedPath,extraArgs]);
+  const rt=pool
+    ?pool.getOrCreate(sessionId,'codex',fp,()=>new CodexAppServerSession({launch,cwd,env,extraArgs,authMode,bridgeInfo,permissionMode}))
+    :new CodexAppServerSession({launch,cwd,env,extraArgs,authMode,bridgeInfo,permissionMode});
+  pool?.markActive(sessionId,rt);
+  let yieldedAny=false;
+  try{
+    for await(const ev of rt.runTurn({prompt,model,reasoningEffort,permissionMode,remoteSessionId,signal,onInteraction})){
+      yieldedAny=true;
+      yield ev;
+    }
+  }catch(err){
+    if(!yieldedAny&&!signal?.aborted&&/timed out|not supported|unknown command|ENOENT/i.test(String(err?.message||err))){
+      // Fallback to codex exec --json if older binary lacks app-server
+      rt.close();
+      yield* runCodexTurn(opts);
+      return;
+    }
+    throw err;
+  }finally{
+    pool?.clearActive(sessionId,rt);
+    if(!pool)rt.close();
+  }
+}
+
+async function* runPersistentClaude(opts){
+  const {pool,sessionId,launch,cwd,prompt,model,reasoningEffort,remoteSessionId,permissionMode,authMode,bridgeInfo,runtimeRoot,extraArgs=[],signal,onInteraction=null}=opts;
+  const env=cleanRuntimeEnv(process.env,launch.env,authMode==='shared'&&Boolean(bridgeInfo));
+  let wireModel=model;
+  if(authMode==='shared'&&bridgeInfo){
+    const cfgDir=await ensureClaudeConfigDir(runtimeRoot,sessionId);
+    env.CLAUDE_CONFIG_DIR=cfgDir;
+    delete env.ANTHROPIC_AUTH_TOKEN;
+    wireModel=model&&/^claude-(?:sonnet|opus|haiku)-4-(?:[6-9]|\d{2})/i.test(model)?model:'claude-sonnet-4-6';
+    env.ANTHROPIC_BASE_URL=model
+      ?`${bridgeInfo.baseUrl}/m/${encodeURIComponent(model)}`
+      :bridgeInfo.baseUrl;
+    env.ANTHROPIC_API_KEY=bridgeInfo.token;
+    env.ANTHROPIC_MODEL=wireModel;
+    env.ANTHROPIC_DEFAULT_SONNET_MODEL=wireModel;
+    env.ANTHROPIC_DEFAULT_OPUS_MODEL=wireModel;
+    env.ANTHROPIC_DEFAULT_HAIKU_MODEL=wireModel;
+    env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC='1';
+    env.DISABLE_TELEMETRY='1';
+  }
+  const fp=JSON.stringify([cwd,authMode,bridgeInfo?.baseUrl||'',permissionMode,wireModel,reasoningEffort,launch.resolvedPath,extraArgs]);
+  const rt=pool
+    ?pool.getOrCreate(sessionId,'claude',fp,()=>new ClaudeBidiSession({launch,cwd,env,model:wireModel,reasoningEffort,remoteSessionId,permissionMode,extraArgs}))
+    :new ClaudeBidiSession({launch,cwd,env,model:wireModel,reasoningEffort,remoteSessionId,permissionMode,extraArgs});
+  pool?.markActive(sessionId,rt);
+  try{
+    yield* rt.runTurn({prompt,signal,onInteraction});
+  }finally{
+    pool?.clearActive(sessionId,rt);
+    if(!pool)rt.close();
+  }
+}
+
+async function* runPersistentPi(opts){
+  const {pool,sessionId,launch,cwd,prompt,model,reasoningEffort,remoteSessionId,permissionMode,authMode,bridgeInfo,runtimeRoot,extraArgs=[],signal,onInteraction=null}=opts;
+  const env=cleanRuntimeEnv(process.env,launch.env,authMode==='shared'&&Boolean(bridgeInfo));
+  const effectiveModel=model||'default';
+  const args=['--mode','rpc'];
+  if(authMode==='shared'&&bridgeInfo){
+    const {agentDir,sessionDir}=await ensurePiConfigDir(runtimeRoot,sessionId,bridgeInfo,effectiveModel);
+    env.NAUMI_HARNESS_API_KEY=bridgeInfo.token;
+    env.PI_OFFLINE='1';
+    args.push('--agent-dir',agentDir,'--session-dir',sessionDir,'--provider','naumi-shared','--model',effectiveModel);
+  }else if(model){
+    args.push('--model',model);
+  }
+  if(typeof reasoningEffort==='string'&&['off','minimal','low','medium','high','xhigh','max'].includes(reasoningEffort)){
+    args.push('--thinking',reasoningEffort);
+  }
+  const piSessionKey=remoteSessionId||`naumi-${sessionHash(sessionId)}`;
+  args.push('--session-id',piSessionKey);
+  if(permissionMode==='plan')args.push('--tools','read,grep,find,ls');
+  else args.push('--approve');
+  if(extraArgs.length)args.push(...extraArgs);
+
+  const fp=JSON.stringify([cwd,authMode,bridgeInfo?.baseUrl||'',permissionMode,authMode==='shared'?effectiveModel:'',launch.resolvedPath,extraArgs]);
+  const rt=pool
+    ?pool.getOrCreate(sessionId,'pi',fp,()=>new PiOmpRpcSession({kind:'pi',launch,cwd,env,args,permissionMode}))
+    :new PiOmpRpcSession({kind:'pi',launch,cwd,env,args,permissionMode});
+  pool?.markActive(sessionId,rt);
+  yield {type:'session',remoteSessionId:piSessionKey};
+  try{
+    yield* rt.runTurn({prompt,model:authMode==='shared'?`naumi-shared/${effectiveModel}`:model,reasoningEffort,permissionMode,signal,onInteraction});
+  }finally{
+    pool?.clearActive(sessionId,rt);
+    if(!pool)rt.close();
+  }
+}
+
+async function* runPersistentOmp(opts){
+  const {pool,sessionId,launch,cwd,prompt,model,reasoningEffort,remoteSessionId,permissionMode,authMode,bridgeInfo,runtimeRoot,extraArgs=[],signal,onInteraction=null}=opts;
+  const env=cleanRuntimeEnv(process.env,launch.env,authMode==='shared'&&Boolean(bridgeInfo));
+  const effectiveModel=model||'default';
+  const args=['--mode','rpc','--cwd',cwd,'--no-pty','--no-title'];
+  if(authMode==='shared'&&bridgeInfo){
+    const {agentDir,sessionDir}=await ensureOmpConfigDir(runtimeRoot,sessionId,bridgeInfo,effectiveModel);
+    env.PI_CODING_AGENT_DIR=agentDir;
+    env.NAUMI_HARNESS_API_KEY=bridgeInfo.token;
+    env.OPENAI_API_KEY=bridgeInfo.token;
+    env.OPENAI_BASE_URL=`${bridgeInfo.baseUrl}/v1`;
+    args.push('--session-dir',sessionDir,'--provider','naumi-shared','--model',`naumi-shared/${effectiveModel}`);
+  }else if(model){
+    args.push('--model',model);
+  }
+  if(typeof reasoningEffort==='string'&&['off','minimal','low','medium','high','xhigh','max','auto'].includes(reasoningEffort)){
+    args.push(`--thinking=${reasoningEffort}`);
+  }
+  if(remoteSessionId)args.push('--resume',remoteSessionId);
+  if(permissionMode==='bypass'){
+    args.push('--approval-mode','yolo');
+  }else if(permissionMode==='plan'){
+    args.push('--tools','read,grep,glob');
+  }else if(permissionMode==='supervised'){
+    args.push('--approval-mode','always-ask');
+  }else{
+    args.push('--approval-mode','write');
+  }
+  if(extraArgs.length)args.push(...extraArgs);
+
+  const fp=JSON.stringify([cwd,authMode,bridgeInfo?.baseUrl||'',permissionMode,authMode==='shared'?effectiveModel:'',launch.resolvedPath,extraArgs]);
+  const rt=pool
+    ?pool.getOrCreate(sessionId,'omp',fp,()=>new PiOmpRpcSession({kind:'omp',launch,cwd,env,args,permissionMode}))
+    :new PiOmpRpcSession({kind:'omp',launch,cwd,env,args,permissionMode});
+  pool?.markActive(sessionId,rt);
+  try{
+    yield* rt.runTurn({prompt,model:authMode==='shared'?`naumi-shared/${effectiveModel}`:model,reasoningEffort,permissionMode,signal,onInteraction});
+  }finally{
+    pool?.clearActive(sessionId,rt);
+    if(!pool)rt.close();
+  }
 }
 
 /**
  * Unified dispatcher: resolves binary launch spec and runs the selected harness turn,
- * yielding normalized `{ type: 'session' | 'reasoning' | 'tool' | 'text' | 'usage', ... }` events.
+ * using persistent bidirectional runtimes for Codex / Claude / Pi / OMP (with interactive approval & steer)
+ * and structured JSONL/ACP drivers for OpenCode / Cursor / Gemini / ACP agents.
  */
 export async function* runExternalHarnessTurn(options){
-  const {def,binaryOverride='',env=process.env}=options;
+  const {def,binaryOverride='',env=process.env,preferPersistent=true}=options;
   const candidates=binaryOverride?.trim()?[binaryOverride.trim()]:(def.commands??[]);
   let launch=null;
   for(const cand of candidates){
@@ -735,10 +883,18 @@ export async function* runExternalHarnessTurn(options){
   }
   const ctx={...options,launch};
   switch(def.id){
-    case 'claude':yield* runClaudeTurn(ctx);return;
-    case 'codex':yield* runCodexTurn(ctx);return;
-    case 'pi':yield* runPiTurn(ctx);return;
-    case 'omp':yield* runOmpTurn(ctx);return;
+    case 'claude':
+      if(preferPersistent){yield* runPersistentClaude(ctx);return;}
+      yield* runClaudeTurn(ctx);return;
+    case 'codex':
+      if(preferPersistent){yield* runPersistentCodex(ctx);return;}
+      yield* runCodexTurn(ctx);return;
+    case 'pi':
+      if(preferPersistent){yield* runPersistentPi(ctx);return;}
+      yield* runPiTurn(ctx);return;
+    case 'omp':
+      if(preferPersistent){yield* runPersistentOmp(ctx);return;}
+      yield* runOmpTurn(ctx);return;
     case 'opencode':yield* runOpenCodeTurn(ctx);return;
     case 'cursor':yield* runCursorTurn(ctx);return;
     case 'gemini':yield* runGeminiTurn(ctx);return;
