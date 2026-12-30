@@ -14,12 +14,12 @@ export function groupMentionBots(room,bots,query=''){
  return bots.filter(b=>b.status==='active'&&members.has(b.id)&&b.name.toLocaleLowerCase().includes(q));
 }
 /** Owns only group-provider configuration; native inputTriggers owns the menu. */
-export function createGroupMentions(React,{roomFor,bots,subscribe=()=>()=>{},Avatar=createBotAvatar(React)}){
+export function createGroupMentions(React,{roomFor,bots,subscribe=()=>()=>{},subscribeRoom=()=>()=>{},Avatar=createBotAvatar(React)}){
  const scopes=new Map(),icons=new Map();
  const current=sessionId=>{const bound=scopes.get(sessionId);return bound?{bound,room:roomFor(bound.roomId)}:null;};
  function MentionToken({reference,data}){
-  const roster=React.useSyncExternalStore(subscribe,bots,bots),bot=roster.find(b=>b.id===data.botId),name=bot?.name??reference.label,look=botAppearance(bot??{id:data.botId}),color=BOT_PALETTES.find(p=>p.id===look.palette).color;
-  return React.createElement('span',{className:'nbc-agent-token','data-agent-id':data.botId,'data-mention-text':(data.prefixSpace?' ':'')+'@'+name,'data-invalid':reference.invalid||!bot||bot.status!=='active'||undefined,title:name,style:{'--nbc-agent-color':color}},bot&&React.createElement(Avatar,{bot,staticPreview:true,className:'nbc-token-avatar'}),React.createElement('span',{className:'nbc-agent-token-label'},'@'+name));
+  const roster=React.useSyncExternalStore(subscribe,bots,bots),room=React.useSyncExternalStore(subscribeRoom,()=>roomFor(data.roomId),()=>roomFor(data.roomId)),inRoom=!room||room.members.some(m=>m.botId===data.botId),bot=roster.find(b=>b.id===data.botId),name=bot?.name??reference.label,look=botAppearance(bot??{id:data.botId}),color=BOT_PALETTES.find(p=>p.id===look.palette).color;
+  return React.createElement('span',{className:'nbc-agent-token','data-agent-id':data.botId,'data-mention-text':(data.prefixSpace?' ':'')+'@'+name,'data-invalid':reference.invalid||!inRoom||!bot||bot.status!=='active'||undefined,title:name,style:{'--nbc-agent-color':color}},bot&&React.createElement(Avatar,{bot,staticPreview:true,className:'nbc-token-avatar'}),React.createElement('span',{className:'nbc-agent-token-label'},'@'+name));
  }
  const source={name:AGENT_SOURCE,trigger:'@',order:-100,showGroupTitle:false,
   async candidates(session,req){if(req.signal.aborted)return [];const state=current(session.sessionId);if(!state||req.quoted)return [];

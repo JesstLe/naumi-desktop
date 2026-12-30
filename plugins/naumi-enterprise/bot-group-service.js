@@ -35,12 +35,13 @@ export function mentionedBots(text, bots) {
 }
 
 export class BotGroupService {
-  constructor({directory, store, getTasks, onError=()=>{}, concurrency=4}) {
-    Object.assign(this, {directory, store, getTasks, onError, concurrency});
+  constructor({directory, store, getTasks, getAgents=()=>null, getWorkspaceRegistry=()=>null, onError=()=>{}, concurrency=4}) {
+    Object.assign(this, {directory, store, getTasks, getAgents, getWorkspaceRegistry, onError, concurrency});
     this.closed = false;
     this.recovery = true;
     this.running = null;
     this.again = false;
+    this.roomLocks = new Set();
   }
   alignPrimary(){const id=this.directory.primary?.()?.id;if(id&&id!==this.appliedPrimary){this.store.adoptPrimary(id);this.appliedPrimary=id;}}
 
@@ -61,6 +62,59 @@ export class BotGroupService {
     this.alignPrimary();
     const active=new Set(this.directory.list().bots.filter(bot=>bot.status==='active').map(bot=>bot.id));
     return this.store.addMembers(input,(room,ids)=>{if(ids.some(id=>!active.has(id)))fail('BOT_GROUP_MEMBER_UNAVAILABLE');if(new Set(room.members.map(m=>m.botId)).size+ids.filter(id=>!room.members.some(m=>m.botId===id)).length>12)fail('BOT_GROUP_MEMBER_LIMIT');});
+  }
+
+  async removeMember(input){
+    this.alignPrimary();
+    if(this.roomLocks.has(input.roomId))fail('BOT_GROUP_MEMBER_BUSY');
+    this.roomLocks.add(input.roomId);
+    let outcome;
+    try{
+      await this.getTasks()?.store?.tail;
+      outcome=this.store.removeMember(input,(room,target)=>{
+        const primary=this.directory.primary?.();
+        if(primary&&primary.id===target.botId)fail('BOT_GROUP_PRIMARY_MEMBER_REQUIRED');
+        if(room.members.length<=2)fail('BOT_GROUP_MIN_MEMBERS');
+        const {tasks}=this.roomTasks(room);
+        if(tasks.some(t=>['queued','starting','running','waiting'].includes(t.status)&&(t.sourceSessionId===target.sessionId||t.targetBotId===target.botId))){
+          fail('BOT_GROUP_MEMBER_BUSY');
+        }
+        const runtime=this.getTasks()?.runtime,agents=this.getAgents?.();
+        if(runtime?.isRunning?.(target.sessionId)===true||agents?.get?.(target.sessionId)?.status==='running'){
+          fail('BOT_GROUP_MEMBER_BUSY');
+        }
+      });
+    }finally{this.roomLocks.delete(input.roomId);}
+    if(!outcome.replayed&&outcome.removed?.sessionId){
+      const registry=this.getWorkspaceRegistry?.();
+      if(registry?.archiveSession)await Promise.resolve(registry.archiveSession(outcome.removed.sessionId)).catch(()=>{});
+    }
+    return outcome.room;
+  }
+
+  async dissolve(input){
+    this.alignPrimary();
+    if(this.roomLocks.has(input.roomId))fail('BOT_GROUP_BUSY');
+    this.roomLocks.add(input.roomId);
+    let outcome;
+    try{
+      await this.getTasks()?.store?.tail;
+      outcome=this.store.dissolve(input,(room,allMembers)=>{
+        const {tasks}=this.roomTasks(room);
+        if(tasks.some(t=>['queued','starting','running','waiting'].includes(t.status)))fail('BOT_GROUP_BUSY');
+        const runtime=this.getTasks()?.runtime,agents=this.getAgents?.();
+        if(allMembers.some(m=>runtime?.isRunning?.(m.sessionId)===true||agents?.get?.(m.sessionId)?.status==='running')){
+          fail('BOT_GROUP_BUSY');
+        }
+      });
+    }finally{this.roomLocks.delete(input.roomId);}
+    if(!outcome.replayed&&outcome.sessionIds?.length){
+      const registry=this.getWorkspaceRegistry?.();
+      if(registry?.archiveSession){
+        for(const sid of outcome.sessionIds)await Promise.resolve(registry.archiveSession(sid)).catch(()=>{});
+      }
+    }
+    return {dissolved:true,roomId:outcome.roomId,name:outcome.name};
   }
 
   post(input) {
@@ -125,7 +179,8 @@ export class BotGroupService {
   }
 
   roomTasks(room){
-    const sessions=new Set(room.members.map(m=>m.sessionId)),doc=this.getTasks()?.store.read()??{};
+    const all=this.store.allMembers?this.store.allMembers(room.id):room.members;
+    const sessions=new Set(all.map(m=>m.sessionId)),doc=this.getTasks()?.store.read()??{};
     return {tasks:(doc.tasks??[]).filter(t=>sessions.has(t.sourceSessionId)),outbox:doc.outbox??[]};
   }
 
@@ -156,6 +211,7 @@ export class BotGroupService {
     const member = this.store.member(sessionId);
     if (!member) return '';
     const room = this.store.room(member.roomId);
+    if (!room || !room.members.some(m => m.sessionId === sessionId)) return '';
     const catalog = this.directory.list().bots;
     const members = room.members.map(({botId}) => catalog.find(bot => bot.id === botId && bot.status === 'active'))
       .filter(Boolean).map(({id,name}) => ({id,name}));
@@ -216,7 +272,9 @@ export class BotGroupService {
   async start(runtime, row) {
     try {
       const bot = this.directory.forSession(row.sessionId);
-      if (!bot || bot.id !== row.botId || bot.status !== 'active') fail('BOT_GROUP_MEMBER_UNAVAILABLE');
+      const member = this.store.member(row.sessionId);
+      const activeMember = member && this.store.room(member.roomId)?.members.some(m => m.sessionId === row.sessionId);
+      if (!bot || bot.id !== row.botId || bot.status !== 'active' || !activeMember) fail('BOT_GROUP_MEMBER_UNAVAILABLE');
       const exists = await runtime.snapshot(row.sessionId);
       if (!exists) await runtime.ensure(row.sessionId, {create:true,cwd:bot.cwd,profile:await runtime.profile(bot)});
       if (this.closed) return;
