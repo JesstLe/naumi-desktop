@@ -1,16 +1,16 @@
 import {taskLabel,taskActivity} from './bot-task-model.js';
 import {botCatalog} from './bot-sidebar-model.js';
 import {createGroupMentions} from './bot-mentions.js';
-import {primaryBot} from './primary-bot.js';
+import {primaryBot,enterBotMode} from './primary-bot.js';
 import {createBotAvatar} from './bot-avatar.js';
 import {createChatMarkdown} from './bot-chat-markdown.js';
 import {createGroupNextReplyDock} from './next-reply.js';
-import {groupCatalog,groupRequest,groupError,roomDraft,watchGroupReplies,roomWorking,groupTimeline,groupInterruptTargets,groupWorkMembers} from './bot-chat-model.js';
+import {DISSOLVE_GROUP_EVENT,groupCatalog,groupRequest,groupError,roomDraft,watchGroupReplies,roomWorking,groupTimeline,groupInterruptTargets,groupWorkMembers} from './bot-chat-model.js';
 import {openSessionInSideChat} from './side-chat-model.js';
 
 export function createBotGroupsPage(ctx,React){
  const h=React.createElement,{useEffect,useState,useRef,useSyncExternalStore}=React,groups=groupCatalog(),catalog=botCatalog(),Avatar=createBotAvatar(React),Markdown=createChatMarkdown(React),GroupNextReplyDock=createGroupNextReplyDock(ctx,React),platformPreview=globalThis.naumiDesktop?.platformPreview===true;
- const mentionProvider=createGroupMentions(React,{roomFor:id=>groups.getSnapshot().rooms.find(r=>r.id===id),bots:()=>catalog.getSnapshot().bots,subscribe:catalog.subscribe});
+ const mentionProvider=createGroupMentions(React,{roomFor:id=>groups.getSnapshot().rooms.find(r=>r.id===id),bots:()=>catalog.getSnapshot().bots,subscribe:catalog.subscribe,subscribeRoom:groups.subscribe});
  ctx.inject(['inputTriggers'],scope=>scope.effect(()=>scope.inputTriggers.registerSource(mentionProvider.source)));
  const icon=(kind,size=18)=>h('svg',{width:size,height:size,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.6,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true},h('path',{d:{edit:'m16 3 5 5-12 12-6 1 1-6Z M14 5l5 5',send:'m5 12 7-7 7 7 M12 5v14',users:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M16 3a4 4 0 0 1 0 8 M22 21v-2a4 4 0 0 0-3-3.9 M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0',files:'M14 3H6v18h12V7z M14 3v5h5 M9 12h6 M9 16h6',close:'m6 6 12 12 M18 6 6 18',at:'M16 8v6a2 2 0 0 0 4 0v-2a8 8 0 1 0-3 6 M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0'}[kind]??'M5 12h14'}));
  const action=(label,onClick,kind,props={})=>h('button',{type:'button',className:'nbc-icon','aria-label':label,title:label,onClick,...props},icon(kind));
@@ -40,6 +40,62 @@ export function createBotGroupsPage(ctx,React){
   return bySession.size?h('div',{className:'nbc-native-files'},[...bySession].map(([sessionId,rows])=>h(NativeFiles,{key:sessionId,sessionId,files:rows,native,taskId}))):null;
  }
  function TaskDrawer({tasks,bots,onClose,onSelect,native}){return h('aside',{className:'nbc-drawer','aria-label':'任务与文件'},h('header',null,h('h3',null,'任务与文件'),action('关闭任务',onClose,'close')),tasks.length?tasks.map(t=>h('article',{key:t.id},h('strong',null,t.subject),h('div',{className:'nbc-task-meta'},bots.find(b=>b.id===t.targetBotId)?.name,' · ',taskLabel(t)),t.result&&h(Markdown,{text:t.result}),h(Files,{files:t.files,native,taskId:t.id}),h('div',{className:'nbc-task-actions'},h('button',{type:'button',onClick:e=>openSession(t.targetSessionId,e)},'打开任务'),h('button',{type:'button',onClick:()=>openSide(t.targetSessionId),'aria-label':'在右侧并列打开任务 '+t.subject,title:'在右侧并列打开，不离开当前群聊'},'并列'),['queued','starting','running','waiting','completed'].includes(t.status)&&h('button',{type:'button',onClick:()=>onSelect(t)},'调整要求'),t.handoff&&h('button',{type:'button',onClick:e=>openSession(t.handoff.sessionId,e)},'上游任务')))):h('div',{className:'nbc-empty-small'},'暂无任务'));}
+ function MembersDrawer({room,bots,primaryId,onClose,onMemberRemoved}){
+  const [confirming,setConfirming]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+  const opRef=useRef(null),flight=useRef(false),alive=useRef(true),cancelBtn=useRef(null),triggers=useRef(new Map());
+  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
+  useEffect(()=>{if(!notice)return;const timer=setTimeout(()=>{if(alive.current)setNotice('');},3000);return()=>clearTimeout(timer);},[notice]);
+  useEffect(()=>{if(confirming)requestAnimationFrame(()=>{if(alive.current)cancelBtn.current?.focus({preventScroll:true});});},[confirming]);
+  useEffect(()=>{if(confirming&&!room.members.some(m=>m.botId===confirming)){setConfirming(null);opRef.current=null;}},[room.members,confirming]);
+  const label=id=>bots.find(b=>b.id===id)?.name??'已归档成员';
+  const closeConfirm=(restore=true)=>{const prev=confirming;setConfirming(null);opRef.current=null;setError('');if(restore&&prev)requestAnimationFrame(()=>{if(alive.current)triggers.current.get(prev)?.focus({preventScroll:true});});};
+  const confirmRemove=async member=>{
+   if(flight.current)return;
+   flight.current=true;setBusy(true);setError('');
+   if(opRef.current?.botId!==member.botId)opRef.current={botId:member.botId,id:crypto.randomUUID()};
+   const memberName=label(member.botId);
+   try{
+    const updated=await groupRequest(undefined,{body:{action:'remove-member',operationId:opRef.current.id,roomId:room.id,botId:member.botId}});
+    opRef.current=null;
+    groups.updated(updated);
+    void Promise.resolve((ctx.get?.('sessions')??ctx.sessions)?.refresh?.()).catch(()=>{});
+    onMemberRemoved?.(member.botId,updated);
+    if(alive.current){setConfirming(null);setNotice(`已将「${memberName}」移出群聊`);}
+   }catch(e){
+    if(alive.current){
+     setError(groupError(e));
+     if(e.status===404||e.message==='BOT_GROUP_NOT_FOUND')groups.dissolved(room.id);
+    }
+   }finally{flight.current=false;if(alive.current)setBusy(false);}
+  };
+  return h('aside',{className:'nbc-drawer nbc-members-drawer','aria-label':'群成员'},
+   h('header',null,h('h3',null,'群成员',h('span',{className:'nbc-drawer-count'},room.members.length)),action('关闭成员',onClose,'close',{disabled:busy})),
+   notice&&h('div',{className:'nbc-drawer-notice',role:'status','aria-live':'polite'},notice),
+   error&&h('div',{className:'nbc-error',role:'alert'},error),
+   h('div',{className:'nbc-members-list'},room.members.map(m=>{
+    const b=bots.find(x=>x.id===m.botId),name=label(m.botId),isPrimary=!!primaryId&&m.botId===primaryId,isDefault=m.botId===room.defaultBotId,canRemove=!isPrimary&&room.members.length>2,isConfirming=confirming===m.botId;
+    const badge=isPrimary?'主 Bot':isDefault?'默认接话':b?.status==='archived'?'已归档':null;
+    return h('div',{key:m.botId,className:'nbc-person-item','data-member-bot':m.botId,'data-confirming':isConfirming||undefined},
+     h('div',{className:'nbc-person'},
+      b?h(Avatar,{bot:b,staticPreview:true}):h('span',{className:'nbc-person-fallback','aria-hidden':true},icon('users',16)),
+      h('div',{className:'nbc-person-info'},h('strong',null,name),badge&&h('span',{className:'nbc-person-badge'},badge)),
+      !isPrimary&&h('button',{ref:el=>{if(el)triggers.current.set(m.botId,el);else triggers.current.delete(m.botId);},type:'button',className:'nbc-person-remove',disabled:busy||!canRemove,'aria-label':'将 '+name+' 移出群聊','aria-expanded':isConfirming,title:canRemove?'移出群聊':'群聊至少需要保留 2 位成员',onClick:()=>{setError('');opRef.current=null;setConfirming(isConfirming?null:m.botId);}},'移出')
+     ),
+     isConfirming&&h('div',{className:'nbc-person-confirm',role:'group','aria-label':'确认将 '+name+' 移出群聊',onKeyDown:e=>{if(e.key==='Escape'&&!busy){e.preventDefault();closeConfirm(true);}}},
+      h('p',null,`将「${name}」移出群聊？历史消息会保留。`),
+      h('div',{className:'nbc-person-confirm-actions'},
+       h('button',{ref:cancelBtn,type:'button',disabled:busy,onClick:()=>closeConfirm(true)},'取消'),
+       h('button',{type:'button',className:'nbc-danger-btn',disabled:busy,onClick:()=>confirmRemove(m)},busy?'移出中…':'确认移出')
+      )
+     )
+    );
+   })),
+   h('footer',{className:'nbc-drawer-footer'},
+    room.members.length<=2&&h('p',{className:'nbc-drawer-hint'},'群聊至少需要保留 2 位成员'),
+    h('button',{type:'button',className:'nbc-dissolve-btn',disabled:busy,onClick:()=>window.dispatchEvent(new CustomEvent(DISSOLVE_GROUP_EVENT,{detail:{room,active:true}}))},'解散群聊')
+   )
+  );
+ }
  function CreateRoom({bots,primary,onCancel}){
   const [name,setName]=useState(''),[members,setMembers]=useState(()=>primary?[primary.id]:[]),[manager,setManager]=useState(''),[pending,setPending]=useState(false),[error,setError]=useState('');const operation=useRef(null),ref=useRef(null),prior=useRef(document.activeElement),alive=useRef(true);
   useEffect(()=>{alive.current=true;ref.current?.querySelector('input')?.focus();return()=>{alive.current=false;if(prior.current?.isConnected)prior.current.focus();};},[]);
@@ -92,12 +148,12 @@ export function createBotGroupsPage(ctx,React){
   },[room.id]);
   return h('div',{className:'nbc-native-dock','data-native-composer':binding?.sessionId??'loading'},workStatus,error?h('div',{className:'nbc-error',role:'alert'},error):binding&&native?.SessionProvider?h(React.Fragment,null,!platformPreview&&h(GroupNextReplyDock,{roomId:room.id,sessionId:binding.sessionId,busy,settleSignal}),h(native.SessionProvider,{session:binding.reference},native.renderFactorySlot('naumi.group.composer',{groupBusy:busy,placeholder:'发送消息，@ 提及成员',accessory}))):h('div',{className:'nbc-loading',role:'status'},'载入输入区…'));
  }
- function Conversation({room,bots,native}){
+ function Conversation({room,bots,primaryId,native}){
   const [data,setData]=useState(null),[older,setOlder]=useState([]),[end,setEnd]=useState(false),[loadingOlder,setLoadingOlder]=useState(false),[draft,setDraft]=useState(()=>roomDraft(room.id)),[error,setError]=useState(''),[readError,setReadError]=useState(''),[sending,setSending]=useState(false),[drawer,setDrawer]=useState(null),[live,setLive]=useState({});
   const refresh=useRef(null),timeline=useRef(null),follow=useRef(true),alive=useRef(true),initial=useRef(true),flight=useRef(false),reader=useRef(null),submissionRef=useRef(null);const label=id=>bots.find(b=>b.id===id)?.name??'已归档成员';
   const update=value=>{const next={...value,submission:undefined};roomDraft(room.id,next);setDraft(next);submissionRef.current=null;setError('');};
   useEffect(()=>{alive.current=true;const controller=new AbortController();let pending=false;
-   const load=async()=>{if(pending||controller.signal.aborted)return;pending=true;try{const next=await groupRequest('/naumi/bot-groups?roomId='+encodeURIComponent(room.id),{signal:controller.signal});if(!controller.signal.aborted){setData(next);groups.detail(room.id,next);setReadError('');}}catch(e){if(!controller.signal.aborted){setReadError(groupError(e));if([401,403].includes(e.status)){setData(null);setLive({});void groups.refresh();}}}finally{pending=false;}};
+   const load=async()=>{if(pending||controller.signal.aborted)return;pending=true;try{const next=await groupRequest('/naumi/bot-groups?roomId='+encodeURIComponent(room.id),{signal:controller.signal});if(!controller.signal.aborted){setData(next);groups.detail(room.id,next);setReadError('');}}catch(e){if(!controller.signal.aborted){if(e.status===404||e.message==='BOT_GROUP_NOT_FOUND'){groups.dissolved(room.id);const snap=catalog.getSnapshot();if(primaryBot(snap))void enterBotMode(ctx,snap).catch(()=>{});else ctx.layout?.selectPanel?.('naumi-workbench');return;}setReadError(groupError(e));if([401,403].includes(e.status)){setData(null);setLive({});void groups.refresh();}}}finally{pending=false;}};
    refresh.current=load;void load();const timer=setInterval(()=>{if(!document.hidden)void load();},2000),focus=()=>void load();window.addEventListener('focus',focus);
    return()=>{alive.current=false;controller.abort();clearInterval(timer);window.removeEventListener('focus',focus);refresh.current=null;};
   },[room.id]);
@@ -140,12 +196,12 @@ export function createBotGroupsPage(ctx,React){
      data&&posts.length===0&&h('div',{className:'nbc-empty'},h(Faces,{members:room.members,bots}),h('h2',null,room.name)),
      posts.length>=50&&!end&&h('button',{type:'button',className:'nbc-history',onClick:loadOlder,disabled:loadingOlder},loadingOlder?'载入中…':'更早的消息'),messages)),
     drawer==='tasks'&&h(TaskDrawer,{tasks:data?.tasks??[],bots,native,onClose:()=>setDrawer(null),onSelect:selectTask}),
-    drawer==='members'&&h('aside',{className:'nbc-drawer','aria-label':'群成员'},h('header',null,h('h3',null,'群成员'),action('关闭成员',()=>setDrawer(null),'close')),room.members.map(m=>{const b=bots.find(b=>b.id===m.botId);return h('div',{key:m.botId,className:'nbc-person'},b&&h(Avatar,{bot:b,staticPreview:true}),h('strong',null,label(m.botId)),m.botId===room.defaultBotId&&h('span',null,'默认接话'));}))
+    drawer==='members'&&h(MembersDrawer,{room,bots,primaryId,onClose:()=>setDrawer(null),onMemberRemoved:botId=>{if(draft.targets.includes(botId))update({...draft,targets:draft.targets.filter(id=>id!==botId)});void refresh.current?.();}})
    ),
-   h(NativeComposer,{room,native,busy:replies.some(r=>['queued','starting','sent'].includes(r.state)),settleSignal:posts.length?`${posts.at(-1).seq}:${posts.at(-1).replies.filter(r=>r.state==='completed').map(r=>r.id+':'+(r.updatedAt??'')).join(',')}`:null,onSubmit:send,onCancel:stopReply,accessory,workStatus:h(WorkIndicator,{rows:groupWorkMembers(room,data),bots,stale:!!readError,onAll:()=>setDrawer('tasks'),onSelect:row=>{if(row.tasks.length>1)setDrawer('tasks');else{const id=row.tasks[0]?.targetSessionId??row.replies[0]?.sessionId;if(id)openSession(id);}}})})
+   h(NativeComposer,{key:room.id+':'+(room.defaultBotId??room.members[0]?.botId??''),room,native,busy:replies.some(r=>['queued','starting','sent'].includes(r.state)),settleSignal:posts.length?`${posts.at(-1).seq}:${posts.at(-1).replies.filter(r=>r.state==='completed').map(r=>r.id+':'+(r.updatedAt??'')).join(',')}`:null,onSubmit:send,onCancel:stopReply,accessory,workStatus:h(WorkIndicator,{rows:groupWorkMembers(room,data),bots,stale:!!readError,onAll:()=>setDrawer('tasks'),onSelect:row=>{if(row.tasks.length>1)setDrawer('tasks');else{const id=row.tasks[0]?.targetSessionId??row.replies[0]?.sessionId;if(id)openSession(id);}}})})
   );
  }
  return function UnifiedConversation({native}){const state=useSyncExternalStore(groups.subscribe,groups.getSnapshot,groups.getSnapshot),people=useSyncExternalStore(catalog.subscribe,catalog.getSnapshot,catalog.getSnapshot),room=state.rooms.find(r=>r.id===state.selected),bots=people.bots;
-  return h('main',{className:'nbc-surface'},room?h(Conversation,{key:room.id,room,bots,native}):h('div',{className:'nbc-empty'},state.status==='loading'?'载入中…':h('img',{src:'/naumi/assets/symbol.svg',width:56,height:56,alt:'Naumi'}),['error','forbidden'].includes(state.status)&&h('button',{type:'button',onClick:()=>groups.refresh()},'重试')),state.creating&&h(CreateRoom,{primary:primaryBot(people),bots:bots.filter(b=>b.status==='active'),onCancel:()=>{groups.select(ctx,state.selected);}}));
+  return h('main',{className:'nbc-surface'},room?h(Conversation,{key:room.id,room,bots,primaryId:people.primaryBotId??null,native}):h('div',{className:'nbc-empty'},state.status==='loading'?'载入中…':h('img',{src:'/naumi/assets/symbol.svg',width:56,height:56,alt:'Naumi'}),['error','forbidden'].includes(state.status)&&h('button',{type:'button',onClick:()=>groups.refresh()},'重试')),state.creating&&h(CreateRoom,{primary:primaryBot(people),bots:bots.filter(b=>b.status==='active'),onCancel:()=>{groups.select(ctx,state.selected);}}));
  };
 }

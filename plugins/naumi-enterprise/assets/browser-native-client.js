@@ -40,8 +40,13 @@ export function installNativeBrowserUI(ctx,React,Icon){
   function OpenButton(){return h(React.Fragment,null,h('button',{className:'naumi-browser-open','aria-label':'打开内置浏览器',title:'浏览器',onClick:()=>ctx.sidebarRight.openTab('browser')},h(Icon,{name:'link',size:16}),'浏览器'),bridge.browser?.manage&&h('button',{className:'naumi-browser-open','aria-label':'浏览器连接与账号',title:'连接现有浏览器和网站账号',onClick:()=>{const sessionId=ctx.sidebarRight.mounted.getSnapshot();if(sessionId)void bridge.browser.manage({sessionId}).catch(console.error);}},'连接'));}
   disposers.push(ctx.slots.inject('conversation.session.header.actions',()=>ctx.slots.register({name:'conversation.session.header.actions',id:'naumi-browser-open',order:79},OpenButton)));
   disposers.push(bridge.onToolRequest(request=>{
-    if(ctx.sidebarRight.mounted.getSnapshot()!==request.sessionId)return;
-    if(request.action==='open')ctx.sidebarRight.openTab('browser',{params:{url:request.url}});
+    const matched=ctx.sidebarRight.mounted.getSnapshot()===request.sessionId;
+    if(request.action==='open'){
+      if(matched)ctx.sidebarRight.openTab('browser',{params:{url:request.url}});
+      if(request.requestId&&bridge.browser?.toolOpenResult)void bridge.browser.toolOpenResult({requestId:request.requestId,accepted:matched}).catch(()=>{});
+      return;
+    }
+    if(!matched)return;
     if(request.action==='select')ctx.sidebarRight.focus(request.tabId);
   }));
   document.documentElement.dataset.naumiDesktop='true';

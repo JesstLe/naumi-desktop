@@ -3,7 +3,7 @@ import {createBotAvatar} from './bot-avatar.js';
 import {EXPERIENCE_EVENT,EXPERIENCE_ACTIONS,advancedEmployeeAccess} from './employee-experience-model.js';
 import {taskActivity,employeeTaskState,employeeTasks,receptionTarget} from './bot-task-model.js';
 import {MODE_KEY,transientDragNotice,navigationMode,botActivity,botSummary,botTone,botCatalog,currentSessionId,botSelected,createThreadVisibility,archivedBotRows} from './bot-sidebar-model.js';
-import {CHAT_PANEL,CHAT_EVENT,PIN_KEY,ORDER_KEY,pendingBotGroup,readBotOrder,writeBotOrder,reorderBotIds,groupBotIds,groupRequest,groupError,groupCatalog,conversationRows,roomPreview,roomWorking} from './bot-chat-model.js';
+import {CHAT_PANEL,CHAT_EVENT,DISSOLVE_GROUP_EVENT,PIN_KEY,ORDER_KEY,pendingBotGroup,readBotOrder,writeBotOrder,reorderBotIds,groupBotIds,groupRequest,groupError,groupCatalog,conversationRows,roomPreview,roomWorking} from './bot-chat-model.js';
 import {PRIMARY_PANEL,CREATE_BOT_EVENT,DELETE_BOT_EVENT,primaryBot,enterBotMode} from './primary-bot.js';
 import {botSectionsCatalog,partitionSidebarRows,sectionForItem,sectionErrorLabel} from './bot-sections-model.js';
 import {openSessionInSideChat} from './side-chat-model.js';
@@ -58,17 +58,63 @@ function installNavigation(ctx,React,Icon,createPortal){
   function GroupRow({row,catalog,roomState,panel,dragProps,folderPreview,sections,currentSection,onAssignSection,onCreateSectionFor}){
     const [menu,setMenu]=useState(null),menuButton=useRef(null),menuRef=useRef(null);
     useLayoutEffect(()=>{if(!menu||!menuRef.current)return;const rect=menuRef.current.getBoundingClientRect(),maxTop=Math.max(8,window.innerHeight-rect.height-8),nextTop=Math.min(menu.top,maxTop);if(Math.abs(nextTop-menu.top)>1)setMenu(v=>v?{...v,top:nextTop}:v);},[menu,sections.length]);
-    useEffect(()=>{if(!menu)return;menuRef.current?.querySelector('button')?.focus({preventScroll:true});const close=()=>setMenu(null),pointer=e=>{if(!menuRef.current?.contains(e.target)&&!menuButton.current?.contains(e.target))close();},key=e=>{if(e.key==='Escape'){e.preventDefault();close();menuButton.current?.focus({preventScroll:true});}else if(e.key==='Tab')close();};document.addEventListener('pointerdown',pointer);document.addEventListener('keydown',key);window.addEventListener('resize',close);window.addEventListener('wheel',close,{passive:true});return()=>{document.removeEventListener('pointerdown',pointer);document.removeEventListener('keydown',key);window.removeEventListener('resize',close);window.removeEventListener('wheel',close);};},[menu]);
+    useEffect(()=>{if(!menu)return;menuRef.current?.querySelector('button')?.focus({preventScroll:true});const close=()=>setMenu(null),pointer=e=>{if(!menuRef.current?.contains(e.target)&&!menuButton.current?.contains(e.target))close();},key=e=>{if(e.key==='Escape'){e.preventDefault();close();menuButton.current?.focus({preventScroll:true});}else if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){const buttons=[...menuRef.current.querySelectorAll('button')],index=buttons.indexOf(document.activeElement),next=e.key==='Home'?0:e.key==='End'?buttons.length-1:(index+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;e.preventDefault();buttons[next]?.focus({preventScroll:true});}else if(e.key==='Tab')close();};document.addEventListener('pointerdown',pointer);document.addEventListener('keydown',key);window.addEventListener('resize',close);window.addEventListener('wheel',close,{passive:true});return()=>{document.removeEventListener('pointerdown',pointer);document.removeEventListener('keydown',key);window.removeEventListener('resize',close);window.removeEventListener('wheel',close);};},[menu]);
     return h('div',{className:'naumi-bot-entry naumi-group-entry',...dragProps,'data-group-id':row.id,'data-selected':panel===CHAT_PANEL&&roomState.selected===row.id,'data-bot-state':roomWorking(roomState.details[row.id])?'running':'idle'},
       h('button',{type:'button',className:'naumi-bot-open',onClick:()=>groups.select(ctx,row.id),'aria-label':row.name,title:row.name},h('span',{className:'naumi-group-avatar','aria-hidden':true},row.room.members.slice(0,4).map(m=>{const bot=catalog.bots.find(b=>b.id===m.botId);return bot?h(Avatar,{key:m.botId,bot,staticPreview:true}):null;})),h('span',{className:'naumi-bot-caption'},h('strong',null,row.name),h('span',null,roomPreview(row.room,catalog.bots,roomState.details[row.id]))),roomWorking(roomState.details[row.id])&&h('span',{className:'naumi-bot-state','aria-label':'正在协作'})),
-      h('button',{ref:menuButton,type:'button',className:'naumi-bot-menu-toggle naumi-group-menu-toggle','aria-label':row.name+'分组设置','aria-haspopup':'menu','aria-expanded':!!menu,onClick:e=>{e.stopPropagation();const r=e.currentTarget.getBoundingClientRect();setMenu(v=>v?null:{left:Math.max(8,Math.min(window.innerWidth-205,r.left)),top:Math.max(8,Math.min(window.innerHeight-240,r.bottom+5))});}},'⋯'),
+      h('button',{ref:menuButton,type:'button',className:'naumi-bot-menu-toggle naumi-group-menu-toggle','aria-label':row.name+'操作','aria-haspopup':'menu','aria-expanded':!!menu,onClick:e=>{e.stopPropagation();const r=e.currentTarget.getBoundingClientRect();setMenu(v=>v?null:{left:Math.max(8,Math.min(window.innerWidth-205,r.left)),top:Math.max(8,r.bottom+5)});}},'⋯'),
       folderPreview,
-      menu&&createPortal(h('div',{ref:menuRef,className:'nx-bot-menu',role:'menu','aria-label':row.name+'移动到分组',style:menu},
+      menu&&createPortal(h('div',{ref:menuRef,className:'nx-bot-menu',role:'menu','aria-label':row.name+'操作',style:menu},
         h('div',{className:'naumi-menu-heading'},'移动到分组'),
         sections.map(sec=>h('button',{type:'button',key:sec.id,role:'menuitem',className:'naumi-menu-section-item',onClick:()=>{setMenu(null);if(currentSection?.id!==sec.id)onAssignSection?.(sec.id,{roomIds:[row.id]});}},h('span',null,sec.name),currentSection?.id===sec.id&&h('span',{className:'naumi-menu-check','aria-label':'当前分组'},'✓'))),
         currentSection&&h('button',{type:'button',role:'menuitem',className:'naumi-menu-muted',onClick:()=>{setMenu(null);onAssignSection?.(null,{roomIds:[row.id]});}},'移出当前分组'),
-        h('button',{type:'button',role:'menuitem',className:'naumi-menu-create-sec',onClick:()=>{setMenu(null);onCreateSectionFor?.({roomIds:[row.id]});}},'新建分组…')
+        h('button',{type:'button',role:'menuitem',className:'naumi-menu-create-sec',onClick:()=>{setMenu(null);onCreateSectionFor?.({roomIds:[row.id]});}},'新建分组…'),
+        h('button',{type:'button',role:'menuitem','data-danger':'true',onClick:()=>{setMenu(null);window.dispatchEvent(new CustomEvent(DISSOLVE_GROUP_EVENT,{detail:{room:row.room,active:panel===CHAT_PANEL&&roomState.selected===row.id}}));}},'解散群聊')
       ),document.body));
+  }
+  function DissolveGroupDialog({room,active=false,bots,sections,onDissolved,onClose}){
+    const liveRooms=useSyncExternalStore(groups.subscribe,groups.getSnapshot,groups.getSnapshot);
+    const current=liveRooms.rooms.find(r=>r.id===room.id)??room,gone=liveRooms.status==='ready'&&!liveRooms.rooms.some(r=>r.id===room.id);
+    const [busy,setBusy]=useState(false),[error,setError]=useState('');
+    const dialog=useRef(null),cancelBtn=useRef(null),opId=useRef(null),flight=useRef(false),alive=useRef(true),prior=useRef(document.activeElement);
+    useEffect(()=>{alive.current=true;cancelBtn.current?.focus({preventScroll:true});return()=>{alive.current=false;if(prior.current?.isConnected)prior.current.focus({preventScroll:true});};},[]);
+    const memberNames=(current.members??[]).map(m=>bots.find(b=>b.id===m.botId)?.name??'已归档成员');
+    const summaryText=`${current.members?.length??0} 位成员`+(memberNames.length?' · '+memberNames.slice(0,4).join('、')+(memberNames.length>4?' 等':''):'');
+    const confirm=async()=>{
+      if(flight.current||gone)return;
+      flight.current=true;setBusy(true);setError('');
+      opId.current??=crypto.randomUUID();
+      try{
+        await groupRequest(undefined,{body:{action:'dissolve',operationId:opId.current,roomId:current.id,expectedName:current.name}});
+        groups.dissolved(current.id);
+        if(sectionForItem(sections,'group',current.id))void sectionsCatalog.assign(null,{roomIds:[current.id]}).catch(()=>{});
+        await Promise.resolve((ctx.get?.('sessions')??ctx.sessions)?.refresh?.()).catch(()=>{});
+        onDissolved?.(current,active);
+        if(alive.current)onClose();
+      }catch(e){
+        if(alive.current){
+          setError(groupError(e));
+          if(e.status===404||e.message==='BOT_GROUP_NOT_FOUND'){groups.dissolved(current.id);onDissolved?.(current,active);onClose();}
+        }
+      }finally{flight.current=false;if(alive.current)setBusy(false);}
+    };
+    const keys=e=>{
+      if(e.key==='Escape'&&!busy){e.preventDefault();onClose();}
+      if(e.key==='Tab'&&dialog.current){
+        const list=[...dialog.current.querySelectorAll('button:not(:disabled)')],first=list[0],last=list.at(-1);
+        if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}
+        else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}
+      }
+    };
+    return createPortal(h('div',{className:'nx-backdrop',onMouseDown:e=>{if(e.target===e.currentTarget&&!busy)onClose();}},
+      h('section',{ref:dialog,className:'nx-dialog',role:'dialog','aria-modal':true,'aria-label':'解散群聊','data-dissolve-group':current.id,onKeyDown:keys},
+        h('header',null,h('div',null,h('h2',null,'解散群聊'),h('span',{className:'nx-bot'},'此操作不可撤销')),h('button',{type:'button',className:'nx-close','aria-label':'关闭解散确认',disabled:busy,onClick:onClose},'×')),
+        h('div',{className:'nx-body'},
+          h('div',{className:'nx-delete-summary'},h('span',{className:'naumi-group-avatar','aria-hidden':true},(current.members??[]).slice(0,4).map(m=>{const bot=bots.find(b=>b.id===m.botId);return bot?h(Avatar,{key:m.botId,bot,staticPreview:true}):null;})),h('div',null,h('strong',null,current.name),h('span',null,summaryText))),
+          h('p',{className:'nx-delete-note'},gone?'该群聊已解散。':'解散后将移除该群聊并清理群内消息记录，所有成员 Bot、各自的私聊记录及本地工作区文件均会保留。'),
+          error&&h('p',{className:'nbc-error',role:'alert'},error)),
+        h('footer',{className:'nx-delete-footer'},
+          h('button',{ref:cancelBtn,type:'button',disabled:busy,onClick:onClose},gone?'关闭':'取消'),
+          !gone&&h('button',{type:'button',className:'nx-danger',disabled:busy,onClick:confirm},busy?'解散中…':'确认解散')))),document.body);
   }
   function SectionHeader({block,index,total,wide,dropActive,arrived,busy,onToggle,onRename,onMoveOrder,onDelete,dropHandlers}){
     const sec=block.section;
@@ -122,7 +168,8 @@ function installNavigation(ctx,React,Icon,createPortal){
       useEffect(()=>()=>notice.current.dispose(),[]);
       const [arrived,setArrived]=useState(null);
       useEffect(()=>{if(!arrived)return;const timer=setTimeout(()=>setArrived(null),640);return()=>clearTimeout(timer);},[arrived]);
-      const [sectionDrop,setSectionDrop]=useState(null),[sectionArrived,setSectionArrived]=useState(null),[creatingSection,setCreatingSection]=useState(null),[newSectionName,setNewSectionName]=useState(''),[sectionBusy,setSectionBusy]=useState(false),[batchMenu,setBatchMenu]=useState(null),[isDraggingBot,setIsDraggingBot]=useState(false);
+      const [sectionDrop,setSectionDrop]=useState(null),[sectionArrived,setSectionArrived]=useState(null),[creatingSection,setCreatingSection]=useState(null),[newSectionName,setNewSectionName]=useState(''),[sectionBusy,setSectionBusy]=useState(false),[batchMenu,setBatchMenu]=useState(null),[isDraggingBot,setIsDraggingBot]=useState(false),[dissolving,setDissolving]=useState(null);
+      useEffect(()=>{const show=e=>{if(e.detail?.room?.id)setDissolving(e.detail);};window.addEventListener(DISSOLVE_GROUP_EVENT,show);return()=>window.removeEventListener(DISSOLVE_GROUP_EVENT,show);},[]);
       const newSecInput=useRef(null),batchBtn=useRef(null),batchMenuRef=useRef(null);
       useEffect(()=>{if(!sectionArrived)return;const timer=setTimeout(()=>setSectionArrived(null),720);return()=>clearTimeout(timer);},[sectionArrived]);
       useEffect(()=>{if(creatingSection)requestAnimationFrame(()=>newSecInput.current?.focus());},[creatingSection]);
@@ -342,7 +389,8 @@ function installNavigation(ctx,React,Icon,createPortal){
               )
             )
             :rows.map(renderRow),
-          error&&h('p',{className:'naumi-bot-error',role:'alert'},error))),surface);
+          error&&h('p',{className:'naumi-bot-error',role:'alert'},error)),
+        dissolving&&h(DissolveGroupDialog,{key:dissolving.room.id,room:dissolving.room,active:!!dissolving.active||panel===CHAT_PANEL&&roomState.selected===dissolving.room.id,bots:catalog.bots,sections:sectionState.sections,onDissolved:(room,wasActive)=>{setDragNotice(`已解散群聊「${room.name}」`);if(retry?.roomId===room.id)setRetry(null);if(wasActive){const snap=source.getSnapshot();if(primaryBot(snap))void enterBotMode(ctx,snap).catch(()=>{});else ctx.layout?.selectPanel?.('naumi-workbench');}},onClose:()=>setDissolving(null)})),surface);
   }
   // Additive overlay registration: the native workspace parent keeps sole ownership of all child slots.
   return ctx.slots.inject('shell.overlay',()=>ctx.slots.register({name:'shell.overlay',id:'naumi-navigation-modes',order:90},Navigation));
