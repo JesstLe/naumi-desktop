@@ -411,6 +411,8 @@ app.whenReady().then(async()=>{
     const targetDeviceId=typeof input?.targetDeviceId==='string'&&input.targetDeviceId.trim()?input.targetDeviceId.trim():(mpRealtime?.deviceId||undefined);
     return {ok:true,data:await middlePlatformOpenApi('POST','/api/open/desktop/remote-tasks',{targetDeviceId,prompt,source:'DESKTOP_UI'})};
    }
+   if(input?.action==='connect'||input?.action==='disconnect')trusted(e);
+   if(['colleagues','local-skills','installed-shared-skills','skill-share-preview','skill-share-send','skill-shares-inbox','skill-shares-outbox','skill-share-accept','skill-share-reject','skill-share-cancel'].includes(input?.action))trusted(e);
    if(!middlePlatform)return {ok:false,error:'MIDDLE_PLATFORM_UNAVAILABLE'};
    if(['profile','login-ready','login-preview','login-confirm'].includes(input?.action))trusted(e);
    if(input?.action==='login-ready')return {ok:true,data:!!loginTicket&&loginTicket.expires>Date.now()};
@@ -690,6 +692,20 @@ function startRealtimeIfNeeded(){
   },
   onModelsUpdated:()=>{
    void syncAccountModelsSilently('ws-models-updated');
+  },
+  onSkillShared:event=>{
+   if(window&&!window.isDestroyed())window.webContents.send('naumi:middle-platform-skill-shares',{kind:event?.kind||'received',share:event?.share||null});
+   if(event?.kind==='received'&&event?.share?.skillName&&Notification.isSupported()&&(!window||window.isDestroyed()||!window.isFocused()||window.isMinimized())){
+    try{
+     const sender=event.share.senderFlowerName||'同事';
+     const n=new Notification({title:`${sender} 分享了新技能`,body:`《${event.share.skillName}》— 点击查看并决定是否启用`});
+     n.on('click',()=>{showMainWindow();if(window&&!window.isDestroyed())window.webContents.send('naumi:middle-platform-skill-shares',{kind:'focus',share:event.share});});
+     n.show();
+    }catch{}
+   }
+  },
+  onSkillShareResponded:event=>{
+   if(window&&!window.isDestroyed())window.webContents.send('naumi:middle-platform-skill-shares',{kind:'responded',event:event||null});
   },
   onStateChange:st=>{
    trayController?.refresh();

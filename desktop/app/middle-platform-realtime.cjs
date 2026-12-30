@@ -52,6 +52,8 @@ class MiddlePlatformRealtimeClient {
     clientVersion = '0.4.49',
     onCommand,
     onModelsUpdated = null,
+    onSkillShared = null,
+    onSkillShareResponded = null,
     reportStorage,
     canExecute = () => true,
     onStateChange = () => {},
@@ -67,6 +69,8 @@ class MiddlePlatformRealtimeClient {
     this.clientVersion = String(clientVersion || '0.4.49').slice(0, 32);
     this.onCommand = onCommand;
     this.onModelsUpdated = onModelsUpdated;
+    this.onSkillShared = onSkillShared;
+    this.onSkillShareResponded = onSkillShareResponded;
     this.canExecute = canExecute;
     this._generation = 0;
     this._reportStore = reportStorage;
@@ -221,6 +225,7 @@ class MiddlePlatformRealtimeClient {
         this._setState({ status: 'connected', connectedAt: new Date().toISOString(), error: null });
         this._startHeartbeat(ws);
         void this.catchUpPending();
+        try { this.onSkillShared?.({ kind: 'catchup' }); } catch {}
       } else if (msg.type === 'PONG') {
         if (this._pongTimer) { clearTimeout(this._pongTimer); this._pongTimer = null; }
         this._setState({ lastPingAt: new Date().toISOString() });
@@ -228,6 +233,10 @@ class MiddlePlatformRealtimeClient {
         this._enqueueTask(msg.data);
       } else if (msg.type === 'MODELS_UPDATED') {
         try { this.onModelsUpdated?.(msg.data ?? {}); } catch {}
+      } else if (msg.type === 'SKILL_SHARED') {
+        try { this.onSkillShared?.({ kind: 'received', share: msg.data ?? {} }); } catch {}
+      } else if (msg.type === 'SKILL_SHARE_RESPONDED') {
+        try { this.onSkillShareResponded?.(msg.data ?? {}); } catch {}
       }
     };
 

@@ -10,9 +10,10 @@ function installNaumiContextUI(ctx,React,createPortal,Icon){
     React.createElement('strong',null,node.args?.trim()||'企业中台模型'),
     React.createElement('div',{role:node.outcome?.kind==='error'?'alert':'status'},node.outcome?.text??'等待中台回复…'))));
   if(globalThis.naumiDesktop?.middlePlatform)ctx.effect(()=>{
-    let dispose,closed=false;
+    let dispose,disposeShare,closed=false;
     void import('/naumi/assets/middle-platform-settings.js').then(m=>{if(!closed)dispose=m.installPlatformUI(ctx,React);}).catch(()=>console.error('Naumi platform settings unavailable'));
-    return()=>{closed=true;dispose?.();};
+    void import('/naumi/assets/skill-share.js').then(m=>{if(!closed)disposeShare=m.installSkillShareUI(ctx,React,createPortal);}).catch(e=>console.error('Naumi skill share UI:',e));
+    return()=>{closed=true;dispose?.();disposeShare?.();};
   });
   ctx.effect(()=>{let dispose,closed=false;void import('/naumi/assets/weixin.js').then(m=>{if(!closed)dispose=m.installWeixinUI(ctx,React,createPortal);}).catch(()=>console.error('Naumi Weixin UI unavailable'));return()=>{closed=true;dispose?.();};});
   ctx.effect(()=>{let dispose,closed=false;void import('/naumi/assets/session-import.js').then(m=>{if(!closed)dispose=m.installSessionImportUI(ctx,React);}).catch(e=>console.error('Naumi session import:',e));return()=>{closed=true;dispose?.();};});
