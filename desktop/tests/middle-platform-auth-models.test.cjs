@@ -950,3 +950,375 @@ test('repair rejects directory, owner drift, revision regression and concurrent 
  await assert.rejects(boot(),/ACCOUNT_MODEL_STATE_INVALID/);
  assert.equal(fs.readFileSync(file,'utf8'),'{');
 });
+
+test('middle-platform DingTalk MFA login encrypts trusted deviceToken, strips challengeId from public state, and bypasses MFA on next login', async t => {
+ const { MP_DEVICE_FILE } = require('../app/identity.cjs');
+ const { scanRuntimeInventory } = await import('../scripts/prepare-runtime.mjs');
+ const fixture = makeFixture();
+ t.after(() => fixture.close());
+ const vault = makeSafeStorage();
+ const user = { userId: 108, username: 'qingfeng', flowerName: '清风', nickName: '清风', deptName: '运营部' };
+ const secretChallenge = 'mfa-ch-secret-0123456789abcdef';
+ const trustedDeviceToken = 'dt-trusted-0123456789abcdefghijklmnopqrstuvwxyz';
+ const jwt = 'eyJhbGciOiJIUzI1NiJ9.mfa-jwt-token.sig';
+ const calls = [];
+
+ const fetcher = async (url, options = {}) => {
+  const method = options.method || 'GET';
+  const body = options.body ? JSON.parse(options.body) : null;
+  calls.push({ url, method, body });
+  if (url.endsWith('/api/auth/login') && method === 'POST') {
+   if (body?.username !== '清风' || body?.password !== 'fixture-password') {
+    return Response.json({ code: 401, msg: '账号或密码错误，还剩 4 次机会' });
+   }
+   if (body?.deviceToken === trustedDeviceToken) {
+    return Response.json({ code: 200, data: { token: jwt, user } });
+   }
+   return Response.json({
+    code: 200,
+    data: {
+     mfaRequired: true,
+     challengeId: secretChallenge,
+     expiresInSeconds: 300,
+     resendCooldownSeconds: 60,
+     trustDays: 7,
+     maskedTarget: '钉钉工作通知（清风）',
+     reason: '高权限角色新设备登录需完成钉钉安全验证',
+    },
+   });
+  }
+  if (url.endsWith('/api/auth/login/mfa-verify') && method === 'POST') {
+   assert.equal(body.challengeId, secretChallenge);
+   assert.equal(body.code, '482910');
+   assert.equal(body.trustDevice, true);
+   return Response.json({ code: 200, data: { token: jwt, user, deviceToken: trustedDeviceToken } });
+  }
+  if (url.endsWith('/api/auth/logout') && method === 'POST') {
+   return Response.json({ code: 200, data: null });
+  }
+  return new Response('not found', { status: 404 });
+ };
+
+ const runtime = new IdentityRuntime({
+  userData: fixture.root,
+  managedOrigin: MIDDLE_PLATFORM_IDENTITY_ORIGIN,
+  authMode: 'middle-platform',
+  safeStorage: vault,
+  fetcher,
+ });
+
+ // Step 1: password succeeds and triggers MFA challenge without leaking challengeId
+ let mfaErr = null;
+ try {
+  await runtime.login({ account: '清风', password: 'fixture-password' });
+ } catch (err) {
+  mfaErr = err;
+ }
+ assert(mfaErr, 'expected MFA challenge');
+ assert.equal(mfaErr.message, 'IDENTITY_MFA_REQUIRED');
+ assert.equal(mfaErr.mfa.maskedTarget, '钉钉工作通知（清风）');
+ assert.equal(mfaErr.mfa.trustDays, 7);
+ assert.equal(Object.hasOwn(mfaErr.mfa, 'challengeId'), false);
+ assert.equal(runtime.active, null);
+ const status = runtime.status();
+ assert.equal(status.pendingMfa.maskedTarget, '钉钉工作通知（清风）');
+ assert.equal(Object.hasOwn(status.pendingMfa, 'challengeId'), false);
+
+ // Step 2: verify 6-digit OTP completes sign-in and stores encrypted deviceToken
+ const active = await runtime.verifyMfa({ code: '482910', trustDevice: true });
+ assert.equal(active.user.userId, 108);
+ assert.equal(active.user.flowerName, '清风');
+ assert.equal(runtime.status().pendingMfa, null);
+
+ // Verify vault file is encrypted, excluded from packaging, and no plaintext secret exists on disk
+ const deviceVaultPath = path.join(fixture.root, MP_DEVICE_FILE);
+ assert(fs.existsSync(deviceVaultPath));
+ assert.throws(() => scanRuntimeInventory([{ path: MP_DEVICE_FILE }]), /RUNTIME_PRIVATE_FILE/);
+ const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(x => x.isDirectory() ? walk(path.join(dir, x.name)) : [path.join(dir, x.name)]);
+ for (const file of walk(fixture.root)) {
+  const raw = fs.readFileSync(file, 'utf8');
+  assert(!raw.includes(jwt), `plaintext jwt in ${file}`);
+  assert(!raw.includes(trustedDeviceToken), `plaintext deviceToken in ${file}`);
+  assert(!raw.includes(secretChallenge), `plaintext challengeId in ${file}`);
+  assert(!raw.includes('fixture-password'), `plaintext password in ${file}`);
+ }
+
+ // Step 3: logout retains trusted device vault; next login on same device bypasses MFA automatically
+ await runtime.logout();
+ assert(fs.existsSync(deviceVaultPath));
+ const nextRuntime = new IdentityRuntime({
+  userData: fixture.root,
+  managedOrigin: MIDDLE_PLATFORM_IDENTITY_ORIGIN,
+  authMode: 'middle-platform',
+  safeStorage: vault,
+  fetcher,
+ });
+ const secondActive = await nextRuntime.login({ account: '清风', password: 'fixture-password' });
+ assert.equal(secondActive.user.userId, 108);
+ const secondLoginCall = calls.filter(c => c.url.endsWith('/api/auth/login'))[1];
+ assert.equal(secondLoginCall.body.deviceToken, trustedDeviceToken);
+});
+
+test('middle-platform MFA handles format validation, wrong code retries, resend cooldown, 5-try lockout, and cancel', async t => {
+ const fixture = makeFixture();
+ t.after(() => fixture.close());
+ const vault = makeSafeStorage();
+ let verifyCalls = 0;
+ let resendCalls = 0;
+ const fetcher = async (url, options = {}) => {
+  const body = options.body ? JSON.parse(options.body) : null;
+  if (url.endsWith('/api/auth/login')) {
+   return Response.json({
+    code: 200,
+    data: { mfaRequired: true, challengeId: 'ch-retry-1', expiresInSeconds: 300, resendCooldownSeconds: 60, trustDays: 30, maskedTarget: '钉钉工作通知（测试）' },
+   });
+  }
+  if (url.endsWith('/api/auth/login/mfa-verify')) {
+   verifyCalls++;
+   if (verifyCalls === 1) {
+    return Response.json({ code: 401, msg: '钉钉验证码不正确，还剩 4 次机会' });
+   }
+   return Response.json({ code: 401, msg: '验证码连续错误次数过多，请返回重新输入账号密码' });
+  }
+  if (url.endsWith('/api/auth/login/mfa-resend')) {
+   resendCalls++;
+   assert.equal(body.challengeId, 'ch-retry-1');
+   if (resendCalls === 1) {
+    return Response.json({ code: 200, data: { expiresInSeconds: 300, resendCooldownSeconds: 60 } });
+   }
+   return Response.json({ code: 429, msg: '发送过于频繁，请 45 秒后再试', data: { retryAfterSeconds: 45 } });
+  }
+  return new Response('not found', { status: 404 });
+ };
+
+ const runtime = new IdentityRuntime({
+  userData: fixture.root,
+  managedOrigin: MIDDLE_PLATFORM_IDENTITY_ORIGIN,
+  authMode: 'middle-platform',
+  safeStorage: vault,
+  fetcher,
+ });
+ await assert.rejects(runtime.login({ account: '测试', password: 'pw' }), /IDENTITY_MFA_REQUIRED/);
+
+ // Non-6-digit code fails locally without hitting network
+ await assert.rejects(runtime.verifyMfa({ code: '12ab' }), /IDENTITY_MFA_CODE_INVALID/);
+ assert.equal(verifyCalls, 0);
+ assert(runtime.status().pendingMfa);
+
+ // First wrong OTP keeps pendingMfa alive and returns sanitized detail
+ await assert.rejects(runtime.verifyMfa({ code: '000000' }), err => {
+  assert.equal(err.message, 'IDENTITY_MFA_INVALID');
+  assert.equal(err.detail, '钉钉验证码不正确，还剩 4 次机会');
+  assert.notEqual(err.mfaSessionExpired, true);
+  return true;
+ });
+ assert(runtime.status().pendingMfa);
+
+ // Resend succeeds, then 429 maps retryAfterSeconds
+ const resent = await runtime.resendMfa();
+ assert.equal(resent.mfa.resendCooldownSeconds, 60);
+ await assert.rejects(runtime.resendMfa(), err => {
+  assert.equal(err.message, 'IDENTITY_RATE_LIMITED');
+  assert.equal(err.retryAfterSeconds, 45);
+  return true;
+ });
+
+ // Exhausted attempts clears pendingMfa and sets mfaSessionExpired
+ await assert.rejects(runtime.verifyMfa({ code: '111111' }), err => {
+  assert.equal(err.message, 'IDENTITY_MFA_EXPIRED');
+  assert.equal(err.mfaSessionExpired, true);
+  return true;
+ });
+ assert.equal(runtime.status().pendingMfa, null);
+
+ // Fresh MFA followed by cancel clears pendingMfa
+ await assert.rejects(runtime.login({ account: '测试', password: 'pw' }), /IDENTITY_MFA_REQUIRED/);
+ assert(runtime.status().pendingMfa);
+ runtime.cancelMfa();
+ assert.equal(runtime.status().pendingMfa, null);
+});
+
+test('middle-platform MFA preserves legacyProfileId selection and migrates legacy 47 profile after OTP succeeds', async t => {
+ const { bindAccount } = require('../app/identity.cjs');
+ const { discoverLegacyProfiles } = require('../app/legacy-profile-migration.cjs');
+ const fixture = makeFixture();
+ t.after(() => fixture.close());
+ const vault = makeSafeStorage();
+
+ // Seed legacy 47 profile for 清风@username.naumi.local with historical sessions
+ const { identity: profileIdentity } = require('../app/profile.cjs');
+ const legacy = bindAccount(fixture.root, 'https://47.105.59.142', { email: '清风@username.naumi.local', name: '清风' });
+ const legacyHome = path.join(legacy.root, 'harness');
+ fs.mkdirSync(legacyHome, { recursive: true });
+ profileIdentity(legacyHome);
+ const sessDir = path.join(legacyHome, 'sessions', '--legacy-ws--', 'sess-1');
+ fs.mkdirSync(sessDir, { recursive: true });
+ fs.writeFileSync(path.join(sessDir, 'events.jsonl'), '{"type":"message"}\n');
+ const discovered = discoverLegacyProfiles(fixture.root);
+ assert.equal(discovered.length, 1);
+
+ const user = { userId: 205, username: 'qingfeng', flowerName: '清风', nickName: '清风', deptName: '运营部' };
+ const jwt = 'eyJhbGciOiJIUzI1NiJ9.legacy-mfa-jwt.sig';
+ const fetcher = async url => {
+  if (url.endsWith('/api/auth/login')) {
+   return Response.json({
+    code: 200,
+    data: { mfaRequired: true, challengeId: 'ch-legacy-1', expiresInSeconds: 300, resendCooldownSeconds: 60, trustDays: 7, maskedTarget: '钉钉工作通知（清风）' },
+   });
+  }
+  if (url.endsWith('/api/auth/login/mfa-verify')) {
+   return Response.json({ code: 200, data: { token: jwt, user } });
+  }
+  return new Response('not found', { status: 404 });
+ };
+
+ const runtime = new IdentityRuntime({
+  userData: fixture.root,
+  managedOrigin: MIDDLE_PLATFORM_IDENTITY_ORIGIN,
+  authMode: 'middle-platform',
+  safeStorage: vault,
+  fetcher,
+ });
+
+ await assert.rejects(
+  runtime.login({ account: '清风', password: 'pw', legacyProfileId: discovered[0].profileId }),
+  /IDENTITY_MFA_REQUIRED/,
+ );
+ // Legacy profile must NOT be linked yet before OTP completes
+ assert.equal(discoverLegacyProfiles(fixture.root).length, 1);
+
+ const active = await runtime.verifyMfa({ code: '654321', trustDevice: true });
+ assert.equal(active.migratedFrom, '清风@username.naumi.local');
+ assert.equal(active.root, legacy.root);
+ assert(fs.existsSync(path.join(active.root, 'harness', 'sessions', '--legacy-ws--', 'sess-1', 'events.jsonl')));
+});
+
+test('middle-platform login handles 428 arithmetic captcha, 401 captcha upgrade, 429 lockout, 400 turnstile, 503 DingTalk outage, and strips unsafe HTML', async t => {
+ const fixture = makeFixture();
+ t.after(() => fixture.close());
+ const vault = makeSafeStorage();
+ const user = { userId: 301, username: 'ops01', flowerName: '运营甲', nickName: '运营甲', deptName: '运营部' };
+ let mode = '401-captcha';
+ const seenBodies = [];
+ const fetcher = async (url, options = {}) => {
+  if (url.endsWith('/api/auth/login')) {
+   const body = JSON.parse(options.body);
+   seenBodies.push(body);
+   if (mode === '401-captcha') {
+    return Response.json({
+     code: 401,
+     msg: '账号或密码错误，还剩 3 次机会',
+     data: { failCount: 2, remainingAttempts: 3, captchaRequired: true, captchaId: 'cap-001', captchaQuestion: '18 + 9 = ?' },
+    });
+   }
+   if (mode === '428') {
+    if (body.captchaId === 'cap-002' && body.captchaAnswer === '30') {
+     return Response.json({ code: 200, data: { token: 'eyJhbGciOiJIUzI1NiJ9.cap-jwt.sig', user } });
+    }
+    return Response.json({
+     code: 428,
+     msg: '检测到连续登录失败，请先完成安全校验码验证。',
+     data: { captchaRequired: true, captchaId: 'cap-002', captchaQuestion: '23 + 7 = ?' },
+    });
+   }
+   if (mode === '429') {
+    return Response.json({ code: 429, msg: '登录失败次数过多，请 15 分钟后再试', data: { retryAfterSeconds: 900 } });
+   }
+   if (mode === 'turnstile') {
+    return Response.json({ code: 400, msg: '请先完成安全人机验证后再登录', data: { turnstileRequired: true } });
+   }
+   if (mode === '503-dingtalk') {
+    return Response.json({ code: 503, msg: '钉钉工作通知推送失败，请稍后重试' });
+   }
+   if (mode === 'html-200') {
+    return new Response('<html><body>Not Naumi</body></html>', { status: 200, headers: { 'content-type': 'text/html' } });
+   }
+   if (mode === 'xss-msg') {
+    return Response.json({ code: 401, msg: '<script>alert(1)</script>' });
+   }
+  }
+  return new Response('not found', { status: 404 });
+ };
+
+ const runtime = new IdentityRuntime({
+  userData: fixture.root,
+  managedOrigin: MIDDLE_PLATFORM_IDENTITY_ORIGIN,
+  authMode: 'middle-platform',
+  safeStorage: vault,
+  fetcher,
+ });
+
+ // 401 with captcha upgrade
+ await assert.rejects(runtime.login({ account: 'ops01', password: 'bad' }), err => {
+  assert.equal(err.message, 'IDENTITY_CREDENTIALS_INVALID');
+  assert.equal(err.detail, '账号或密码错误，还剩 3 次机会');
+  assert.deepEqual(err.captcha, { captchaId: 'cap-001', captchaQuestion: '18 + 9 = ?' });
+  return true;
+ });
+
+ // 429 lockout
+ mode = '429';
+ await assert.rejects(runtime.login({ account: 'ops01', password: 'bad' }), err => {
+  assert.equal(err.message, 'IDENTITY_RATE_LIMITED');
+  assert.equal(err.retryAfterSeconds, 900);
+  assert.equal(err.detail, '登录失败次数过多，请 15 分钟后再试');
+  return true;
+ });
+
+ // 400 turnstile
+ mode = 'turnstile';
+ await assert.rejects(runtime.login({ account: 'ops01', password: 'pw' }), /IDENTITY_TURNSTILE_REQUIRED/);
+
+ // 503 DingTalk outage
+ mode = '503-dingtalk';
+ await assert.rejects(runtime.login({ account: 'ops01', password: 'pw' }), /IDENTITY_MFA_UNAVAILABLE/);
+
+ // Non-JSON 200 HTML still accurately maps to IDENTITY_RESPONSE_INVALID
+ mode = 'html-200';
+ await assert.rejects(runtime.login({ account: 'ops01', password: 'pw' }), /IDENTITY_RESPONSE_INVALID/);
+
+ // HTML/script in msg is stripped from err.detail
+ mode = 'xss-msg';
+ await assert.rejects(runtime.login({ account: 'ops01', password: 'pw' }), err => {
+  assert.equal(err.message, 'IDENTITY_CREDENTIALS_INVALID');
+  assert.equal(err.detail, undefined);
+  return true;
+ });
+
+ // 428 captcha challenge followed by solved submission succeeds
+ mode = '428';
+ await assert.rejects(runtime.login({ account: 'ops01', password: 'pw' }), err => {
+  assert.equal(err.message, 'IDENTITY_CAPTCHA_REQUIRED');
+  assert.deepEqual(err.captcha, { captchaId: 'cap-002', captchaQuestion: '23 + 7 = ?' });
+  return true;
+ });
+ const active = await runtime.login({ account: 'ops01', password: 'pw', captchaId: 'cap-002', captchaAnswer: '30' });
+ assert.equal(active.user.userId, 301);
+ assert.equal(seenBodies.at(-1).captchaId, 'cap-002');
+ assert.equal(seenBodies.at(-1).captchaAnswer, '30');
+});
+
+test('desktop preload, main IPC, and identity page wire MFA and captcha controls strictly through accountPage', () => {
+ const source = path.resolve(__dirname, '../..');
+ const preload = fs.readFileSync(path.join(source, 'desktop/app/preload.cjs'), 'utf8');
+ const main = fs.readFileSync(path.join(source, 'desktop/app/main.cjs'), 'utf8');
+ const html = fs.readFileSync(path.join(source, 'desktop/app/identity.html'), 'utf8');
+ const js = fs.readFileSync(path.join(source, 'desktop/app/identity.js'), 'utf8');
+
+ for (const fn of ['verifyIdentityMfa', 'resendIdentityMfa', 'cancelIdentityMfa']) {
+  assert(preload.includes(fn), `preload missing ${fn}`);
+ }
+ for (const ch of ['naumi:identity-mfa-verify', 'naumi:identity-mfa-resend', 'naumi:identity-mfa-cancel']) {
+  const idx = main.indexOf(`ipcMain.handle('${ch}'`);
+  assert(idx > 0, `main missing ${ch}`);
+  assert(main.slice(idx, idx + 180).includes('!accountPage(e)'), `${ch} must gate on accountPage`);
+ }
+ for (const id of ['mfa-form', 'mfa-code', 'mfa-trust', 'mfa-submit', 'mfa-resend', 'mfa-back', 'captcha-row', 'captcha-question', 'captcha-answer']) {
+  assert(html.includes(`id="${id}"`), `identity.html missing #${id}`);
+ }
+ assert(js.includes('IDENTITY_MFA_REQUIRED'));
+ assert(js.includes('IDENTITY_CAPTCHA_REQUIRED'));
+ assert(js.includes('verifyIdentityMfa'));
+ assert(js.includes('resendIdentityMfa'));
+ assert(js.includes('cancelIdentityMfa'));
+});
