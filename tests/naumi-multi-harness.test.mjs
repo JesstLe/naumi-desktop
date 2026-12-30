@@ -10,6 +10,7 @@ import {
   findCliBinary,
   parseWindowsCmdShim,
   probeAllHarnesses,
+  resolveEffectiveAuthMode,
 } from '../plugins/naumi-enterprise/harness-catalog.js';
 import {
   HarnessProtocolBridge,
@@ -18,6 +19,12 @@ import {
   responsesRequestToChat,
 } from '../plugins/naumi-enterprise/harness-bridge.js';
 import {runAcpTurn} from '../plugins/naumi-enterprise/harness-acp.js';
+import {
+  CodexAppServerSession,
+  ClaudeBidiSession,
+  PiOmpRpcSession,
+  HarnessSessionPool,
+} from '../plugins/naumi-enterprise/harness-persistent.js';
 import {buildCrossHarnessPrompt} from '../plugins/naumi-enterprise/harness-runners.js';
 import {
   MultiHarnessService,
@@ -26,6 +33,11 @@ import {
   validateSharedBaseURL,
   extractTurnFromMessages,
 } from '../plugins/naumi-enterprise/harnesses.js';
+import {
+  getModelsForHarness,
+  getEffortsForSelection,
+  formatDurationMs,
+} from '../plugins/naumi-enterprise/assets/harnesses-model.js';
 
 async function startMockServer(handler){
   const server=http.createServer(handler);
@@ -579,11 +591,18 @@ test('installHarnesses protects managed secrets, shares ONE key/URL across harne
     }
     const blocks1=assembler1.blocks();
     assert.equal(blocks1.find(b=>b.type==='text').text,'reply from claude (claude-sonnet-4-5)');
-    assert.match(blocks1.find(b=>b.type==='reasoning').text,/Claude Code.*共享 Key/);
+    assert.equal(blocks1.find(b=>b.type==='reasoning').text,'thinking on claude');
     assert.equal(runnerCalls.length,1);
     assert.equal(runnerCalls[0].authMode,'shared');
     assert.ok(runnerCalls[0].bridgeInfo.baseUrl.startsWith('http://127.0.0.1:'));
     assert.equal(service.state.sessions['sess-1'].remoteSessions.claude,'remote-claude-1');
+    const savedTurns=service.state.sessions['sess-1'].recentTurns;
+    assert.equal(savedTurns.length,1);
+    assert.equal(savedTurns[0].harnessId,'claude');
+    assert.equal(savedTurns[0].authMode,'shared');
+    assert.equal(savedTurns[0].tools.length,1);
+    assert.equal(savedTurns[0].tools[0].name,'bash');
+    assert.equal(savedTurns[0].tools[0].summary,'echo ok');
 
     // 4g. Mid-thread switch from Claude Code -> Codex CLI -> OMP -> shares SAME key/URL & carries prior context!
     await callRoute(ctx,'POST','/naumi/harnesses/session',{body:{sessionId:'sess-1',harnessId:'codex'}});
@@ -654,14 +673,427 @@ test('extractTurnFromMessages ignores runtime-context snapshots and extracts lat
 test('probeAllHarnesses detects real installed CLIs cleanly without throwing',async()=>{
   const map=await probeAllHarnesses(BUILTIN_HARNESSES,{timeoutMs:5000});
   assert.equal(map.get('naumi').installed,true);
-  // Every entry returns a well-formed boolean installed flag
   for(const def of BUILTIN_HARNESSES){
     const entry=map.get(def.id);
     assert.ok(entry,`missing probe entry for ${def.id}`);
     assert.equal(typeof entry.installed,'boolean');
+    assert.equal(typeof entry.nativeAuthReady,'boolean');
+    assert.ok(Array.isArray(entry.models));
   }
-  // If claude is installed on PATH, findCliBinary locates it cleanly
   if(map.get('claude').installed){
     assert.ok(findCliBinary('claude'));
   }
+});
+
+test('smart auto auth resolves BYOS native when signed in and falls back to shared when not signed in',async()=>{
+  assert.equal(resolveEffectiveAuthMode('auto',{nativeAuthReady:true,sharedReady:true}),'native');
+  assert.equal(resolveEffectiveAuthMode('auto',{nativeAuthReady:false,sharedReady:true}),'shared');
+  assert.equal(resolveEffectiveAuthMode('native',{nativeAuthReady:false,sharedReady:true}),'native');
+  assert.equal(resolveEffectiveAuthMode('shared',{nativeAuthReady:true,sharedReady:true}),'shared');
+
+  const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'naumi-mh-auto-auth-'));
+  const ctx=makeFakeContext({
+    managedAccount:{
+      value:{
+        token:'sk-shared-fallback',
+        routes:[{provider:'mp',baseURL:'https://mp.example.com/v1',api:'openai-completions',wireModel:'mp-model',model:{id:'mp-model',name:'MP'}}],
+      },
+      isMiddlePlatformDirect:()=>true,
+      triggerBackgroundRefresh:()=>{},
+      resolveApiKey:async()=>'sk-shared-fallback',
+    },
+  });
+  const calls=[];
+  const service=installHarnesses(ctx,{
+    home:tmp,
+    serviceOptions:{
+      probeImpl:async defs=>new Map(defs.map(d=>[d.id,{
+        id:d.id,
+        installed:true,
+        version:'2.0.0',
+        resolvedPath:`/mock/${d.id}`,
+        nativeAuthReady:d.id==='claude',
+        nativeAuthSummary:d.id==='claude'?'已登录（Claude OAuth）':'未登录',
+        models:d.id==='claude'?[{id:'claude-sonnet-4-6',name:'Claude Sonnet 4.6',efforts:['low','high']}]:[],
+        defaultModel:d.id==='claude'?'claude-sonnet-4-6':'',
+      }])),
+      runTurnImpl:async function*(opts){
+        calls.push(opts);
+        // Emit text BEFORE tool & reasoning to verify ZERO-DROP interleaved streaming!
+        yield {type:'text',text:'Checking files...'};
+        yield {type:'tool',id:'t1',kind:'command',name:'Bash',title:'ls -la',status:'running',summary:'ls -la'};
+        yield {type:'tool_delta',id:'t1',delta:'README.md\n'};
+        yield {type:'tool',id:'t1',status:'completed',files:['README.md']};
+        yield {type:'reasoning',text:'After reading README, ready to answer.'};
+        yield {type:'text',text:' Done!'};
+      },
+    },
+  });
+
+  try{
+    const snapRes=await callRoute(ctx,'GET','/naumi/harnesses?sessionId=s-auto');
+    assert.equal(snapRes.status,200);
+    const claudeItem=snapRes.json.harnesses.find(h=>h.id==='claude');
+    const piItem=snapRes.json.harnesses.find(h=>h.id==='pi');
+    assert.equal(claudeItem.authMode,'auto');
+    assert.equal(claudeItem.effectiveAuthMode,'native');
+    assert.equal(piItem.authMode,'auto');
+    assert.equal(piItem.effectiveAuthMode,'shared');
+
+    // Run Claude -> auto picks BYOS 'native' (no bridge needed!) and preserves interleaved text + post-text reasoning + tools
+    await callRoute(ctx,'POST','/naumi/harnesses/session',{body:{sessionId:'s-auto',harnessId:'claude',reasoningEffort:'high'}});
+    const asm=new BlockAssembler();
+    for await(const chunk of ctx.runLlmStream(markAgentLoopRequest({
+      sessionId:'s-auto',
+      messages:[{role:'user',source:{kind:'user'},content:[{type:'text',text:'Inspect repo'}]}],
+    }),async function*(){})){
+      asm.push(chunk);
+    }
+    assert.equal(calls[0].authMode,'native');
+    assert.equal(calls[0].bridgeInfo,null);
+    assert.equal(calls[0].reasoningEffort,'high');
+    const blocks=asm.blocks();
+    const texts=blocks.filter(b=>b.type==='text').map(b=>b.text);
+    const reasonings=blocks.filter(b=>b.type==='reasoning').map(b=>b.text);
+    assert.deepEqual(texts,['Checking files...',' Done!']);
+    assert.deepEqual(reasonings,['After reading README, ready to answer.']);
+    const saved=service.state.sessions['s-auto'].recentTurns.at(-1);
+    assert.equal(saved.tools.length,1);
+    assert.equal(saved.tools[0].detail,'README.md\n');
+    assert.deepEqual(saved.files,['README.md']);
+
+    // Run Pi -> auto falls back to 'shared' bridge!
+    await callRoute(ctx,'POST','/naumi/harnesses/session',{body:{sessionId:'s-auto',harnessId:'pi'}});
+    for await(const _ of ctx.runLlmStream(markAgentLoopRequest({
+      sessionId:'s-auto',
+      messages:[{role:'user',source:{kind:'user'},content:[{type:'text',text:'Hello pi'}]}],
+    }),async function*(){})){}
+    assert.equal(calls[1].authMode,'shared');
+    assert.ok(calls[1].bridgeInfo.baseUrl.startsWith('http://127.0.0.1:'));
+  }finally{
+    await ctx.dispose();
+    await service.close();
+    await fs.rm(tmp,{recursive:true,force:true});
+  }
+});
+
+test('CodexAppServerSession runs warm persistent JSON-RPC turns with interactive approval and live steer',async()=>{
+  const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'naumi-codex-rpc-'));
+  const script=path.join(tmp,'fake-codex.cjs');
+  await fs.writeFile(script,`
+    const send = (o) => process.stdout.write(JSON.stringify(o) + '\\n');
+    let buf = '';
+    let turnCount = 0;
+    let pendingApproval = null;
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', (chunk) => {
+      buf += chunk;
+      let nl;
+      while ((nl = buf.indexOf('\\n')) >= 0) {
+        const line = buf.slice(0, nl).trim();
+        buf = buf.slice(nl + 1);
+        if (!line) continue;
+        const msg = JSON.parse(line);
+        if (msg.method === 'initialize') {
+          send({ jsonrpc: '2.0', id: msg.id, result: { userAgent: 'fake-codex/1.0' } });
+        } else if (msg.method === 'thread/start') {
+          send({ jsonrpc: '2.0', id: msg.id, result: { thread: { id: 'thr-' + process.pid } } });
+        } else if (msg.method === 'turn/start') {
+          turnCount++;
+          const turnId = 'turn-' + turnCount;
+          send({ jsonrpc: '2.0', id: msg.id, result: { turn: { id: turnId } } });
+          send({ jsonrpc: '2.0', method: 'turn/started', params: { turn: { id: turnId } } });
+          if (turnCount === 1) {
+            send({ jsonrpc: '2.0', method: 'item/started', params: { item: { id: 'cmd-1', type: 'commandExecution', command: 'npm test' } } });
+            pendingApproval = { turnId };
+            send({ jsonrpc: '2.0', id: 901, method: 'item/commandExecution/requestApproval', params: { itemId: 'cmd-1', threadId: 'thr-' + process.pid, turnId, command: 'npm test', startedAtMs: Date.now() } });
+          } else {
+            send({ jsonrpc: '2.0', method: 'item/agentMessage/delta', params: { delta: 'warm-pid:' + process.pid } });
+            send({ jsonrpc: '2.0', method: 'turn/completed', params: { turn: { id: turnId, status: 'completed' } } });
+          }
+        } else if (msg.method === 'turn/steer') {
+          send({ jsonrpc: '2.0', id: msg.id, result: {} });
+          send({ jsonrpc: '2.0', method: 'item/agentMessage/delta', params: { delta: '[steered:' + msg.params.input[0].text + ']' } });
+        } else if (msg.id === 901 && pendingApproval) {
+          const decision = msg.result?.decision || 'decline';
+          send({ jsonrpc: '2.0', method: 'item/commandExecution/outputDelta', params: { itemId: 'cmd-1', delta: 'PASS\\n' } });
+          send({ jsonrpc: '2.0', method: 'item/completed', params: { item: { id: 'cmd-1', type: 'commandExecution', command: 'npm test', exitCode: 0, status: 'completed' } } });
+          send({ jsonrpc: '2.0', method: 'item/agentMessage/delta', params: { delta: 'approved:' + decision + ':pid:' + process.pid } });
+          send({ jsonrpc: '2.0', method: 'turn/completed', params: { turn: { id: pendingApproval.turnId, status: 'completed' } } });
+          pendingApproval = null;
+        }
+      }
+    });
+  `,'utf8');
+
+  const session=new CodexAppServerSession({
+    launch:{command:process.execPath,prefixArgs:[script],env:{}},
+    cwd:tmp,
+    env:process.env,
+    permissionMode:'supervised',
+  });
+
+  try{
+    let seenApproval=null;
+    const ev1=[];
+    for await(const ev of session.runTurn({
+      prompt:'Run tests',
+      model:'gpt-6-sol',
+      reasoningEffort:'high',
+      permissionMode:'supervised',
+      onInteraction:async req=>{
+        seenApproval=req;
+        const steered=await session.steer('focus on auth');
+        assert.equal(steered,true);
+        return {action:'allow'};
+      },
+    })){
+      ev1.push(ev);
+    }
+    assert.ok(seenApproval);
+    assert.equal(seenApproval.kind,'command');
+    assert.equal(seenApproval.command,'npm test');
+    const text1=ev1.filter(e=>e.type==='text').map(e=>e.text).join('');
+    assert.match(text1,/\[steered:focus on auth\]approved:accept:pid:\d+/);
+    const pid1=text1.match(/pid:(\d+)/)[1];
+
+    // Turn 2 reuses the exact same warm process!
+    const ev2=[];
+    for await(const ev of session.runTurn({prompt:'Next',permissionMode:'supervised'})){
+      ev2.push(ev);
+    }
+    const text2=ev2.filter(e=>e.type==='text').map(e=>e.text).join('');
+    assert.equal(text2,`warm-pid:${pid1}`);
+  }finally{
+    session.close();
+    await fs.rm(tmp,{recursive:true,force:true,maxRetries:12,retryDelay:50});
+  }
+});
+
+test('ClaudeBidiSession handles warm stream-json turns and can_use_tool interactive approval',async()=>{
+  const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'naumi-claude-bidi-'));
+  const script=path.join(tmp,'fake-claude.cjs');
+  await fs.writeFile(script,`
+    const send = (o) => process.stdout.write(JSON.stringify(o) + '\\n');
+    let buf = '';
+    let turn = 0;
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', (chunk) => {
+      buf += chunk;
+      let nl;
+      while ((nl = buf.indexOf('\\n')) >= 0) {
+        const line = buf.slice(0, nl).trim();
+        buf = buf.slice(nl + 1);
+        if (!line) continue;
+        const msg = JSON.parse(line);
+        if (msg.type === 'user') {
+          turn++;
+          if (turn === 1) {
+            send({ type: 'control_request', request_id: 'cr-1', request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'git status' } } });
+          } else {
+            send({ type: 'stream_event', session_id: 'cl-' + process.pid, event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'turn2:' + process.pid } } });
+            send({ type: 'result', session_id: 'cl-' + process.pid, result: 'turn2:' + process.pid });
+          }
+        } else if (msg.type === 'control_response' && msg.response?.request_id === 'cr-1') {
+          const behavior = msg.response?.response?.behavior || 'deny';
+          send({ type: 'stream_event', session_id: 'cl-' + process.pid, event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'claude:' + behavior + ':' + process.pid } } });
+          send({ type: 'result', session_id: 'cl-' + process.pid, usage: { input_tokens: 10, output_tokens: 4 } });
+        }
+      }
+    });
+  `,'utf8');
+
+  const session=new ClaudeBidiSession({
+    launch:{command:process.execPath,prefixArgs:[script],env:{}},
+    cwd:tmp,
+    env:process.env,
+    permissionMode:'supervised',
+  });
+
+  try{
+    let reqSeen=null;
+    const ev1=[];
+    for await(const ev of session.runTurn({
+      prompt:'Check git status',
+      onInteraction:async req=>{reqSeen=req;return {action:'allow'};},
+    })){
+      ev1.push(ev);
+    }
+    assert.equal(reqSeen?.summary,'git status');
+    const t1=ev1.filter(e=>e.type==='text').map(e=>e.text).join('');
+    assert.match(t1,/claude:allow:\d+/);
+    const pid=t1.split(':').at(-1);
+
+    const ev2=[];
+    for await(const ev of session.runTurn({prompt:'Second turn'})){
+      ev2.push(ev);
+    }
+    assert.equal(ev2.filter(e=>e.type==='text').map(e=>e.text).join(''),`turn2:${pid}`);
+  }finally{
+    session.close();
+    await fs.rm(tmp,{recursive:true,force:true,maxRetries:12,retryDelay:50});
+  }
+});
+
+test('PiOmpRpcSession handles warm RPC turns, set_model/thinking, steer, and extension_ui_request',async()=>{
+  const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'naumi-pi-rpc-'));
+  const script=path.join(tmp,'fake-pi.cjs');
+  await fs.writeFile(script,`
+    const send = (o) => process.stdout.write(JSON.stringify(o) + '\\n');
+    let buf = '';
+    let activeModel = '';
+    let activeThink = '';
+    let steered = '';
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', (chunk) => {
+      buf += chunk;
+      let nl;
+      while ((nl = buf.indexOf('\\n')) >= 0) {
+        const line = buf.slice(0, nl).trim();
+        buf = buf.slice(nl + 1);
+        if (!line) continue;
+        const msg = JSON.parse(line);
+        if (msg.type === 'get_state') {
+          send({ id: msg.id, type: 'response', command: 'get_state', success: true, data: { sessionId: 'pi-' + process.pid, isStreaming: false } });
+        } else if (msg.type === 'set_model') {
+          activeModel = msg.provider + '/' + msg.modelId;
+          send({ id: msg.id, type: 'response', command: 'set_model', success: true, data: { id: msg.modelId, provider: msg.provider } });
+        } else if (msg.type === 'set_thinking_level') {
+          activeThink = msg.level;
+          send({ id: msg.id, type: 'response', command: 'set_thinking_level', success: true });
+        } else if (msg.type === 'steer') {
+          steered = msg.message;
+          send({ id: msg.id, type: 'response', command: 'steer', success: true, data: { disposition: 'queued' } });
+        } else if (msg.type === 'prompt') {
+          send({ id: msg.id, type: 'response', command: 'prompt', success: true, data: { disposition: 'started' } });
+          send({ type: 'tool_execution_start', toolCallId: 'tc1', toolName: 'bash', args: { command: 'echo hi' } });
+          send({ type: 'extension_ui_request', id: 'ui-1', method: 'confirm', title: 'Run bash?', message: 'echo hi' });
+        } else if (msg.type === 'extension_ui_response' && msg.id === 'ui-1') {
+          send({ type: 'tool_execution_end', toolCallId: 'tc1', toolName: 'bash', isError: false, result: 'hi' });
+          send({ type: 'message_update', assistantMessageEvent: { type: 'text_delta', delta: activeModel + '|' + activeThink + '|confirmed=' + msg.confirmed + '|steer=' + steered } });
+          send({ type: 'agent_settled' });
+        }
+      }
+    });
+  `,'utf8');
+
+  const pool=new HarnessSessionPool();
+  const rt=pool.getOrCreate('s1','omp','fp1',()=>new PiOmpRpcSession({
+    kind:'omp',
+    launch:{command:process.execPath,prefixArgs:[script],env:{}},
+    cwd:tmp,
+    env:process.env,
+    args:[],
+    permissionMode:'supervised',
+  }));
+  pool.markActive('s1',rt);
+
+  try{
+    const events=[];
+    for await(const ev of rt.runTurn({
+      prompt:'Say hi',
+      model:'tdh/gpt-5.6-luna',
+      reasoningEffort:'high',
+      permissionMode:'supervised',
+      onInteraction:async req=>{
+        assert.equal(req.kind,'confirm');
+        assert.equal(await pool.steer('s1','keep brief'),true);
+        return {action:'allow'};
+      },
+    })){
+      events.push(ev);
+    }
+    const text=events.filter(e=>e.type==='text').map(e=>e.text).join('');
+    assert.equal(text,'tdh/gpt-5.6-luna|high|confirmed=true|steer=keep brief');
+    assert.ok(events.some(e=>e.type==='tool'&&e.name==='bash'&&e.status==='completed'));
+  }finally{
+    pool.closeAll();
+    await fs.rm(tmp,{recursive:true,force:true,maxRetries:12,retryDelay:50});
+  }
+});
+
+test('REST /interaction and /steer endpoints drive live interactive approval and SSE updates end-to-end',async()=>{
+  const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'naumi-mh-live-http-'));
+  const ctx=makeFakeContext();
+  const seenEvents=[];
+  const service=installHarnesses(ctx,{
+    home:tmp,
+    serviceOptions:{
+      probeImpl:async defs=>new Map(defs.map(d=>[d.id,{id:d.id,installed:true,version:'1.0',resolvedPath:'/mock',nativeAuthReady:true,nativeAuthSummary:'已登录',models:[],defaultModel:''}])),
+      runTurnImpl:async function*(opts){
+        yield {type:'tool',id:'cmd-1',kind:'command',name:'Bash',title:'git diff',status:'running',summary:'git diff'};
+        const decision=await opts.onInteraction({
+          kind:'command',
+          title:'允许执行 git diff?',
+          summary:'git diff',
+          options:[{id:'allow',label:'允许'},{id:'deny',label:'拒绝'}],
+        });
+        yield {type:'tool',id:'cmd-1',status:decision.action==='allow'?'completed':'error'};
+        yield {type:'text',text:`decision=${decision.action}`};
+      },
+    },
+  });
+  const unsub=service.subscribeEvents('sess-live',ev=>seenEvents.push(ev));
+
+  try{
+    await callRoute(ctx,'POST','/naumi/harnesses/session',{body:{sessionId:'sess-live',harnessId:'codex'}});
+    const runPromise=(async()=>{
+      const asm=new BlockAssembler();
+      for await(const chunk of ctx.runLlmStream(markAgentLoopRequest({
+        sessionId:'sess-live',
+        messages:[{role:'user',source:{kind:'user'},content:[{type:'text',text:'Check diff'}]}],
+      }),async function*(){})){
+        asm.push(chunk);
+      }
+      return asm.blocks();
+    })();
+
+    // Wait for interaction_request broadcast
+    let reqEvent=null;
+    for(let i=0;i<50;i++){
+      reqEvent=seenEvents.find(e=>e.type==='interaction_request');
+      if(reqEvent)break;
+      await new Promise(r=>setTimeout(r,10));
+    }
+    assert.ok(reqEvent,'expected interaction_request event');
+    assert.equal(reqEvent.interaction.title,'允许执行 git diff?');
+
+    // Reject missing CSRF header
+    const badCsrf=await callRoute(ctx,'POST','/naumi/harnesses/interaction',{
+      headers:{'x-naumi-harnesses':''},
+      body:{sessionId:'sess-live',requestId:reqEvent.interaction.requestId,action:'allow'},
+    });
+    assert.equal(badCsrf.status,403);
+
+    // Approve via HTTP endpoint -> unblocks running harness turn!
+    const okRes=await callRoute(ctx,'POST','/naumi/harnesses/interaction',{
+      body:{sessionId:'sess-live',requestId:reqEvent.interaction.requestId,action:'allow'},
+    });
+    assert.equal(okRes.status,200);
+
+    const blocks=await runPromise;
+    assert.equal(blocks.find(b=>b.type==='text').text,'decision=allow');
+    assert.ok(seenEvents.some(e=>e.type==='interaction_resolved'));
+    assert.ok(seenEvents.some(e=>e.type==='turn_completed'&&e.turn.tools.length===1));
+  }finally{
+    unsub();
+    await ctx.dispose();
+    await service.close();
+    await fs.rm(tmp,{recursive:true,force:true,maxRetries:12,retryDelay:50});
+  }
+});
+
+test('frontend harness helpers compute native/shared models, efforts, and durations cleanly',()=>{
+  const ompHarness={
+    id:'omp',
+    effectiveAuthMode:'native',
+    defaultEfforts:['off','low','high'],
+    models:[{id:'gpt-5.6-luna',name:'GPT-5.6 Luna',provider:'tdh',efforts:['low','medium','high','xhigh']}],
+  };
+  const models=getModelsForHarness(ompHarness,{discoveredModels:['shared-m1']});
+  assert.equal(models[0].id,'tdh/gpt-5.6-luna');
+  assert.deepEqual(getEffortsForSelection(ompHarness,'tdh/gpt-5.6-luna'),['low','medium','high','xhigh']);
+  assert.equal(formatDurationMs(450),'450ms');
+  assert.equal(formatDurationMs(3400),'3.4s');
+  assert.equal(formatDurationMs(75000),'1m 15s');
 });

@@ -55,6 +55,7 @@ export async function* runAcpTurn({
   remoteSessionId='',
   permissionMode='auto',
   signal,
+  onInteraction=null,
   initTimeoutMs=20000,
 }){
   const child=spawn(launch.command,[...launch.prefixArgs,...args],{
@@ -105,9 +106,27 @@ export async function* runAcpTurn({
     const {id,method,params={}}=msg;
     try{
       if(method==='session/request_permission'){
-        const chosen=pickAcpPermissionOption(params.options,permissionMode);
         const toolName=params.toolCall?.title||params.toolCall?.name||'tool';
-        pushEvent({type:'tool',name:toolName,status:chosen?.kind?.startsWith('allow')?'allowed':'denied',summary:`权限决策：${chosen?.name||chosen?.kind||'auto'}`});
+        let chosen=null;
+        if(onInteraction&&(permissionMode==='supervised'||permissionMode==='plan')){
+          const opts=Array.isArray(params.options)?params.options:[];
+          const resp=await onInteraction({
+            kind:'permission',
+            title:`ACP Agent 请求权限：${toolName}`,
+            summary:String(params.toolCall?.title||toolName),
+            options:opts.map(o=>({id:String(o.optionId),label:String(o.name||o.kind||o.optionId)})),
+          });
+          if(resp?.value){
+            chosen=opts.find(o=>String(o.optionId)===String(resp.value))??null;
+          }else if(resp?.action==='allow'||resp?.action==='allow-session'){
+            chosen=pickAcpPermissionOption(opts,'auto');
+          }else{
+            chosen=pickAcpPermissionOption(opts,'plan');
+          }
+        }else{
+          chosen=pickAcpPermissionOption(params.options,permissionMode);
+        }
+        pushEvent({type:'tool',kind:'tool',name:toolName,title:toolName,status:chosen?.kind?.startsWith('allow')?'completed':'error',summary:`权限决策：${chosen?.name||chosen?.kind||'auto'}`});
         if(chosen?.optionId){
           writeMsg({jsonrpc:'2.0',id,result:{outcome:{outcome:'selected',optionId:chosen.optionId}}});
         }else{
