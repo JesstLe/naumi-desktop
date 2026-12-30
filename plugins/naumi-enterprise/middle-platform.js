@@ -14,7 +14,7 @@ export function createMiddlePlatformTool(runtime) {
   return defineTool({
     name: 'naumi_middle_platform',
     description:
-      'Naumi 多渠道电商企业中台官方互通工具（v0.4.49）。支持：查询中台连接状态(status)、拉取零密钥模型清单(list_models)、列出并调用受 @MallDataScope 数据权限保护的中台原生工具(list_tools/invoke_tool)、同步企业 AI 技能库(sync_skills)、按钉钉花名向同事的 Naumi 互传技能(find_colleagues查同事花名与在线状态 / list_local_skills列本机技能 / preview_skill_share预检文件清单与密钥脱敏 / share_skill经用户确认后confirmSend=true发送 / list_skill_shares查收发箱 / accept_skill_share与reject_skill_share收下或忽略同事发来的技能)、将本机采集的 VOC/投流/选品/竞品评价回流中台(ingest_*)、以及经确认后的工作流归档(archive_session)。严禁泄露或猜测任何令牌密钥。',
+      'Naumi 多渠道电商企业中台官方互通工具（v0.4.50）。支持：查询中台连接状态(status)、拉取零密钥模型清单(list_models)、列出并调用受 @MallDataScope 数据权限保护的中台原生工具(list_tools/invoke_tool)、同步企业 AI 技能库(sync_skills)、按钉钉花名向同事的 Naumi 互传技能(find_colleagues查同事花名与在线状态 / list_local_skills列本机技能 / preview_skill_share预检文件清单与密钥脱敏 / share_skill经用户确认后confirmSend=true发送 / list_skill_shares查收发箱 / accept_skill_share与reject_skill_share收下或忽略同事发来的技能)、将本机采集的 VOC/投流/选品/竞品评价回流中台(ingest_*)、以及经确认后的工作流归档(archive_session)。严禁泄露或猜测任何令牌密钥。',
     parameters: {
       action: { type: 'string', enum: MIDDLE_PLATFORM_ACTIONS, required: true },
       toolName: { type: 'string' },
