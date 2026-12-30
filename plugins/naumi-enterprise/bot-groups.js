@@ -20,14 +20,18 @@ const commands = z.discriminatedUnion('action', [
   z.object({action:z.literal('interrupt'),roomId:requestId,replyId:requestId}).strict(),
   z.object({action:z.literal('rename'),operationId:requestId,roomId:requestId,expectedName:z.string().min(1).max(80),name:z.string().trim().min(1).max(80).refine(v=>!/[\u0000-\u001f\u007f]/.test(v))}).strict(),
   z.object({action:z.literal('add-members'),operationId:requestId,roomId:requestId,botIds:botIds.refine(ids=>ids.length>=1)}).strict(),
+  z.object({action:z.literal('remove-member'),operationId:requestId,roomId:requestId,botId:id}).strict(),
+  z.object({action:z.literal('dissolve'),operationId:requestId,roomId:requestId,expectedName:z.string().min(1).max(80).optional()}).strict(),
 ]);
 
 export function createBotGroupTools(ctx,service){
  const member=exec=>{if(!exec.agent)throw Error('BOT_GROUP_CALLER_REQUIRED');return ctx.agentTeams.membership(exec.agent);};
  const output={schema:{type:'json'},render:(_args,value)=>[{type:'text',text:JSON.stringify(value)}]};
  return [
-  defineTool({name:'bot_group_list',description:'List the local owner chat groups and their exact IDs, names and members. Use this before renaming a group. Group identity is separate from Bot names and conversation titles. If names are ambiguous, ask which group; do not guess or use desktop/browser automation.',parameters:{},output,execute:(_args,exec)=>{const m=member(exec);exec.signal?.throwIfAborted();return {rooms:service.store.rooms(),currentRoomId:service.store.member(m.root.id)?.roomId??null};}}),
+  defineTool({name:'bot_group_list',description:'List the local owner chat groups and their exact IDs, names and members. Use this before renaming, removing a member from, or dissolving a group. Group identity is separate from Bot names and conversation titles. If names are ambiguous, ask which group; do not guess or use desktop/browser automation.',parameters:{},output,execute:(_args,exec)=>{const m=member(exec);exec.signal?.throwIfAborted();return {rooms:service.store.rooms(),currentRoomId:service.store.member(m.root.id)?.roomId??null};}}),
   defineTool({name:'bot_group_rename',description:'Rename an existing chat group directly at the user request. Read bot_group_list first, use its exact roomId and current name as expectedName, and supply a new UUID operationId. Retry the SAME operationId and payload after a lost reply. On conflict read the list again; never overwrite a newer name blindly. This changes only the group display name, preserving messages, members, sessions and tasks. Do not operate the GUI or edit files to rename a group.',parameters:{roomId:{type:'string',required:true},expectedName:{type:'string',required:true},name:{type:'string',required:true},operationId:{type:'string',required:true}},output,execute:(args,exec)=>{const m=member(exec);if(m.role!=='lead')throw Error('BOT_GROUP_LEAD_REQUIRED');exec.signal?.throwIfAborted();let input;try{input=commands.parse({action:'rename',...args});}catch{throw Error('BOT_GROUP_INVALID_REQUEST');}return service.rename(input,{kind:'agent',sessionId:m.root.id});}}),
+  defineTool({name:'bot_group_remove_member',description:'Remove a non-primary Bot member from an existing chat group at the user request. Read bot_group_list first, use exact roomId and botId, and supply a new UUID operationId. A group keeps at least 2 members and preserves chat history and local files. Refuses while that member has active group replies or tasks.',parameters:{roomId:{type:'string',required:true},botId:{type:'string',required:true},operationId:{type:'string',required:true}},output,execute:(args,exec)=>{const m=member(exec);if(m.role!=='lead')throw Error('BOT_GROUP_LEAD_REQUIRED');exec.signal?.throwIfAborted();let input;try{input=commands.parse({action:'remove-member',...args});}catch{throw Error('BOT_GROUP_INVALID_REQUEST');}return service.removeMember(input);}}),
+  defineTool({name:'bot_group_dissolve',description:'Dissolve an existing chat group at the explicit user request. Read bot_group_list first, pass exact roomId, current group name as expectedName, and a new UUID operationId. Refuses while group replies or tasks are active. Preserves all member Bots, their private chats, and local workspace files.',parameters:{roomId:{type:'string',required:true},expectedName:{type:'string',required:true},operationId:{type:'string',required:true}},output,execute:(args,exec)=>{const m=member(exec);if(m.role!=='lead')throw Error('BOT_GROUP_LEAD_REQUIRED');exec.signal?.throwIfAborted();let input;try{input=commands.parse({action:'dissolve',...args});if(!input.expectedName)throw Error('BOT_GROUP_INVALID_REQUEST');}catch{throw Error('BOT_GROUP_INVALID_REQUEST');}return service.dissolve(input);}}),
  ];
 }
 
@@ -36,7 +40,7 @@ export function installBotGroups(ctx, directory, getTasks, {onReady}={}) {
     let store;
     try { store = new BotGroupStore(join(dirname(directory.file), 'bot-groups.sqlite')); }
     catch { scope.logger.warn('BOT_GROUP_STORAGE_UNAVAILABLE'); return; }
-    const service = new BotGroupService({directory,store,getTasks,onError:() => scope.logger.warn('BOT_GROUP_BACKGROUND_ERROR')});
+    const service = new BotGroupService({directory,store,getTasks,getAgents:()=>scope.agents,getWorkspaceRegistry:()=>scope.get?.('workspaceRegistry'),onError:() => scope.logger.warn('BOT_GROUP_BACKGROUND_ERROR')});
     onReady?.(service);
     const alignPrimary=()=>service.alignPrimary();
     alignPrimary();
@@ -49,7 +53,7 @@ export function installBotGroups(ctx, directory, getTasks, {onReady}={}) {
       const disposers=[];
       if(scope.agentTeams?.tryMembership(agent)&&agent.ctx.tools){
         for(const tool of createBotGroupTools(scope,service))disposers.push(agent.ctx.tools.register(tool));
-        disposers.push(agent.ctx.systemPrompt.section({name:'naumi:group-management',order:agent.ctx.systemPrompt.getSectionOrder('TEAM_POLICY')+3,text:'Chat group names are managed by bot_group_list and bot_group_rename. When the user asks to rename a group, use those tools directly, including from a Bot private chat. Do not use desktop/browser tools, screenshots, shell commands, source searches or file edits for group naming. Group rename is not bot_update or conversation-title rename. Resolve duplicate names by asking the user; report the returned current name only after the persisted operation succeeds.'}));
+        disposers.push(agent.ctx.systemPrompt.section({name:'naumi:group-management',order:agent.ctx.systemPrompt.getSectionOrder('TEAM_POLICY')+3,text:'Chat groups are managed by bot_group_list, bot_group_rename, bot_group_remove_member, and bot_group_dissolve. When the user asks to rename a group, remove a member, or dissolve a group, use those tools directly, including from a Bot private chat. Do not use desktop/browser tools, screenshots, shell commands, source searches or file edits for group management. Group rename is not bot_update or conversation-title rename. Resolve duplicate names by asking the user; report the returned result only after the persisted operation succeeds.'}));
       }
       if(store.member(agent.id))disposers.push(agent.ctx.systemPrompt.context({name:'naumi:bot-group',required:true,
         order:agent.ctx.systemPrompt.getContextOrder('TEAM_IDENTITY')+4,text:() => service.context(agent.id)}));
@@ -110,6 +114,8 @@ export function installBotGroups(ctx, directory, getTasks, {onReady}={}) {
         if(input.action==='create'){send(200,service.create(input));return;}
         if(input.action==='rename'){send(200,service.rename(input));return;}
         if(input.action==='add-members'){send(200,service.addMembers(input));return;}
+        if(input.action==='remove-member'){send(200,await service.removeMember(input));return;}
+        if(input.action==='dissolve'){send(200,await service.dissolve(input));return;}
         if(input.action==='prepare'){send(200,await service.prepare(input.roomId));return;}
         if(input.action==='interrupt'){send(200,await service.interrupt(input.roomId,input.replyId));return;}
         const requestAttachments=input.attachments??[];
@@ -126,7 +132,10 @@ export function installBotGroups(ctx, directory, getTasks, {onReady}={}) {
         }else send(202,service.post(input));
       } catch (error) {
         const code = /^BOT_GROUP_[A-Z_]+$/.test(error.message) ? error.message : 'BOT_GROUP_UNAVAILABLE';
-        send(code === 'BOT_GROUP_CONFLICT' ? 409 : code === 'BOT_GROUP_NOT_FOUND' ? 404 : code === 'BOT_GROUP_UNAVAILABLE' ? 503 : 400,{error:code});
+        const status = ['BOT_GROUP_CONFLICT','BOT_GROUP_BUSY','BOT_GROUP_MEMBER_BUSY'].includes(code) ? 409
+          : ['BOT_GROUP_NOT_FOUND','BOT_GROUP_MEMBER_NOT_FOUND'].includes(code) ? 404
+          : code === 'BOT_GROUP_UNAVAILABLE' ? 503 : 400;
+        send(status,{error:code});
       }
     }}));
   });

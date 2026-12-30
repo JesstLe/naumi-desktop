@@ -52,6 +52,18 @@ export class BotGroupStore {
       );
       CREATE TABLE IF NOT EXISTS room_creation_operations (
         room_id TEXT PRIMARY KEY REFERENCES rooms(id), payload TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS room_removed_members (
+        room_id TEXT NOT NULL REFERENCES rooms(id), bot_id TEXT NOT NULL,
+        removed_at TEXT NOT NULL, PRIMARY KEY (room_id, bot_id)
+      );
+      CREATE TABLE IF NOT EXISTS room_member_removal_operations (
+        operation_id TEXT PRIMARY KEY, room_id TEXT NOT NULL REFERENCES rooms(id),
+        bot_id TEXT NOT NULL, result_json TEXT NOT NULL, created_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS room_dissolve_operations (
+        operation_id TEXT PRIMARY KEY, room_id TEXT NOT NULL, name TEXT NOT NULL,
+        expected_name TEXT, result_json TEXT NOT NULL, created_at TEXT NOT NULL
       )`);
     } catch (error) {
       this.db.close();
@@ -66,14 +78,28 @@ export class BotGroupStore {
   }
 
   members(roomId) {
+    return this.db.prepare(`SELECT m.bot_id AS botId, m.session_id AS sessionId FROM members m
+      WHERE m.room_id=? AND NOT EXISTS (
+        SELECT 1 FROM room_removed_members rm WHERE rm.room_id=m.room_id AND rm.bot_id=m.bot_id
+      ) ORDER BY m.position`).all(roomId);
+  }
+  allMembers(roomId) {
     return this.db.prepare(`SELECT bot_id AS botId, session_id AS sessionId FROM members
       WHERE room_id=? ORDER BY position`).all(roomId);
   }
   adoptPrimary(botId){
     this.write(()=>{
       for(const row of this.db.prepare('SELECT id FROM rooms').all()){
-        if(!this.members(row.id).some(m=>m.botId===botId))this.db.prepare('INSERT INTO members VALUES (?, ?, ?, ?)')
-          .run(row.id,botId,'session-'+randomUUID(),this.members(row.id).length);
+        if(!this.members(row.id).some(m=>m.botId===botId)){
+          const prior=this.db.prepare('SELECT 1 FROM members WHERE room_id=? AND bot_id=?').get(row.id,botId);
+          const nextPos=this.db.prepare('SELECT COALESCE(MAX(position),-1)+1 AS pos FROM members WHERE room_id=?').get(row.id).pos;
+          if(prior){
+            this.db.prepare('DELETE FROM room_removed_members WHERE room_id=? AND bot_id=?').run(row.id,botId);
+            this.db.prepare('UPDATE members SET position=? WHERE room_id=? AND bot_id=?').run(nextPos,row.id,botId);
+          }else{
+            this.db.prepare('INSERT INTO members VALUES (?, ?, ?, ?)').run(row.id,botId,'session-'+randomUUID(),nextPos);
+          }
+        }
         this.db.prepare('UPDATE rooms SET default_bot_id=? WHERE id=?').run(botId,row.id);
       }
     });
@@ -138,9 +164,73 @@ export class BotGroupStore {
       if(prior){if(prior.room_id!==roomId||prior.bot_ids!==JSON.stringify(ids))fail('BOT_GROUP_CONFLICT');return this.room(roomId);}
       const room=this.room(roomId);if(!room)fail('BOT_GROUP_NOT_FOUND');validate(room,ids);
       const existing=new Set(room.members.map(m=>m.botId)),missing=ids.filter(id=>!existing.has(id));
-      const add=this.db.prepare('INSERT INTO members VALUES (?, ?, ?, ?)');let position=room.members.length;
-      for(const botId of missing)add.run(roomId,botId,'session-'+randomUUID(),position++);
+      const add=this.db.prepare('INSERT INTO members VALUES (?, ?, ?, ?)');
+      const hasRow=this.db.prepare('SELECT 1 FROM members WHERE room_id=? AND bot_id=?');
+      const unremove=this.db.prepare('DELETE FROM room_removed_members WHERE room_id=? AND bot_id=?');
+      const reposition=this.db.prepare('UPDATE members SET position=? WHERE room_id=? AND bot_id=?');
+      let position=this.db.prepare('SELECT COALESCE(MAX(position),-1)+1 AS pos FROM members WHERE room_id=?').get(roomId).pos;
+      for(const botId of missing){
+        if(hasRow.get(roomId,botId)){
+          unremove.run(roomId,botId);
+          reposition.run(position++,roomId,botId);
+        }else{
+          add.run(roomId,botId,'session-'+randomUUID(),position++);
+        }
+      }
       const result=this.room(roomId);this.db.prepare('INSERT INTO room_member_operations VALUES (?,?,?,?,?)').run(operationId,roomId,JSON.stringify(ids),JSON.stringify(result),timestamp());return result;
+    });
+  }
+
+  removeMember({operationId,roomId,botId},validate){
+    return this.write(()=>{
+      const prior=this.db.prepare('SELECT room_id,bot_id FROM room_member_removal_operations WHERE operation_id=?').get(operationId);
+      if(prior){
+        if(prior.room_id!==roomId||prior.bot_id!==botId)fail('BOT_GROUP_CONFLICT');
+        const current=this.room(roomId);
+        if(!current)fail('BOT_GROUP_NOT_FOUND');
+        return {room:current,removed:null,replayed:true};
+      }
+      const room=this.room(roomId);if(!room)fail('BOT_GROUP_NOT_FOUND');
+      const target=room.members.find(m=>m.botId===botId);if(!target)fail('BOT_GROUP_MEMBER_NOT_FOUND');
+      validate?.(room,target);
+      if(this.db.prepare("SELECT 1 FROM replies WHERE session_id=? AND state IN ('queued','starting','sent') LIMIT 1").get(target.sessionId)){
+        fail('BOT_GROUP_MEMBER_BUSY');
+      }
+      this.db.prepare('INSERT INTO room_removed_members VALUES (?,?,?)').run(roomId,botId,timestamp());
+      if(room.defaultBotId===botId)this.db.prepare('UPDATE rooms SET default_bot_id=NULL WHERE id=?').run(roomId);
+      const result=this.room(roomId);
+      this.db.prepare('INSERT INTO room_member_removal_operations VALUES (?,?,?,?,?)').run(operationId,roomId,botId,JSON.stringify(result),timestamp());
+      return {room:result,removed:target,replayed:false};
+    });
+  }
+
+  dissolve({operationId,roomId,expectedName=null},validate){
+    return this.write(()=>{
+      const prior=this.db.prepare('SELECT room_id,name,expected_name,result_json FROM room_dissolve_operations WHERE operation_id=?').get(operationId);
+      if(prior){
+        if(prior.room_id!==roomId||(prior.expected_name??null)!==(expectedName??null))fail('BOT_GROUP_CONFLICT');
+        return {...JSON.parse(prior.result_json),sessionIds:[],replayed:true};
+      }
+      const room=this.room(roomId);if(!room)fail('BOT_GROUP_NOT_FOUND');
+      if(expectedName!==null&&room.name!==expectedName)fail('BOT_GROUP_CONFLICT');
+      const all=this.allMembers(roomId);
+      validate?.(room,all);
+      if(this.db.prepare("SELECT 1 FROM replies r JOIN posts p ON p.seq=r.post_seq WHERE p.room_id=? AND r.state IN ('queued','starting','sent') LIMIT 1").get(roomId)){
+        fail('BOT_GROUP_BUSY');
+      }
+      this.db.prepare('DELETE FROM replies WHERE post_seq IN (SELECT seq FROM posts WHERE room_id=?)').run(roomId);
+      this.db.prepare('DELETE FROM post_context WHERE post_seq IN (SELECT seq FROM posts WHERE room_id=?)').run(roomId);
+      this.db.prepare('DELETE FROM posts WHERE room_id=?').run(roomId);
+      this.db.prepare('DELETE FROM room_name_operations WHERE room_id=?').run(roomId);
+      this.db.prepare('DELETE FROM room_member_operations WHERE room_id=?').run(roomId);
+      this.db.prepare('DELETE FROM room_creation_operations WHERE room_id=?').run(roomId);
+      this.db.prepare('DELETE FROM room_removed_members WHERE room_id=?').run(roomId);
+      this.db.prepare('DELETE FROM room_member_removal_operations WHERE room_id=?').run(roomId);
+      this.db.prepare('DELETE FROM members WHERE room_id=?').run(roomId);
+      this.db.prepare('DELETE FROM rooms WHERE id=?').run(roomId);
+      const result={dissolved:true,roomId,name:room.name};
+      this.db.prepare('INSERT INTO room_dissolve_operations VALUES (?,?,?,?,?,?)').run(operationId,roomId,room.name,expectedName,JSON.stringify(result),timestamp());
+      return {...result,sessionIds:all.map(m=>m.sessionId),replayed:false};
     });
   }
 

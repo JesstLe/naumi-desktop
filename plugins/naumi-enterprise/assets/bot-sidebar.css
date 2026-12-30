@@ -155,6 +155,7 @@
 .naumi-menu-check{color:#7e65b3;font-weight:700;font-size:11px}
 .naumi-menu-muted{color:#8e7fa0!important}
 .naumi-menu-create-sec{color:#6d52a8!important;font-weight:550;border-top:1px solid #f0ecf5!important;margin-top:2px}
+.naumi-menu-heading+.naumi-menu-create-sec{border-top:0!important;margin-top:0}
 .naumi-section-rail-sep{width:22px;height:1px;margin:7px auto;background:#e4dfec}
 .naumi-navigation[data-wide=false] .naumi-section-pinned{margin-bottom:6px;padding-bottom:6px}
 .naumi-navigation[data-wide=false] .naumi-section-body{padding-left:0}

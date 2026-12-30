@@ -9,9 +9,10 @@ const input={name:'运营助手',kind:'agent',purpose:'运营规划与复盘'};
 for(const lateAgent of [false,true])test(`real Cordis dependency injection creates Bot (lateAgent=${lateAgent})`,async()=>{
   const f=await botRuntime(module,{lateAgent});
   try{
-    assert.equal(f.tools.size,7);
+    assert.equal(f.tools.size,9);
     assert(f.tools.has('bot_delete'));
     assert(f.tools.has('bot_group_list'));assert(f.tools.has('bot_group_rename'));
+    assert(f.tools.has('bot_group_remove_member'));assert(f.tools.has('bot_group_dissolve'));
     assert.match(f.prompts.get('naumi:group-management').text,/use those tools directly/);
     const bot=await f.invoke('bot_create',input);
     assert.equal(bot.agentPreset,'standard');assert.equal(f.presetReads(),1);

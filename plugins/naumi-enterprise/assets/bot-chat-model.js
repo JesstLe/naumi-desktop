@@ -1,5 +1,6 @@
 export const CHAT_PANEL='naumi-conversation';
 export const CHAT_EVENT='naumi:conversation';
+export const DISSOLVE_GROUP_EVENT='naumi:dissolve-group';
 export const PIN_KEY='naumi.botPinned.v1';
 export const ORDER_KEY='naumi.botOrder.v1';
 const DRAG_PENDING_KEY='naumi.botDragPending.v1';
@@ -11,6 +12,10 @@ export function roomDraft(id,value){
  if(value!==undefined){memoryDrafts.set(id,value);try{globalThis.sessionStorage?.setItem(key,JSON.stringify({targets:value.targets??[],...(value.taskId?{taskId:value.taskId}:{}),...(value.submission?{submission:value.submission}:{})}));}catch{}}
  if(!memoryDrafts.has(id))try{const saved=JSON.parse(globalThis.sessionStorage?.getItem(key)??'null');if(saved&&Array.isArray(saved.targets))memoryDrafts.set(id,{text:'',...saved});}catch{}
  return memoryDrafts.get(id)??{text:'',targets:[]};
+}
+export function clearRoomDraft(id){
+ memoryDrafts.delete(id);
+ try{globalThis.sessionStorage?.removeItem('naumi.groupComposer.v1:'+id);}catch{}
 }
 export function previewText(text,max=70){return String(text??'').replace(/```[\s\S]*?```/g,'代码').replace(/[#*_`>]/g,'').replace(/\s+/g,' ').trim().slice(0,max);}
 export function roomPreview(room,bots,detail){const post=detail?.posts?.at(-1),reply=post?.replies?.findLast(r=>r.text);return previewText(reply?`${bots.find(b=>b.id===reply.botId)?.name??'成员'}：${reply.text}`:post?.text) || room.members.map(m=>bots.find(b=>b.id===m.botId)?.name).filter(Boolean).join('、');}
@@ -59,23 +64,35 @@ export async function groupRequest(url='/naumi/bot-groups',{signal,body,fetcher=
  const r=await fetcher(url,{credentials:'same-origin',cache:'no-store',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(15000)]):AbortSignal.timeout(15000),...(body?{method:'POST',headers:{'Content-Type':'application/json','x-naumi-bot-groups':'1'},body:JSON.stringify(body)}:{})});
  const data=await r.json().catch(()=>null);if(!r.ok||!data){const error=Error(data?.error??'BOT_GROUP_UNAVAILABLE');error.status=r.status;throw error;}return data;
 }
-export const groupError=e=>({BOT_GROUP_MENTION_REQUIRED:'请 @ 一位成员，或选择默认接话者。',BOT_GROUP_MEMBER_UNAVAILABLE:'有成员已归档，请重新选择。',BOT_GROUP_MEMBER_LIMIT:'群组最多容纳 12 位成员。',BOT_GROUP_INVALID_NAME:'群名需为 1–80 个字符。',BOT_GROUP_CONFLICT:'内容已变化，请刷新后重试。',BOT_GROUP_DEFAULT_NOT_MEMBER:'默认接话者必须在群内。',BOT_GROUP_TASK_NOT_FOUND:'这项任务不属于当前群。',BOT_GROUP_TASK_RECIPIENT_CONFLICT:'任务补充需交给原派单成员。',BOT_GROUP_ATTACHMENT_NOT_STAGED:'附件已失效，请重新添加。',BOT_GROUP_STOP_PENDING:'停止尚未确认，请稍后核对回复状态。'}[e?.message]??([401,403].includes(e?.status)?'连接已失效，请重新进入工作台。':'操作未完成，请重试。'));
+export const groupError=e=>({BOT_GROUP_MENTION_REQUIRED:'请 @ 一位成员，或选择默认接话者。',BOT_GROUP_MEMBER_UNAVAILABLE:'有成员已归档，请重新选择。',BOT_GROUP_MEMBER_LIMIT:'群组最多容纳 12 位成员。',BOT_GROUP_INVALID_NAME:'群名需为 1–80 个字符。',BOT_GROUP_CONFLICT:'内容已变化，请刷新后重试。',BOT_GROUP_DEFAULT_NOT_MEMBER:'默认接话者必须在群内。',BOT_GROUP_TASK_NOT_FOUND:'这项任务不属于当前群。',BOT_GROUP_TASK_RECIPIENT_CONFLICT:'任务补充需交给原派单成员。',BOT_GROUP_ATTACHMENT_NOT_STAGED:'附件已失效，请重新添加。',BOT_GROUP_STOP_PENDING:'停止尚未确认，请稍后核对回复状态。',BOT_GROUP_NOT_FOUND:'该群聊已解散或不存在。',BOT_GROUP_BUSY:'群聊仍有进行中的回复或任务，请先停止后再解散。',BOT_GROUP_MEMBER_BUSY:'该成员在群内有进行中的回复或任务，请先停止后再移出。',BOT_GROUP_MIN_MEMBERS:'群聊至少需要保留 2 位成员；如需结束，可直接解散群聊。',BOT_GROUP_PRIMARY_MEMBER_REQUIRED:'主 Bot 不能移出群聊。',BOT_GROUP_MEMBER_NOT_FOUND:'该成员已不在当前群聊中。'}[e?.message]??([401,403].includes(e?.status)?'连接已失效，请重新进入工作台。':'操作未完成，请重试。'));
 export function createGroupCatalog({fetcher=globalThis.fetch,target=globalThis.window,storage=globalThis.sessionStorage}={}){
  let selected=null;try{selected=storage?.getItem(ACTIVE_KEY)??null;}catch{}
  let snapshot={status:'idle',rooms:[],details:{},selected,creating:false},abort=null,pending=null,timer=null,alive=false,generation=0;
  const listeners=new Set(),publish=next=>{snapshot=next;for(const cb of listeners)cb();};
  const refresh=()=>{
   if(!alive)return Promise.resolve();if(pending)return pending;const gen=generation;abort=new AbortController();
-  pending=groupRequest('/naumi/bot-groups',{fetcher,signal:abort.signal}).then(d=>{if(gen===generation)publish({...snapshot,status:'ready',rooms:d.rooms,selected:snapshot.selected??d.rooms[0]?.id??null});}).catch(e=>{if(gen===generation&&!abort.signal.aborted)publish([401,403].includes(e.status)?{...snapshot,status:'forbidden',rooms:[],details:{}}:{...snapshot,status:'error'});}).finally(()=>{if(gen===generation)pending=null;});return pending;
+  pending=groupRequest('/naumi/bot-groups',{fetcher,signal:abort.signal}).then(d=>{if(gen===generation){const keep=snapshot.selected&&d.rooms.some(r=>r.id===snapshot.selected);publish({...snapshot,status:'ready',rooms:d.rooms,selected:keep?snapshot.selected:d.rooms[0]?.id??null});}}).catch(e=>{if(gen===generation&&!abort.signal.aborted)publish([401,403].includes(e.status)?{...snapshot,status:'forbidden',rooms:[],details:{}}:{...snapshot,status:'error'});}).finally(()=>{if(gen===generation)pending=null;});return pending;
  };
  const focus=()=>void refresh();
+ const updated=room=>{generation++;abort?.abort();pending=null;publish({...snapshot,rooms:snapshot.rooms.map(r=>r.id===room.id?room:r),details:{...snapshot.details,...(snapshot.details[room.id]?{[room.id]:{...snapshot.details[room.id],room}}:{})}});void refresh();};
  return {
   getSnapshot:()=>snapshot,
   subscribe(cb){listeners.add(cb);if(!alive){alive=true;generation++;void refresh();target?.addEventListener('focus',focus);timer=setInterval(()=>{if(!globalThis.document?.hidden)void refresh();},15000);}return()=>{listeners.delete(cb);if(!listeners.size){alive=false;generation++;abort?.abort();pending=null;clearInterval(timer);target?.removeEventListener('focus',focus);}};},
   refresh,
-  select(ctx,id,{create=false}={}){publish({...snapshot,selected:id,creating:create});try{if(id)storage?.setItem(ACTIVE_KEY,id);}catch{}ctx.layout.beginNavigation?.();ctx.layout.selectPanel(CHAT_PANEL);target?.dispatchEvent(new CustomEvent(CHAT_EVENT));},
+  select(ctx,id,{create=false}={}){publish({...snapshot,selected:id,creating:create});try{if(id)storage?.setItem(ACTIVE_KEY,id);else storage?.removeItem(ACTIVE_KEY);}catch{}ctx.layout.beginNavigation?.();ctx.layout.selectPanel(CHAT_PANEL);target?.dispatchEvent(new CustomEvent(CHAT_EVENT));},
   created(ctx,room){publish({...snapshot,rooms:[room,...snapshot.rooms.filter(r=>r.id!==room.id)],selected:room.id,creating:false,status:'ready'});this.select(ctx,room.id);},
-  renamed(room){generation++;abort?.abort();pending=null;publish({...snapshot,rooms:snapshot.rooms.map(r=>r.id===room.id?room:r),details:{...snapshot.details,...(snapshot.details[room.id]?{[room.id]:{...snapshot.details[room.id],room}}:{})}});void refresh();},
+  renamed:updated,
+  updated,
+  dissolved(roomId){
+   generation++;abort?.abort();pending=null;
+   clearRoomDraft(roomId);
+   if(pendingBotGroup(undefined,storage)?.roomId===roomId)pendingBotGroup(null,storage);
+   const rooms=snapshot.rooms.filter(r=>r.id!==roomId),details={...snapshot.details};delete details[roomId];
+   const nextSelected=snapshot.selected===roomId?null:snapshot.selected;
+   if(snapshot.selected===roomId)try{storage?.removeItem(ACTIVE_KEY);}catch{}
+   publish({...snapshot,rooms,details,selected:nextSelected});
+   void refresh();
+  },
   detail(id,value){publish({...snapshot,details:{...snapshot.details,[id]:value}});},
  };
 }
