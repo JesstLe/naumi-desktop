@@ -208,6 +208,7 @@ app.whenReady().then(async()=>{
  });
  ipcMain.handle('naumi:browser-acquire',async(e,workspace)=>{trusted(e);const active=guests,manager=browserExtensions,reservation=active.acquire(e.sender,workspace);try{await active.prepareLegacyMigration?.(reservation.legacyPartition);await manager?.prepare(reservation.partition);await active.prepareCollaborationPartition?.(reservation.partition);trusted(e);if(active!==guests||manager!==browserExtensions)throw Error('BROWSER_PLUGIN_ACCOUNT_CHANGED');return {lease:reservation.lease,partition:reservation.partition};}catch(error){await active.release(e.sender,reservation.lease);throw error;}});
  ipcMain.handle('naumi:browser-plugin-result',(e,value)=>{trusted(e);return guests.pluginResult(e.sender,value);});
+ ipcMain.handle('naumi:browser-tool-open-result',(e,value)=>{trusted(e);return guests.toolOpenResult(e.sender,value);});
  ipcMain.handle('naumi:browser-release',(e,lease)=>{trusted(e);return guests.release(e.sender,lease);});
  ipcMain.handle('naumi:browser-bind',(e,value)=>{trusted(e);return guests.bind(e.sender,value);});
  ipcMain.handle('naumi:retry',e=>{if(e.sender!==window.webContents||e.senderFrame!==window.webContents.mainFrame)throw Error('INVALID_DESKTOP_SENDER');void boot();});

@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('__DSH_HOST_PATHS__',{pathFor:file=>{try{return 
 const subscribe=(channel,listener)=>{const handler=(_event,value)=>listener(value);ipcRenderer.on(channel,handler);return()=>ipcRenderer.removeListener(channel,handler);};
 const browser={
   pluginResult:input=>ipcRenderer.invoke('naumi:browser-plugin-result',input),
+  toolOpenResult:input=>ipcRenderer.invoke('naumi:browser-tool-open-result',input),
   onPluginTab:listener=>subscribe('naumi:browser-plugin-tab',listener),
   manage:input=>ipcRenderer.invoke('naumi:browser-manager',input),
   acquire:workspace=>ipcRenderer.invoke('naumi:browser-acquire',workspace),

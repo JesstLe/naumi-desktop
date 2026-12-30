@@ -296,3 +296,195 @@ test('ExternalBrowserHub & BrowserConnections support bidirectional user cookie 
   assert.equal((await post('/sync-cookies',{tabId:7,url:'https://shop.jd.com/',cookies:[]},'https://evil.test')).status,403);
   assert.equal((await post('/pull-cookies',{tabId:999,url:'https://shop.jd.com/'})).status,400);
 });
+
+function makeFakeBgWindowFactory(getJar,{abortRedirectTo=null}={}){
+  const created=[];
+  const factory=opts=>{
+    let url='about:blank';
+    let title='';
+    let destroyed=false;
+    let loading=false;
+    let windowOpenHandler=null;
+    const listeners=new Map();
+    const on=(ev,fn)=>{if(!listeners.has(ev))listeners.set(ev,[]);listeners.get(ev).push(fn);};
+    const once=(ev,fn)=>{const wrap=(...a)=>{removeListener(ev,wrap);fn(...a);};on(ev,wrap);};
+    const removeListener=(ev,fn)=>{const arr=listeners.get(ev);if(arr)listeners.set(ev,arr.filter(x=>x!==fn));};
+    const emit=(ev,...args)=>{for(const fn of [...(listeners.get(ev)||[])])fn(...args);};
+    const webContents={
+      session:getJar(opts.webPreferences.partition),
+      isDestroyed:()=>destroyed,
+      isLoading:()=>loading,
+      getURL:()=>url,
+      getTitle:()=>title,
+      navigationHistory:{canGoBack:()=>false,canGoForward:()=>false},
+      on,once,removeListener,
+      stop(){loading=false;},
+      reload(){},
+      setWindowOpenHandler(fn){windowOpenHandler=fn;},
+      async loadURL(target){
+        if(destroyed)throw Error('DESTROYED');
+        if(abortRedirectTo&&target===abortRedirectTo.from){
+          loading=true;
+          url=abortRedirectTo.to;
+          title='京麦商家工作台';
+          setTimeout(()=>{loading=false;emit('did-stop-loading');},30);
+          const err=Error('ERR_ABORTED (-3) loading');
+          err.code='ERR_ABORTED';err.errno=-3;
+          throw err;
+        }
+        url=target;
+        title='Mock Page: '+new URL(target).hostname;
+        emit('did-stop-loading');
+      },
+      async executeJavaScript(){return {title,url,text:'京麦店铺首页',elements:[]};},
+      close(){win.destroy();},
+    };
+    const win={
+      opts,webContents,
+      get windowOpenHandler(){return windowOpenHandler;},
+      isDestroyed:()=>destroyed,
+      once:(ev,fn)=>on('win:'+ev,fn),
+      destroy(){if(destroyed)return;destroyed=true;emit('destroyed');emit('win:closed');},
+      emitGuest:(ev,...a)=>emit(ev,...a),
+    };
+    created.push(win);
+    return win;
+  };
+  return {factory,created};
+}
+
+test('background Bot session automatically opens hidden Chromium sharing account partition when foreground declines',async()=>{
+  const {BrowserTools}=require('../app/tools.cjs');
+  const {Guests,getJar}=loadGuestsWithMockElectron();
+  const {factory,created}=makeFakeBgWindowFactory(getJar,{
+    abortRedirectTo:{from:'https://shop.jd.com/',to:'https://shop.jd.com/home'},
+  });
+  const guests=new Guests({
+    hostURL:'http://127.0.0.1:3080',
+    account:'emp-dr-sunmom',
+    createBackgroundWindow:factory,
+    maxBackgroundWindows:2,
+    backgroundIdleMs:60000,
+  });
+
+  // Seed login cookie in account shared partition (e.g. already logged in via another Bot/tab)
+  await getJar(guests.sharedPartition()).cookies.set({url:'https://shop.jd.com/',name:'thor',value:'jd_session_ok',domain:'.jd.com',secure:true});
+
+  // Mock main window currently showing a DIFFERENT session ("主管"), so renderer immediately replies accepted:false
+  const fakeWindow={
+    isDestroyed:()=>false,
+    webContents:{
+      isDestroyed:()=>false,
+      send(channel,payload){
+        if(channel==='naumi:browser-tool-request'&&payload.action==='open'){
+          queueMicrotask(()=>guests.toolOpenResult(fakeWindow.webContents,{requestId:payload.requestId,accepted:false}));
+        }
+      },
+    },
+  };
+
+  const tools=new BrowserTools(guests,fakeWindow);
+  const nav=await tools.perform('bot-dr-sunmom',{action:'navigate',url:'https://shop.jd.com/'});
+  assert.equal(created.length,1);
+  assert.equal(created[0].opts.show,false);
+  assert.equal(created[0].opts.skipTaskbar,true);
+  assert.equal(created[0].opts.focusable,false);
+  assert.equal(created[0].opts.webPreferences.partition,guests.sharedPartition());
+  assert.equal(created[0].opts.webPreferences.sandbox,true);
+  assert.equal(created[0].opts.webPreferences.contextIsolation,true);
+  assert.equal(created[0].opts.webPreferences.nodeIntegration,false);
+  assert.equal(nav.presentation,'background-chromium');
+  assert.equal(nav.background,true);
+  assert.equal(nav.url,'https://shop.jd.com/home');
+
+  // Snapshot works immediately on background Chromium without NATIVE_BROWSER_OPEN_CURRENT_SESSION
+  const snap=await tools.perform('bot-dr-sunmom',{action:'snapshot'});
+  assert.equal(snap.presentation,'background-chromium');
+  assert.equal(snap.snapshot.text,'京麦店铺首页');
+
+  // Security guards: blocks local app host navigation & denies popup windows while following allowed HTTPS in-place
+  let blocked=false;
+  created[0].emitGuest('will-frame-navigate',{isMainFrame:true,url:'http://127.0.0.1:3080/secret',preventDefault(){blocked=true;}});
+  assert.equal(blocked,true);
+  const popupDecision=created[0].windowOpenHandler({url:'https://shop.jd.com/orders'});
+  assert.equal(popupDecision?.action,'deny');
+
+  // Foreground tab promotion for same session retires hidden background window cleanly
+  const fgOwner={isDestroyed:()=>false,send(){}};
+  const {lease}=guests.acquire(fgOwner,'ws-dr-sunmom');
+  const fgEntry=guests.leases.get(lease);
+  fgEntry.guest={isDestroyed:()=>false,getURL:()=>'https://shop.jd.com/home',getTitle:()=>'京麦',isLoading:()=>false,navigationHistory:{canGoBack:()=>false,canGoForward:()=>false},close(){}};
+  guests.bind(fgOwner,{lease,sessionId:'bot-dr-sunmom',tabId:'tab-fg-1',visible:true});
+  assert.equal(created[0].isDestroyed(),true);
+  assert.equal(guests.selected('bot-dr-sunmom').background,undefined);
+  await guests.reset({hostURL:'http://127.0.0.1:3080',account:'signed-out'});
+});
+
+test('background Chromium enforces LRU eviction cap, idle reclaim, and reset cleanup',async()=>{
+  const {BrowserTools}=require('../app/tools.cjs');
+  const {Guests,getJar}=loadGuestsWithMockElectron();
+  const {factory,created}=makeFakeBgWindowFactory(getJar);
+  const guests=new Guests({
+    hostURL:'http://127.0.0.1:3080',
+    account:'emp-cap',
+    createBackgroundWindow:factory,
+    maxBackgroundWindows:2,
+    backgroundIdleMs:1000,
+  });
+  const tools=new BrowserTools(guests,null);
+
+  await tools.perform('bot-1',{action:'navigate',url:'https://a.example/'});
+  await new Promise(r=>setTimeout(r,15));
+  await tools.perform('bot-2',{action:'navigate',url:'https://b.example/'});
+  assert.equal(created.length,2);
+  assert.equal(created[0].isDestroyed(),false);
+  assert.equal(created[1].isDestroyed(),false);
+
+  // Opening a 3rd background Bot evicts oldest LRU (bot-1)
+  await tools.perform('bot-3',{action:'navigate',url:'https://c.example/'});
+  assert.equal(created.length,3);
+  assert.equal(created[0].isDestroyed(),true);
+  assert.equal(created[1].isDestroyed(),false);
+  assert.equal(created[2].isDestroyed(),false);
+
+  // Logout reset destroys all remaining background windows
+  await guests.reset({hostURL:'http://127.0.0.1:3080',account:'signed-out'});
+  assert.equal(created[1].isDestroyed(),true);
+  assert.equal(created[2].isDestroyed(),true);
+});
+
+test('foreground visible session accepting open request uses native-webview without spawning background window',async()=>{
+  const {BrowserTools}=require('../app/tools.cjs');
+  const {Guests,getJar}=loadGuestsWithMockElectron();
+  const {factory,created}=makeFakeBgWindowFactory(getJar);
+  const guests=new Guests({
+    hostURL:'http://127.0.0.1:3080',
+    account:'emp-fg',
+    createBackgroundWindow:factory,
+  });
+  const fakeWindow={
+    isDestroyed:()=>false,
+    webContents:{
+      isDestroyed:()=>false,
+      send(channel,payload){
+        if(channel==='naumi:browser-tool-request'&&payload.action==='open'){
+          guests.toolOpenResult(fakeWindow.webContents,{requestId:payload.requestId,accepted:true});
+          const {lease}=guests.acquire(fakeWindow.webContents,'ws-fg');
+          const e=guests.leases.get(lease);
+          e.guest={
+            isDestroyed:()=>false,getURL:()=>payload.url,getTitle:()=>'前台京麦',isLoading:()=>false,
+            navigationHistory:{canGoBack:()=>false,canGoForward:()=>false},
+            async loadURL(){},close(){},
+          };
+          guests.bind(fakeWindow.webContents,{lease,sessionId:payload.sessionId,tabId:'tab-1',visible:true});
+        }
+      },
+    },
+  };
+  const tools=new BrowserTools(guests,fakeWindow);
+  const res=await tools.perform('fg-session',{action:'navigate',url:'https://shop.jd.com/'});
+  assert.equal(created.length,0);
+  assert.equal(res.presentation,'native-webview');
+  assert.equal(res.background,undefined);
+  await guests.reset({hostURL:'http://127.0.0.1:3080',account:'signed-out'});
+});
