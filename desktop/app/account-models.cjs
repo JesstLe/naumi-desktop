@@ -199,7 +199,7 @@ class AccountModelsSession{
     for(let attempt=0;attempt<=delays.length;attempt++){
      if(attempt>0)await sleep(delays[attempt-1]);
      try{
-      const response=await doFetch(active.origin+'/api/open/desktop/models/bootstrap',{method:'POST',redirect:'error',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json',Authorization:'Bearer '+jwt,'User-Agent':'Mozilla/5.0 NaumiDesktop/0.4.49'},body:JSON.stringify({deviceId}),signal:AbortSignal.timeout(reqTimeout)});
+      const response=await doFetch(active.origin+'/api/open/desktop/models/bootstrap',{method:'POST',redirect:'error',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json',Authorization:'Bearer '+jwt,'User-Agent':'Mozilla/5.0 NaumiDesktop/0.4.50'},body:JSON.stringify({deviceId}),signal:AbortSignal.timeout(reqTimeout)});
       if(this.identity()!==runtime||runtime.active!==active)throw Error('ACCOUNT_MODEL_ACCOUNT_CHANGED');
       if(response.status===401||response.status===403){
        const authCode=await readAuthoritativeRejectionCode(response);
