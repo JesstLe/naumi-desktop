@@ -17,7 +17,21 @@ async function elementPoint(guest,selector,{fill=false}={}){
  if(result.error)throw Error(result.error);return result;
 }
 function click(guest,p){guest.sendInputEvent({type:'mouseDown',button:'left',clickCount:1,...p});guest.sendInputEvent({type:'mouseUp',button:'left',clickCount:1,...p});}
-const info=e=>({label:e.label,tabId:e.tabId,title:e.guest.getTitle(),url:e.guest.getURL(),canGoBack:e.guest.navigationHistory.canGoBack(),canGoForward:e.guest.navigationHistory.canGoForward(),loading:e.guest.isLoading(),engine:'chromium',presentation:'native-webview',error:e.error??null});
+const info=e=>({label:e.label,tabId:e.tabId,title:e.guest.getTitle(),url:e.guest.getURL(),canGoBack:e.guest.navigationHistory.canGoBack(),canGoForward:e.guest.navigationHistory.canGoForward(),loading:e.guest.isLoading(),engine:'chromium',presentation:e.background?'background-chromium':'native-webview',...(e.background?{background:true}:{}),error:e.error??null});
+async function safeLoadURL(guest,url){
+ try{await guest.loadURL(url);}
+ catch(err){
+  if(!(err?.code==='ERR_ABORTED'||err?.errno===-3||/ERR_ABORTED/.test(String(err?.message||''))))throw err;
+  if(!guest.isDestroyed?.()&&guest.isLoading?.()){
+   await new Promise(resolve=>{
+    let done=false;
+    const finish=()=>{if(done)return;done=true;clearTimeout(t);guest.removeListener?.('did-stop-loading',finish);guest.removeListener?.('destroyed',finish);resolve();};
+    const t=setTimeout(finish,4000);t.unref?.();
+    guest.once?.('did-stop-loading',finish);guest.once?.('destroyed',finish);
+   });
+  }
+ }
+}
 class BrowserTools {
  constructor(guests,window){this.guests=guests;this.window=window;this.queues=new Map();}
  async perform(sessionId,input){
@@ -30,19 +44,37 @@ class BrowserTools {
  async run(sessionId,args){
   let entry=this.guests.selected(sessionId);
   if(!entry&&args.action==='navigate'){
-   const url=browserURL(args.url,this.guests.hostURL);this.window.webContents.send('naumi:browser-tool-request',{action:'open',sessionId,url});
-   const deadline=Date.now()+8000;while(!entry&&Date.now()<deadline){await new Promise(r=>setTimeout(r,40));entry=this.guests.selected(sessionId);}
+   const url=browserURL(args.url,this.guests.hostURL);
+   const canAskForeground=Boolean(this.window&&!this.window.isDestroyed?.()&&this.window.webContents);
+   let acceptedByForeground=false;
+   if(canAskForeground){
+    if(typeof this.guests.requestForegroundOpen==='function'){
+     acceptedByForeground=await this.guests.requestForegroundOpen(this.window,{sessionId,url});
+    }else{
+     this.window.webContents.send('naumi:browser-tool-request',{action:'open',sessionId,url});
+     acceptedByForeground=true;
+    }
+    if(acceptedByForeground){
+     const deadline=Date.now()+8000;
+     while(!entry&&Date.now()<deadline){await new Promise(r=>setTimeout(r,40));entry=this.guests.selected(sessionId);}
+    }
+   }
+   if(!entry&&typeof this.guests.openBackground==='function'){
+    entry=await this.guests.openBackground(sessionId,url);
+    if(entry)return info(entry);
+   }
   }
-  if(args.action==='extensions')return{engine:'chromium',presentation:'native-webview',...(entry?info(entry):{}),extensions:this.extensions(entry)};
+  if(args.action==='extensions')return{engine:'chromium',presentation:entry?.background?'background-chromium':'native-webview',...(entry?info(entry):{}),extensions:this.extensions(entry)};
   if(args.action==='tabs')return {tabs:this.guests.entries(sessionId).map(info),engine:'chromium'};
   if(!entry)throw Error('NATIVE_BROWSER_OPEN_CURRENT_SESSION');
+  this.guests.touchBackground?.(entry);
   if(args.action==='select'){
    entry=this.guests.entries(sessionId).find(e=>e.label===args.label);if(!entry)throw Error('INVALID_BROWSER_PAGE');
-   entry.selectedAt=Date.now();this.window.webContents.send('naumi:browser-tool-request',{action:'select',sessionId,tabId:entry.tabId});return info(entry);
+   entry.selectedAt=Date.now();if(!entry.background&&this.window&&!this.window.isDestroyed?.())this.window.webContents.send('naumi:browser-tool-request',{action:'select',sessionId,tabId:entry.tabId});return info(entry);
   }
   const g=entry.guest;
   switch(args.action){
-   case 'navigate':await g.loadURL(browserURL(args.url,this.guests.hostURL));break;
+   case 'navigate':await safeLoadURL(g,browserURL(args.url,this.guests.hostURL));break;
    case 'back':if(g.navigationHistory.canGoBack())g.navigationHistory.goBack();break;
    case 'forward':if(g.navigationHistory.canGoForward())g.navigationHistory.goForward();break;
    case 'reload':g.reload();break;
